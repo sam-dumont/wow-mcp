@@ -2,7 +2,7 @@
 step 2): computed from the character's data and the knowledge base, every
 item with its source and date, on every advice answer and in the analysis
 brief, never cut. KB facts here are fixtures or read from the data, never
-pinned (sam-dumont/wow-mcp#547)."""
+pinned."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatc
 
 
 def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatch):
-    """sam-dumont/wow-mcp#593: each battleground's holiday week, from the client's Holidays
+    """Each battleground's holiday week, from the client's Holidays
     table: one running today on today's row with its start and end, the next
     ones on their start day; the PvP guidance lists the same weeks."""
     from wow_forever_coach import forever, pvpguide

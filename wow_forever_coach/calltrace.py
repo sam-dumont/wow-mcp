@@ -1,4 +1,4 @@
-"""Where one MCP call's time went (sam-dumont/wow-mcp#823): the waits for a lock another call
+"""Where one MCP call's time went: the waits for a lock another call
 holds, the cache hits and misses, the builds it ran. The MCP server opens a
 trace per tool call and puts it on the call's `mcp_call` line as `stages`
 (docs/mcp.md, "What the logs show"): per stage, its seconds and how many times

@@ -82,7 +82,7 @@ def test_the_mirror_never_runs_for_a_pull_request():
 # required check is satisfied by any check run of that name, skipped ones
 # included: release.yml's job `test` calling ci.yml was skipped on every
 # pull request, and that skipped `test` satisfied the required check before
-# ci.yml's own `test` had run (sam-dumont/wow-mcp#202; sam-dumont/wow-mcp#203 renamed the job to `ci`).
+# Ci.yml's own `test` had run (a PR renamed the job to `ci`).
 REQUIRED = WORKFLOWS.parent / "required-checks.txt"
 PR_EVENTS = {"pull_request", "pull_request_target"}
 
@@ -148,7 +148,7 @@ def test_the_required_list_is_the_rulesets_seven():
 
 def test_no_reusable_call_job_takes_a_required_name():
     """A call job's own check run (its skipped one) must never be a
-    required check: it passes the gate without running anything (sam-dumont/wow-mcp#202)."""
+    required check: it passes the gate without running anything."""
     want = set(required())
     clash = [f"{wf}: {job_id} -> {n}" for wf, job_id, job in pr_jobs() if job.get("uses")
              for n in check_names(job_id, job) if n in want]

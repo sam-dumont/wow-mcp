@@ -1,4 +1,4 @@
-"""sam-dumont/wow-mcp#752: a request someone waits on (a variant, an MCP call) runs ahead of
+"""A request someone waits on (a variant, an MCP call) runs ahead of
 the background builds: a gear click took 211 s while 20 accounts built."""
 
 from __future__ import annotations

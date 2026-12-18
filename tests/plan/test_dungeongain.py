@@ -690,11 +690,11 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
     ref = gearrefdata.reference()
     # Any one-kill drop of the shipped data: which items have one moves with
-    # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30, sam-dumont/wow-mcp#430).
+    # Every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30).
     # A refresh may leave none at all: then a real drop, taken back to one kill
     # with no rate, as the export writes such a row.
     # Not a summoned boss: its drop is only this character's with the summoning items in the bags
-    # (gearsources._source), and client build 71346's data made Urok Doomhowl the first one-kill drop (sam-dumont/wow-mcp#738).
+    # (gearsources._source), and client build 71346's data made Urok Doomhowl the first one-kill drop.
     summons = forever.data().get("summons") or {}
     drops = [(int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
              for s in ss if s.get("kind") == "drop" and s.get("kills") and s.get("npc") and ref.item(int(k))

@@ -66,7 +66,7 @@ def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
     """Each store's inputs are its own, whoever asked first: the write
     generation counts per location, so two stores of one process can both be
     at 1. Keyed without the location, a degraded copy's inputs (no rested
-    XP) answered the full demo's page for two minutes (sam-dumont/wow-mcp#461, CI shard 1)."""
+    XP) answered the full demo's page for two minutes (CI shard 1)."""
     from types import SimpleNamespace
 
     from wow_forever_coach.plan import facts

@@ -516,7 +516,7 @@ def rebase_changes(ops: list[dict], built_on: str, onto: str | None = None) -> l
     (merge3, Refused when both moved one value differently), and its vectors; the changes that turn main's KB
     into that. Unchanged when main didn't touch those documents. Each run hands over its own changes file, so
     two never conflict in git: the conflict is here, value by value, as it was for watch.json's state
-    (2026-12-06: the watch's sam-dumont/wow-mcp#548 moved `client_build`, then the official candidate rewrote the
+    (2026-12-06: the watch's PR moved `client_build`, then the official candidate rewrote the
     whole file)."""
     import shutil  # noqa: PLC0415
 

@@ -1664,7 +1664,7 @@ def test_hosted_demo_fails_loudly_for_an_icon_the_client_store_lacks(tmp_path, m
 
 
 def test_zogzog_keeps_the_pace_cards_per_level_ratio_and_the_moves_figure():
-    """Review of sam-dumont/wow-mcp#467: the friends' Pace card was an empty frame (per_level
+    """Review of: the friends' Pace card was an empty frame (per_level
     lost ratio, verdict, tone) and the plate's moves lost their figure."""
     from wow_forever_coach import redact
 

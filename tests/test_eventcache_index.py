@@ -165,7 +165,7 @@ FOLDED = [*QUERIES,
 def test_an_answer_kept_and_folded_after_an_upload_is_the_whole_walks():
     """A query's answer is kept per snapshot, and after a refresh that only
     added rows later than every row held (a session uploaded), its matches
-    or running stats take the new rows alone (sam-dumont/wow-mcp#752: the same queries over a
+    or running stats take the new rows alone (the same queries over a
     character's whole history at every rebuild). A late row inside the
     history reads everything again. Each answer equals the whole walk."""
     import random

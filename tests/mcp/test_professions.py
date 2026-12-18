@@ -225,7 +225,7 @@ def test_each_trainer_rank_says_what_it_asks_first(ctx):
 
 
 def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch):
-    """sam-dumont/wow-mcp#664: at skill 300 the professions view asks the advice for crafts up to level 60, not level + 3, and a
+    """At skill 300 the professions view asks the advice for crafts up to level 60, not level + 3, and a
     craft past the window says the level it is worn at; below 300 the window stays the advice's."""
     from wow_forever_coach.mcp import proftools
 
@@ -247,7 +247,7 @@ def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch
 
 
 def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
-    """sam-dumont/wow-mcp#713: one call for N items, names or ids; two Crimson Silk Robe recipes (spells 8802 and 439085) resolve
+    """One call for N items, names or ids; two Crimson Silk Robe recipes (spells 8802 and 439085) resolve
     to the one the character knows instead of a refusal, the other kept in matches."""
     sheet = {"professions": [{"skill_id": 197, "rank": 200, "max_rank": 225, "max_rank_from": "sheet"}],
              "recipes": [{"profession": "Tailoring", "known": [8802]}], "faction": "Alliance"}
@@ -279,7 +279,7 @@ def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
 
 
 def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly(ctx, monkeypatch):
-    """sam-dumont/wow-mcp#708, owner: "take into account difficult to reach trainers like enchanters in Uldaman". An Enchanter at the
+    """Owner: "take into account difficult to reach trainers like enchanters in Uldaman". An Enchanter at the
     Expert cap needs Artisan, whose only trainer (Annora, the KB's rule) stands inside Uldaman: the answer says the
     instance, its levels against the character's and its way in, from the client's areas and Polestar's
     entrances, and the easy Expert trainer keeps its zone and spot."""

@@ -3,7 +3,7 @@ variant, an MCP call) runs ahead of the background builds.
 
 A variant clicked while 20 accounts were building took 211 s on the local
 demo: it shared the CPU with every build and queued for the one analysis
-copy build at a time behind them (sam-dumont/wow-mcp#752). Now the builds wait between two
+copy build at a time behind them. Now the builds wait between two
 answers while a request runs (build_turn, called by prebuilt.timed), and a
 request takes the copy build's lock before any build waiting for it
 (Lock). A build's answer already running finishes first: a request waits

@@ -1,4 +1,4 @@
-"""Each prepared answer declares what it reads (wow_forever_coach.answerdeps, sam-dumont/wow-mcp#689),
+"""Each prepared answer declares what it reads (wow_forever_coach.answerdeps),
 and a person's MCP calls are served the answer a rebuild replaces, marked,
 instead of waiting for it.
 
@@ -130,7 +130,7 @@ def test_an_upload_makes_stale_only_the_answers_that_read_its_rows(person):
 
 def test_an_upload_with_the_market_due_keeps_what_it_left_good(person):
     """The market is due every MARKET_S, the shipper's interval: with it, an
-    upload rebuilt every answer (sam-dumont/wow-mcp#825's sessions: 2 of 38 uploads kept any)."""
+    upload rebuilt every answer (an earlier change's sessions: 2 of 38 uploads kept any)."""
     before = dict(person.prebuilt.answers)
     person.prebuilt.market_at -= prebuilt.MARKET_S
     upload(person, B)

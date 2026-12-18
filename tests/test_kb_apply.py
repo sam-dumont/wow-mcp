@@ -312,8 +312,8 @@ def test_a_refusal_after_the_files_are_written_leaves_nothing_behind(repo, tmp_p
 
 
 def test_a_candidate_built_on_an_older_main_is_judged_and_landed_on_mains_head(repo, tmp_path):
-    """The review of sam-dumont/wow-mcp#468: apply switched the checkout to the candidate's base before its checks, so an old
-    base picked which main's code judged it (one from before sam-dumont/wow-mcp#464's path guard, say), and the gates and the
+    """A review: apply switched the checkout to the candidate's base before its checks, so an old
+    base picked which main's code judged it (one from before an earlier change's path guard, say), and the gates and the
     land step after it ran that old tree too. The checkout now never leaves main's head."""
     cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": '{"steps": 1}\n'})])
     # main moves on after the build started: newer checks, and a file the old tree doesn't have.
@@ -416,7 +416,7 @@ def _two_runs(repo, tmp_path, kbs, main_moves: dict, own_moves: dict, own_state:
 
 
 def test_two_modes_of_one_run_both_land_their_moves_of_the_shared_state(repo, tmp_path, kbs):
-    """2026-12-06: the watch's sam-dumont/wow-mcp#548 moved `client_build` in watch.json; the official candidate, built on the
+    """2026-12-06: the watch's PR moved `client_build` in watch.json; the official candidate, built on the
     main before it, was refused on that file alone. Each run hands over its own changes file, made again on
     main's KB when main's moved (apply.rebase_changes): both runs' moves land."""
     res = _two_runs(repo, tmp_path, kbs, {"build": "2.0"}, {"o0": "a2"})
@@ -599,7 +599,7 @@ VECTOR = base64.b64encode(bytes(allowed.VECTOR_BYTES)).decode()
 
 def test_a_runs_vectors_are_carried_onto_mains_kb(tmp_path, kbs):
     """2026-12-11: the official candidate was refused on data/kb-embeddings.bin after the same run's watch PR
-    (sam-dumont/wow-mcp#796) merged a new KB export. The vectors now live in the KB: a run's `vec` ops are carried onto main's
+    merged a new KB export. The vectors now live in the KB: a run's `vec` ops are carried onto main's
     KB with its documents, whatever main embedded meanwhile."""
     ops = ops_between(tmp_path, {WATCH: _state()}, {WATCH: _state(o0="a2")})
     ops.append({"op": "vec", "key": KEY, "v": VECTOR})

@@ -398,7 +398,7 @@ class KB:
         title is the query first, then the kind tier as above. Past the window, bm25's order goes on.
 
         `full`: each result also carries its document's `body` (cut like get's), so a rule check is one
-        call, not a search then a kb_get (sam-dumont/wow-mcp#717)."""
+        call, not a search then a kb_get."""
         terms = self._terms(query)
         if not terms:
             return {"results": [], "total": 0, "matched_terms": "all"}

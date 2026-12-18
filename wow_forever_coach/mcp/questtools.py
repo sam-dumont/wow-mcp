@@ -41,7 +41,7 @@ def t_quests(ctx: C.Ctx, args: dict) -> dict:
     zs = args.get("zones")
     if zs is not None and (not isinstance(zs, list) or not all(isinstance(z, str) for z in zs)):
         raise C.ToolError("zones is a list of zone names, e.g. [\"Westfall\", \"Redridge\"]")
-    # One zone or several (sam-dumont/wow-mcp#716): each a part of a zone name, in the order asked.
+    # One zone or several: each a part of a zone name, in the order asked.
     zones = list(dict.fromkeys(n for z in [args.get("zone") or "", *(zs or [])] if (n := z.strip().lower())))
     lo, hi = args.get("from_level"), args.get("to_level")
     if not (text or zones or near or open_ or lo is not None or hi is not None):

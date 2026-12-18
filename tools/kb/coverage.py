@@ -3,7 +3,7 @@ profession and quest lines never reached the KB, and nothing said so).
 
 A Blizzard staff post the official pass reads is split into its lines (its HTML's paragraphs, list items and
 headings). Every line is a post line except a structural one, told by its markup, never its length
-(sam-dumont/wow-mcp#699:
+(a PR:
 "Berserk talent removed." is three words and a change): a heading (<h1>-<h6>), a block whose whole text is
 bold (<p><strong>Classes</strong></p>, <li><strong>Druid</strong><ul>...), or a list item that only labels
 the list nested under it (<li>Darkshore<ul>..., no sentence of its own: it doesn't end in . ! ? or :). A line
@@ -150,7 +150,7 @@ def ids_in(obj, out: set[str] | None = None) -> set[str]:
 def kb_ids() -> set[str]:
     """Every record id of the KB, "rule:<name>" for the KB's rules.json's rules, and a research lane's group ids
     (a row's `statement`, the id the official pass shows the model: refresh.official_statements): what `mapped`
-    may name. 8 Dec 2026 (sam-dumont/wow-mcp#733): the model answered three lines `known` with a group id, which wasn't
+    may name. 8 Dec 2026: the model answered three lines `known` with a group id, which wasn't
     here, so
     post_coverage dropped them as neither mapping nor refusal and the gates refused the run."""
     out: set[str] = set()
@@ -196,7 +196,7 @@ def _successor(rid: str, alias: dict[str, str], groups: dict[str, list[str]], id
 def follow(doc: dict, alias: dict[str, str], ids: set[str], groups: dict[str, list[str]], day: str) -> list[str]:
     """The mappings whose record left the KB, rewritten in place: to a row of the group that superseded it
     (`alias`: old group -> new, tools/kb/lifecycle.py), else to a refusal that names the record and why. What
-    changed, one line each. 8 Dec 2026 (sam-dumont/wow-mcp#703): a run superseded a group and two mappings still named
+    changed, one line each. 8 Dec 2026: a run superseded a group and two mappings still named
     its note,
     so the coverage file and the KB drifted apart until a test caught it."""
     changed = []
@@ -231,7 +231,7 @@ def dangling(doc: dict, ids: set[str]) -> list[str]:
 
 def _on(quote, n: str, words: int = 2) -> bool:
     """Whether a refusal's or mapping's quote lands on the line `n` (normed): inside it from `words` words, or
-    the whole line at any length (a one-word line, "Gnomeregan" in a list of dungeons, sam-dumont/wow-mcp#699)."""
+    the whole line at any length (a one-word line, "Gnomeregan" in a list of dungeons)."""
     q = norm(str(quote or ""))
     return bool(q) and (q == n or (len(q.split()) >= words and q in n))
 

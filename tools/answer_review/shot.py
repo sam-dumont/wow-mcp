@@ -21,7 +21,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-# A first visit's answers, all worked out and drawn: sam-dumont/wow-mcp#825's freshness budget
+# A first visit's answers, all worked out and drawn: an earlier change's freshness budget
 # (an upload shows within 180 s; tools/loadtest's fresh_max).
 FIRST_DRAW_MS = 180_000
 
@@ -43,10 +43,10 @@ def main(argv: list[str]) -> int:
         pg = ctx.new_page()
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
         pg.goto(info["page"])
-        # Since sam-dumont/wow-mcp#890 the full view's answers are worked out on their first
+        # Since a PR the full view's answers are worked out on their first
         # request: /healthz is ready at once, and the page's first visit does
         # the work the set's build used to do before it (38-44 s of this
-        # test before sam-dumont/wow-mcp#890, 28-38 s after). The page draws its shell and each
+        # Test before an earlier change, 28-38 s after). The page draws its shell and each
         # panel's loading state meanwhile; the capture waits for every answer
         # drawn, within the uploads' freshness budget (FIRST_DRAW_MS).
         pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=FIRST_DRAW_MS)

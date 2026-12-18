@@ -47,7 +47,7 @@ def test_the_reference_has_every_class():
 
 
 def test_ranks_are_the_clients():
-    """sam-dumont/wow-mcp#666: Forever renumbered some ranks; the client's Spell NameSubtext
+    """Forever renumbered some ranks; the client's Spell NameSubtext
     says Ferocious Bite 22827 is Rank 3 (22568 Rank 2), not Classic's 2."""
     rows = {r["id"]: r for lv in cg.reference()["classes"]["DRUID"]["spells"].values() for r in lv}
     assert (rows[22568]["rank"], rows[22827]["rank"]) == (2, 3)

@@ -188,7 +188,7 @@ def no_item_tables_in_any_fixture():
     tests/test_degraded_price.py) loaded the item catalog from wago.tools
     and left it on for the rest of the worker, and prep.build reads the
     catalog the process holds (item_values). On CI the arrival test's module
-    fixture then had 57 item values and its tests none (sam-dumont/wow-mcp#410, sam-dumont/wow-mcp#423)."""
+    fixture then had 57 item values and its tests none."""
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
     yield
@@ -297,7 +297,7 @@ class Running:
         try:
             # Generous: a route works for real here (the planner's first
             # gather, references read cold), and CI runs 4 workers on 4 slow
-            # cores; 10 s timed out once there (sam-dumont/wow-mcp#11). A hung server still fails.
+            # Cores; 10 s timed out once there. A hung server still fails.
             with opener.open(req, timeout=60) as r:
                 return r.status, dict(r.headers), r.read()
         except urllib.error.HTTPError as e:
@@ -353,7 +353,7 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     file in the table, every one weighed the fast files' median and the
     split went by count: browser (2/3) got the local kit and the next
     heaviest files, 672 to 1,113 s against 427 to 776 s for the others,
-    and ran past its 20 minutes on sam-dumont/wow-mcp#703). RUN_ALONE's files start their
+    and ran past its 20 minutes on). RUN_ALONE's files start their
     part's load.
 
     A part of the fast pool is its RUNNER_WORKERS workers, each file on one
@@ -361,7 +361,7 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     least. Each part's sum balanced alone, on a table a week old, put the
     three heaviest files (455, 302 and 295 s) in part 4: 10 minutes on a
     fast runner against 6 to 8 for the others, and past the 20-minute limit
-    on a runner 1.7 times slower (sam-dumont/wow-mcp#929). Replayed on main's times, a fresh
+    on a runner 1.7 times slower. Replayed on main's times, a fresh
     table with sums gives 7.4 to 8.3 minutes a part; per worker, 7.5 to 7.6,
     the heaviest file's own time."""
     import json
@@ -406,7 +406,7 @@ def pytest_collection_modifyitems(config, items):
     files, so a module's fixtures are built in one job only, split by their
     measured time (_shards). The parts used to be the hash of the path: on
     2026-11-24 part 2 got 1,568 tests and 17 minutes, part 1 995 and 5, and a
-    slower runner cancelled part 2 at its 20 minutes (sam-dumont/wow-mcp#235)."""
+    slower runner cancelled part 2 at its 20 minutes."""
     for item in items:
         name = Path(str(item.fspath)).name
         if "browser" in name:
@@ -460,7 +460,7 @@ def pytest_make_collect_report(collector):
 # on a line of its own, flushed, before its fixtures start. A runner's log
 # shows whole lines only: -q's dots and -v's "name PASSED" end theirs after
 # the test, so a step that hit its limit named nothing (browser (2/3),
-# 2026-12-07 and again on sam-dumont/wow-mcp#703).
+# 2026-12-07 and again on).
 START_LINES = os.environ.get("WOW_TEST_START_LINES") == "1"
 
 

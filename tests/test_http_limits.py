@@ -120,7 +120,7 @@ def test_a_client_gone_mid_answer_is_not_a_bug(monkeypatch, capsys):
 
 
 def test_closing_waits_for_the_requests_in_flight(monkeypatch):
-    """sam-dumont/wow-mcp#614: a closed server's handler still at work (a page's request the
+    """A closed server's handler still at work (a page's request the
     browser left behind, in DuckDB) ran on as a daemon into interpreter exit,
     where glibc aborted the run after its tests passed. server_close() now
     returns once the handlers are through."""

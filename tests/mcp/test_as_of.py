@@ -206,7 +206,7 @@ def stored(ctx, name: str, bare: dict) -> dict:
 def test_an_answer_kept_across_an_upload_says_the_data_a_new_one_would(lab, name):
     """An upload the answer didn't read keeps its stored body (prebuilt: its inputs didn't move), but
     the snapshot moved: a rebuild that kept it said the last snapshot's as_of, a build from nothing the
-    new one (the parity check of tools/loadtest/rebuild_perf.py, after sam-dumont/wow-mcp#854)."""
+    new one (the parity check of tools/loadtest/rebuild_perf.py, after)."""
     ctx, raw, *_ = lab
     kept = tools.call(ctx, name, {"char": CHAR}, bare=True)
     assert stored(ctx, name, kept) == call(ctx, name, {})

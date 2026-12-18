@@ -163,7 +163,7 @@ def statement_class(s: dict, spells: bool = True) -> str | None:
     facts are about, else the class the model named for the balance change (`balance.class`, a class the game
     has: "Revelation now lets Holy Shock crit" names no class and no spell fact, 11 Dec 2026). None: everyone's.
     Before this, a hotfix line under the topic "classes:hunter" (Arcane Shot's
-    damage) went into every class's rules in force (sam-dumont/wow-mcp#638). A research lane's guide text passes
+    damage) went into every class's rules in force. A research lane's guide text passes
     spells=False: a
     boss's Drain Life is not a warlock's."""
     return (balance.who(s.get("class"))["class"] if s.get("class") else None) or _topic_class(s.get("topic")) \

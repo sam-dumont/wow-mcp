@@ -129,8 +129,8 @@ def difference(got: dict[str, list[tuple]], want: dict[str, list[tuple]], db=Non
     """Where two preps' facts first differ, in one line; "" when they are
     equal. Assert on this, never on `facts == facts`: pytest's own diff of
     two such sets is difflib over tens of thousands of rows, and CI cancelled
-    the job at 20 minutes before it printed a row (the arrival test, sam-dumont/wow-mcp#410
-    and sam-dumont/wow-mcp#423). `db` (either prep) names the columns."""
+    the job at 20 minutes before it printed a row (the arrival test
+    and). `db` (either prep) names the columns."""
     if got == want:
         return ""
     lost, extra = sorted(set(want) - set(got)), sorted(set(got) - set(want))

@@ -96,7 +96,7 @@ def test_the_refresh_refuses_a_dungeon_that_left_the_data(tmp_path, monkeypatch)
 def test_every_data_lane_takes_its_moved_picks():
     """Each lane that regenerates test data from new upstream data runs
     `bump.py golden` before its gate: Polestar's lane lacked it and its
-    v0.5.0.3 pick swap (Razorfen Downs to Uldaman) was refused (sam-dumont/wow-mcp#951)."""
+    v0.5.0.3 pick swap (Razorfen Downs to Uldaman) was refused."""
     sh = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
     for kind in ("polestar", "forever-db", "foreverdb", "rebuild"):
         regen = "bump.py regen --old" if kind == "polestar" else f"bump.py regen --as {kind}"

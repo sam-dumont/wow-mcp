@@ -71,7 +71,7 @@ def known_char(ctx: Ctx, c: str) -> str:
         # known character unknown (only a delete can, which every read's
         # deps see), so a known one's answer doesn't wait on the others'
         # rows. Each MCP answer of each character was stale on any upload
-        # through this read (sam-dumont/wow-mcp#752).
+        # Through this read.
         with answerdeps.apart():
             snap = _snapshot(ctx)
     except (SourceError, ViewsSourceError):
@@ -142,7 +142,7 @@ def level_rows(m: Metrics | None) -> list[dict]:
     """One row per level with a Polestar split (stores.pick_splits picks it),
     oldest first: the layer's played_s, level_xp, split counts, xp_per_hour,
     planned_s and vs_route, the split's time as `at`. A finished level with
-    no split (prep keeps its row since sam-dumont/wow-mcp#174) is listed too, its time and
+    no split (prep keeps its row since) is listed too, its time and
     counts None, never 0 (owner, 2026-11-23); the level in play without one
     isn't. A level timed from the game's /played instead of a split (a
     split lost or partial: the layer's played_from) is whole, its `from`
@@ -367,7 +367,7 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     """`fn()` kept `ttl` seconds (60) under `key` (the missing list, the
     Recorder's gaps), and not past an upload to ctx.store
     (wow_forever_coach.eventstore's write generation): a character ingested for the
-    first time was "unknown character" here for a minute (testing sam-dumont/wow-mcp#239)."""
+    first time was "unknown character" here for a minute (testing)."""
     gen = generation_of(ctx.store)
     hit = _MISSING.get(key)
     if hit is None or time.time() - hit[0] > ttl or hit[2] != gen or not answerdeps.holds(hit[3]):
@@ -389,7 +389,7 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
 def _snapshot(ctx: Ctx, char: str | None = None) -> dict:
     """missing.snapshot of the account (every character's rows). `char`:
     the answer uses that character's part alone (snap_part), and depends on
-    it, not on every upload (answerdeps.note_value, sam-dumont/wow-mcp#752)."""
+    it, not on every upload (answerdeps.note_value)."""
     if char is None:
         return _cached(ctx, _store_key(ctx), lambda: missing.snapshot(ctx.store.logs))
     gen = answerdeps.value_mark(ctx.store)
@@ -417,7 +417,7 @@ def snap_part(snap: dict, char: str) -> dict:
 def other_characters(ctx: Ctx, char: str, note: bool = True) -> list[str]:
     """The account's other characters by name (character_summary's
     other_characters): the answer depends on the names, not on every
-    character's newest row (sam-dumont/wow-mcp#752)."""
+    character's newest row."""
     gen = answerdeps.value_mark(ctx.store)
     with answerdeps.apart():
         chars = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))

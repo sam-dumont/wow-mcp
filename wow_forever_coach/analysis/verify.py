@@ -193,7 +193,7 @@ def _num(text: str) -> float:
 # identifier (a guide key like forever/alliance/30-40/01-hillsbrad, a file
 # name, item_id=6948) and an item, quest, spell or zone id. A range ("levels
 # 23-33"), a unit ("100g", "4x", "2h"), a group size ("5-player") or a
-# number dressed up ("`3`", "sam-dumont/wow-mcp#3", "3/5") stays a number.
+# Number dressed up ("`3`", "a PR", "3/5") stays a number.
 _MONTH = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|"
           r"apr|jun|jul|aug|sep|sept|oct|nov|dec)")
 NOT_QUANTITY = re.compile(
@@ -212,7 +212,7 @@ _EDGE = "()[]{}<>\"'`*\u201c\u201d\u2018\u2019,;!?"
 
 def _identifier(token: str) -> bool:
     """A token that names something: it has a letter and a path, key or
-    file shape. Without a letter ("3/5", "sam-dumont/wow-mcp#3", "_3_") it's a number."""
+    file shape. Without a letter ("3/5", "a PR", "_3_") it's a number."""
     return re.search(r"[A-Za-z]", token) is not None and (
         re.search(r"[/\\_=#@]|\.[A-Za-z]|[A-Za-z]:\d|^0\d+-[A-Za-z]", token) is not None or token.count("-") >= 2)
 

@@ -1,7 +1,7 @@
 """An upload is on the page and in the MCP's answers the moment /ingest says
 200, in both event stores (wow_forever_coach.eventstore's write generation).
 
-Testing sam-dumont/wow-mcp#239 on a local server, a character ingested for the first time got
+Testing a PR on a local server, a character ingested for the first time got
 "no events for X" from the page until a restart or the caches' expiry: the
 page's answers built before the upload (wow_forever_coach.prebuilt, the App's
 CACHE_TTL cache) still listed the characters without it, and the event cache

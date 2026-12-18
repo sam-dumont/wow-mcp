@@ -1176,7 +1176,7 @@ def read(model: str, rows: list[dict], q: dict) -> dict:
 
 def read_many(model: str, rows: list[dict], qs: list[dict]) -> list[dict]:
     """read's answer to each of `qs` over the one relation, loaded once
-    (sam-dumont/wow-mcp#752: the People tab mirrored the same rows into DuckDB five times)."""
+    (the People tab mirrored the same rows into DuckDB five times)."""
     import sqlite3
 
     cfg = (_file().get(STORE_KEY) or {}).get(model)
@@ -1373,7 +1373,7 @@ RETIRED = {
     # 2026-11-29). A kept finding reads as its 0.13.5 quantity.
     "seconds_per_kill": ("quest_kill_pace_s", _KILL_SPEED),
     "seconds_per_kill_best": ("quest_kill_pace_s", _KILL_SPEED),
-    # The blended kill speed of sam-dumont/wow-mcp#386, split by its two clocks.
+    # The blended kill speed of a PR, split by its two clocks.
     "kill_speed_s": ("kill_speed_fight_s", _KILL_SPEED),
     "kill_speed_seconds": ("kill_speed_fight_seconds", _KILL_SPEED),
     "kill_speed_kills": ("kill_speed_fight_kills", _KILL_SPEED),
@@ -1862,7 +1862,7 @@ class Metrics:
         page limit (semantic.run's max_rows). It read MAX_LIMIT rows a page,
         and each page ran the whole grouped query again: 70 pages of the
         same 35,000 fights, twice, on the 703,150-event history, 7 of a
-        rebuild's 52 s (sam-dumont/wow-mcp#825). Past EVERY_ROWS it goes on from the last key."""
+        rebuild's 52 s. Past EVERY_ROWS it goes on from the last key."""
         out: list[dict] = []
         where = list(q.pop("where", None) or [])
         while True:

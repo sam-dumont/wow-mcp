@@ -26,7 +26,7 @@ source incompatible with GPL-3.0, the project's licence (tools/kb/licence.py,
 owner 2026-12-11): the lines that say so go to the owner. Credits, dates,
 builds, counts, a new attribution or a move between GPL-compatible licences
 land, and the PR lists them (Polestar v0.4.2.1 on 2026-11-21, Polestar
-v0.4.5 (sam-dumont/wow-mcp#759) and ForeverDB.net's NOTICE.txt (sam-dumont/wow-mcp#775) each waited on a
+v0.4.5 and ForeverDB.net's NOTICE.txt each waited on a
 person for a credit or a count).
 
 Release notes are never read: a release's text is untrusted, and nothing in

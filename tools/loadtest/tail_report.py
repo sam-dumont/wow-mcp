@@ -1,4 +1,4 @@
-"""Where the slow MCP calls of a load test waited (sam-dumont/wow-mcp#823), as Markdown.
+"""Where the slow MCP calls of a load test waited, as Markdown.
 
     uv run python tools/loadtest/tail_report.py DIR [DIR...]
 

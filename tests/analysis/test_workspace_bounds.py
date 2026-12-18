@@ -206,7 +206,7 @@ def test_the_limits_come_from_the_environment():
 
 
 def test_a_workspace_is_one_stores_never_another_s(env):
-    """The full suite's flake on sam-dumont/wow-mcp#480: a test's tenant-0 workspace of this
+    """The full suite's flake on: a test's tenant-0 workspace of this
     character, built on its own fake store, answered the next test's call on
     another store (0 levels, the other data's as_of), its freshness read from
     the first store. A workspace is keyed by the store it reads too."""

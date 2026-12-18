@@ -662,7 +662,7 @@ def test_the_server_client_takes_only_a_key_file_and_needs_prices(tmp_path):
 
 def test_the_server_client_reads_the_host_not_a_substring():
     """OpenAI's own host needs the evaluator's key; a host that only contains
-    its name is a local endpoint like any other (CodeQL on sam-dumont/wow-mcp#115)."""
+    its name is a local endpoint like any other (CodeQL on)."""
     prices = {"EVAL_SERVER_PRICE_INPUT_PER_MTOK": "1", "EVAL_SERVER_PRICE_OUTPUT_PER_MTOK": "1",
               "EVAL_SERVER_MODEL": "m"}
     with pytest.raises(SystemExit, match="EVAL_SERVER_KEY_CMD"):

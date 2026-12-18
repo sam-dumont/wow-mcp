@@ -83,7 +83,7 @@ def _research() -> list[dict]:
 
 # The client tables only a game client's hotfix cache (DBCache.bin at the watched build) rebuilds, so a person
 # reruns them: when the watch takes a build they stay at theirs, held back while every daily export moves
-# (the KB bot lands what passes, per kind: sam-dumont/wow-mcp#761). name -> (file, where its build is, the export to
+# (the KB bot lands what passes, per kind:). name -> (file, where its build is, the export to
 # rerun).
 HOTFIX_CACHE_TABLES = {
     "items": ("game-items.json", ("source", "build"), "tools/game_items/export.py --dbcache <DBCache.bin>"),

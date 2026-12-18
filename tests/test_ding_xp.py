@@ -62,7 +62,7 @@ def test_the_bar_after_a_ding_is_the_new_levels():
     """The old bar's rest is dated just before the reading that crossed the
     ding, so the newest reading stays the bar's "now": cut the demo right
     after its first crossing, the bar reads the new level and that reading's
-    XP, never the old level's full bar (review of sam-dumont/wow-mcp#399)."""
+    XP, never the old level's full bar (a review)."""
     from wow_forever_coach.stores import parse_t
 
     rows = D.rows_for("full", short=True)

@@ -1,5 +1,5 @@
 """CI's pytest parts (tests/conftest.py --shard K/N): whole files, split by
-their measured time so no part runs much longer than the others (sam-dumont/wow-mcp#235: the
+their measured time so no part runs much longer than the others (the
 hash of the path gave one part 17 minutes and another 5)."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def test_a_new_file_weighs_the_median_and_browser_files_split_apart(tmp_path, mo
 
 def test_a_new_browser_file_weighs_the_browser_files_median(tmp_path, monkeypatch):
     """The fast files' median (a few seconds) made every browser file weigh
-    the same, so the browser split went by count (sam-dumont/wow-mcp#703)."""
+    the same, so the browser split went by count."""
     table = tmp_path / "shard_times.json"
     table.write_text(json.dumps({"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 1, "tests/d.py": 1,
                                  "tests/x_browser.py": 400, "tests/y_browser.py": 200, "tests/z_browser.py": 300}))
@@ -71,7 +71,7 @@ def test_a_file_run_alone_before_a_part_starts_its_load(tmp_path, monkeypatch):
 def test_a_part_is_balanced_per_worker(tmp_path, monkeypatch):
     """A part runs its files on RUNNER_WORKERS workers, one file per worker
     (--dist loadfile): its wall is its slowest worker's, not its sum over
-    the workers (sam-dumont/wow-mcp#929: part 4 ran 10 minutes against 6 to 8 for the others)."""
+    the workers (part 4 ran 10 minutes against 6 to 8 for the others)."""
     table = tmp_path / "shard_times.json"
     table.write_text(json.dumps({"tests/a.py": 300, "tests/b.py": 400, "tests/c.py": 600,
                                  "tests/d.py": 400, "tests/e.py": 300}))

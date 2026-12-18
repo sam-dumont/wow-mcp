@@ -381,7 +381,7 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
                         "there; they stay in the mix and the all-fights numbers") if any(healers) else None}
     low = [c for c in out["coverage"] if c is None or c < LFL_FLOOR]
     if not shared or low:
-        # In a player's words (review of sam-dumont/wow-mcp#467: "cells" is ours): a like fight is the same level gap,
+        # In a player's words (a review: "cells" is ours): a like fight is the same level gap,
         # pull size, elites, group and pet.
         out["why"] = (f"too few like fights: under {round(LFL_FLOOR * 100)}% of the fights before or after have "
                       f"one like it on the other side (same level gap, pull size, elites, group and pet; "

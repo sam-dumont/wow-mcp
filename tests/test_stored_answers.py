@@ -70,7 +70,7 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
 
 
 def test_each_build_leaves_the_characters_copies_open_the_default_last(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#609: a read the set doesn't serve (an MCP call with arguments) found
+    """A read the set doesn't serve (an MCP call with arguments) found
     the build's copies evicted past the cap and built its own, 15 to 68 s.
     Each build ends by opening them: the default character and the newest,
     as many as the cap keeps, the default last (the last one evicted)."""
@@ -267,7 +267,7 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
 
 
 def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#652: a plan saved for one character leaves every other character's
+    """A plan saved for one character leaves every other character's
     answers served from the set in hand, and the build it starts works out
     only the answers that character's plans shape (prebuilt.CHOICE)."""
     from wow_forever_coach.plan import store as plans
@@ -293,7 +293,7 @@ def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
     save("Someone-Else")
     assert app.prebuilt.get(f"overview:{CHAR}") is not None  # another character's plan: still served
     assert app.prebuilt.why_not(f"plan:{CHAR}") is None
-    assert app.prebuilt.check(now=1001.0) is None  # sam-dumont/wow-mcp#689: no answer read that character's plans
+    assert app.prebuilt.check(now=1001.0) is None  # no answer read that character's plans
     assert computed == []  # nothing of this character's to work out
     app.prebuilt.changed("plan:")  # the page's /api/plan after its write: wakes the builder only
     save(CHAR)
@@ -413,7 +413,7 @@ def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypat
 
 
 def test_a_build_past_the_copies_cap_builds_each_character_s_copy_once(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#615: the build walked every character once per pass (first tab, the
+    """The build walked every character once per pass (first tab, the
     other tabs, the choices), so past the copies' cap each pass found the
     first ones' copies evicted: 28 built for the demo's 8 characters, 4 kept.
     Now groups of the cap go through every pass, one group after the other:

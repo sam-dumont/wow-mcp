@@ -6,7 +6,7 @@ read data/game-items.json's build (a manual export) instead of the watched one, 
 at the old build; the 8 December reagent cuts, hotfixes wago.tools never shows, were in neither. The daily exports
 now move with the watch's client-build kind (tools/kb/rebuild.py) and must be at its build. The tables only a game
 client's hotfix cache rebuilds (wow_forever_coach.dataversions.HOTFIX_CACHE_TABLES) keep their data at their own build
-until a person reruns them: the rest of the update lands (sam-dumont/wow-mcp#761), data_status names them in `client_build_mixed`
+until a person reruns them: the rest of the update lands, data_status names them in `client_build_mixed`
 and the watch keeps one issue naming the export to rerun (tools/kb/watch.py lag_issue).
 """
 import json

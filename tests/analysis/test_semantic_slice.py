@@ -133,7 +133,7 @@ def test_xp_per_active_hour_is_the_bar_over_active_time(demo):
 def test_dungeon_trips_against_questing_by_level(demo):
     """Whole trips' XP an hour (each at its start level) over questing's at
     that level. Worked by hand from the trips, the XP records and the
-    timeline. Reviews of sam-dumont/wow-mcp#460 on the real archive: /played less whole trips
+    timeline. A review on the real archive: /played less whole trips
     went to -0.39 and 53; then a per-level slice gave 4.07 at a level that
     got a trip's hand-ins but 13 minutes of its time. A trip keeps its
     hand-ins with its own time; questing is read per level; under 10 minutes

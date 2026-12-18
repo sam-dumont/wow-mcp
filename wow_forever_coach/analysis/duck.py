@@ -99,7 +99,7 @@ def _config() -> dict:
 
 def _held(db: sqlite3.Connection, table: str, cols: list[str], after: int | None = None) -> list[set[str]]:
     """The SQLite types each column holds, in one pass over the table (one
-    pass per column was a second of each copy's build, sam-dumont/wow-mcp#752); `after`: in
+    pass per column was a second of each copy's build); `after`: in
     its rows past that rowid only."""
     if not cols:
         return []
@@ -241,7 +241,7 @@ def _same_rows_known(db, t: str, cols: list[str], n: int, top: int, base: int) -
 def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | None = None, *,
                  database: str, known: dict | None = None):
     """mirror(db, tables, keep=keep, database=database) from an earlier
-    mirror of the same character's database (sam-dumont/wow-mcp#765): `prior` is that
+    mirror of the same character's database: `prior` is that
     database's SQLite file, the DuckDB file its mirror was right after it
     was made, and its held_schema. A table whose rows up to the prior's last
     are the prior's (value and SQLite type) gets only the rows after them;
@@ -374,7 +374,7 @@ def _insert(con, table: str, types: list[str], parts) -> None:
     the first way: its parse took the process up 230 MB on a 9,600-row
     records table (2026-11-23). Then one list parameter per column, zipped
     back into rows by unnest: 0.3 us a cell, 2.4 s of the owner's 7.5 M-cell
-    copy, against 0.35-0.8 s as Arrow (sam-dumont/wow-mcp#752)."""
+    copy, against 0.35-0.8 s as Arrow."""
     import pyarrow as pa
 
     cols = [f"c{i}" for i in range(len(types))]
@@ -521,7 +521,7 @@ class ReadOnlyDuck:
         # Answers kept by query (`memo`, off unless the owner turns it on): a
         # character's copy (wow_forever_coach.analysis.copies) is asked the same
         # question by several tools and pages, 1.4 s of a rebuild's 4.3 s of
-        # queries on the owner's history (sam-dumont/wow-mcp#752). Whoever changes the rows
+        # Queries on the owner's history. Whoever changes the rows
         # clears it (forget).
         self.memo: dict | None = None
 

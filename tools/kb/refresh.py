@@ -27,7 +27,7 @@ A page goes to the model as what changed since its last read (changed_part:
 the lines coverage.json `pages` doesn't hold, under their headings), with
 the known statements that piece is about (relevant), in pieces (CHUNK_LINES
 lines that need an answer at most; a line the KB already quotes is marked known): one answer for a whole
-page ran out of output tokens (8 Dec 2026, sam-dumont/wow-mcp#696: the hotfixes page, 566 lines,
+page ran out of output tokens (8 Dec 2026: the hotfixes page, 566 lines,
 16,000 tokens, no answer). An answer cut at max_tokens is asked again in two
 halves. Staff threads are read before other pages (run, by_priority), and a
 page is read whole or not at all.
@@ -406,7 +406,7 @@ def known_block(known: list[dict]) -> str:
     """The prefix every page call of a run shares, byte for byte: nothing
     from the page, the day or the run in it. One "id: text" line per statement under a heading per source
     page, not JSON: 11 Dec 2026, the JSON list (453,198 characters, 194,475 tokens) cost $1.58 to write to the
-    cache, more than half the $3 cap, and the hotfixes page went unread (sam-dumont/wow-mcp#777); its keys and the
+    cache, more than half the $3 cap, and the hotfixes page went unread; its keys and the
     source URL on
     every row were a third of it."""
     by: dict[str, list[dict]] = {}
@@ -640,7 +640,7 @@ def answers(lines: list[str], quotes: dict[str, str]) -> int:
 
 def mark_done(posts_lines: dict[int, list[str]], page_url: str, cov: dict) -> dict[int, list[str]]:
     """The posts' lines with those their own coverage entry already refuses or maps marked known: a line
-    accounted for once isn't asked again (8 Dec 2026: the beta notes, 353 lines refused in sam-dumont/wow-mcp#685, went
+    accounted for once isn't asked again (8 Dec 2026: the beta notes, 353 lines refused in a PR, went
     back to
     the model whole). Only the same post's entry: a refusal's quote is a few words, safe within its post."""
     out = {}
@@ -686,7 +686,7 @@ def line_url(page_url: str, n: int, posts) -> str:
 def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
     """Staff threads (discourse) first, then the other official pages, each in the order given: blue posts
     are the input that matters most (owner, 2026-12-08), and the cap must never fall on them for a page
-    that came first (sam-dumont/wow-mcp#696)."""
+    that came first."""
     return sorted(keys, key=lambda k: (watched.get(k) or {}).get("kind") != "discourse")
 
 
@@ -895,7 +895,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
     for key, p, got, queue in todo:
         page_url = p.get("page") or p["url"]
         # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
-        # leaves: 11 Dec 2026 (sam-dumont/wow-mcp#777) the cap stopped the hotfixes page after two of its pieces, $0.50
+        # Leaves: 11 Dec 2026 the cap stopped the hotfixes page after two of its pieces, $0.50
         # spent
         # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
         # A piece an earlier run already asked costs nothing (KB_ANSWER_CACHE).
@@ -944,7 +944,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                 props += got_props
                 if not queue and lines and not retried:
                     # A line the answer left in neither list fails the coverage gate and, with it, the whole PR
-                    # (11 Dec 2026, sam-dumont/wow-mcp#785). It is asked once more on its own; still missing, the page
+                    # (11 Dec 2026). It is asked once more on its own; still missing, the page
                     # stays pending.
                     retried = True
                     if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url,

@@ -78,7 +78,7 @@ def _kv(path: Path) -> dict[str, int]:
 
 
 def _cgroup_more(base: Path) -> dict:
-    """Throttling, OOM kills, I/O and the limit, from the same cgroup (sam-dumont/wow-mcp#825)."""
+    """Throttling, OOM kills, I/O and the limit, from the same cgroup."""
     out = {}
     cpu = _kv(base / "cpu.stat")
     for k in ("usage_usec", "nr_periods", "nr_throttled", "throttled_usec"):

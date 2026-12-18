@@ -1,5 +1,5 @@
 """The demo auction house's prices (tools/fixtures/demo-ah-prices.json), from
-real Auctionator scans as the `prices` MCP tool returns them (sam-dumont/wow-mcp#656).
+real Auctionator scans as the `prices` MCP tool returns them.
 
 Why these and not a formula: the repo has no other per-item market price.
 The client's SellPrice (craft-reference `sell`) covers crafted items only

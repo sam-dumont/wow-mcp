@@ -1,5 +1,5 @@
 """The source hunt (tools/kb/hunt.py): fixtures only, no value of the shipped
-KB or of the client tables pinned (sam-dumont/wow-mcp#547)."""
+KB or of the client tables pinned."""
 
 from __future__ import annotations
 

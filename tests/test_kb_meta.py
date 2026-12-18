@@ -526,7 +526,7 @@ def test_a_blue_post_list_that_failed_holds_or_says_so(blue_posts):
 
 
 def test_the_0_15_7_validation_facts():
-    """sam-dumont/wow-mcp#667: the shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
+    """The shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
     class_meta ranks the class's specs from a dated source, and the mail rule is there."""
     from wow_forever_coach import classmeta as _cm
     from wow_forever_coach.kb import rules as kbrules

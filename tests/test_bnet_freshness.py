@@ -234,7 +234,7 @@ def test_a_first_read_that_never_completed_shows_nothing(world, monkeypatch):
 
 def test_a_vm_wow_error_is_never_never_read(world, monkeypatch):
     """vm-wow failing after a good read is an error or a stale state, never
-    "Battle.net hasn't read this character" (sam-dumont/wow-mcp#92's matrix: the exporter
+    "Battle.net hasn't read this character" (an earlier change's matrix: the exporter
     readers turned the error into the never-read answer). Coverage says
     unavailable as of the last good read, the talents and the Legacy points
     say the store didn't answer, and none of them asks to wait for a first read."""

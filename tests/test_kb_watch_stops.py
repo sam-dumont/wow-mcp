@@ -13,10 +13,10 @@ checked here, without the scheduler:
 - no PR is left to a person: the next run rebuilds it from main, closes it
   when main already holds the update, and leaves it alone only when a
   person pushed to it, then lands its own change on a new branch next to
-  it (2026-12-05: sam-dumont/wow-mcp#484, a person's commits, and sam-dumont/wow-mcp#488, refused, had stopped
+  it (2026-12-05: a PR, a person's commits, and a PR, refused, had stopped
   the job for days).
 
-2026-11-30 and 12-01: sam-dumont/wow-mcp#430 and sam-dumont/wow-mcp#455 sat refused on tests that pinned
+2026-11-30 and 12-01: PRs sat refused on tests that pinned
 ForeverDB.net's values, the same failure was copied into two kind issues
 each, and both PRs were closed by hand after the same update merged by hand.
 """
@@ -365,7 +365,7 @@ def test_a_red_check_names_the_check_the_test_and_its_log(lane):
 
 
 def test_when_main_already_holds_the_update_the_job_closes_the_pr_and_its_issue(lane):
-    """2026-12-01: sam-dumont/wow-mcp#452 and sam-dumont/wow-mcp#457 merged by hand what sam-dumont/wow-mcp#455 carried; a person closed sam-dumont/wow-mcp#455 and its issues."""
+    """2026-12-01: PRs merged by hand what a PR carried; a person closed a PR and its issues."""
     lane["run"](gates_ok=False, refused=["tests: pytest failed: `tests/test_eval_mcp.py::x`"])
     assert lane["hub"].pr == "open" and len(lane["issues"].open()) == 1
     assert lane["run"](committed=False) == 0
@@ -389,7 +389,7 @@ PERSON = [{"oid": "1a2b3c4d5e", "authors": [{"email": land.BOT_EMAIL}]},
 
 
 def test_a_pr_a_person_pushed_to_stays_theirs_and_the_run_lands_next_to_it(lane):
-    """2026-12-03 and 12-04: "PR sam-dumont/wow-mcp#484 has commits a person pushed: left to them" stopped every watch run."""
+    """2026-12-03 and 12-04: "a PR has commits a person pushed: left to them" stopped every watch run."""
     lane["run"](gates_ok=False, refused=["size: x"])
     pushed = _git(lane["origin"], "rev-parse", "kb-watch")
     lane["hub"].commits = {9: PERSON}
@@ -410,7 +410,7 @@ def test_a_pr_a_person_pushed_to_stays_theirs_and_the_run_lands_next_to_it(lane)
 
 
 def test_a_refused_pr_is_replaced_by_the_next_run_of_its_mode(lane, monkeypatch):
-    """2026-11-30 to 12-05: "PR sam-dumont/wow-mcp#488 is labelled kb-refused: a person merges or closes it" kept every run red and
+    """2026-11-30 to 12-05: "a PR is labelled kb-refused: a person merges or closes it" kept every run red and
     no sweep landed. Each mode's next run closes the earlier PR, says which replaces it, and opens its own."""
     work, hub = lane["work"], lane["hub"]
     monkeypatch.setattr(land, "shepherd", lambda *a, **k: ("merged", ""))
@@ -505,7 +505,7 @@ def test_a_licence_refusal_says_what_a_person_decides_once_and_the_next_run_edit
     assert "Whether upstream really dropped those rows" in gh.issues[n]["body"] and len(gh.issues) == 1
 
 
-# ---------------------------------------------------------------- what the review of sam-dumont/wow-mcp#464 found
+# ---------------------------------------------------------------- what a review found
 
 
 def test_a_symlink_or_an_executable_at_a_data_path_is_not_the_jobs(repo):

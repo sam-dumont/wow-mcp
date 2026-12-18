@@ -22,11 +22,11 @@
 # prefix that picks the newest entry for the image and Playwright version.
 # actions/cache never overwrites a key: with one fixed key the entry kept the
 # image's first packages for the image's whole life, and every run fetched
-# again what Ubuntu had updated since (2026-12-08, PR sam-dumont/wow-mcp#705: 24.4 of 138 MB,
+# Again what Ubuntu had updated since (2026-12-08: 24.4 of 138 MB,
 # libicu-dev alone 11.9 MB, at 62 kB/s: the step's 10 minutes ran out twice
 # in a row). And when each pull request shard saved its own 138 MB, those
 # entries, which no other branch can read, pushed main's out of the
-# repository's 10 GB: PR sam-dumont/wow-mcp#721's browser 2/3 found no entry at all and ran out
+# Repository's 10 GB: an earlier change's browser 2/3 found no entry at all and ran out
 # of the 10 minutes. pr-cache-cleanup.yml deletes a pull request's caches when
 # it closes.
 #

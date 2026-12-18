@@ -106,7 +106,7 @@ from wow_forever_coach.answertable import BUILD, SET, VARIANT
 from wow_forever_coach.plan.facts import rested_after
 from wow_forever_coach.stores import SourceError, iso, public_error
 
-CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
+CHECK_S = 60  # the builder's pass; no source written (0.6.0)
 MARKET_S = 300
 MAX_AGE_S = 86400
 # A request that asks for an answer the lazy set doesn't hold (Prebuilt.lazy)
@@ -284,7 +284,7 @@ BUILDER = False
 # prefix: an account setting, a consent the stored MCP reads predate): they
 # wait for the next build (dirty). A choice kept in a file (a plan, a gear
 # mode, a kept analysis) makes stale only the answers that read that file
-# (each answer's inputs, wow_forever_coach.answerdeps, sam-dumont/wow-mcp#689).
+# (each answer's inputs, wow_forever_coach.answerdeps).
 CHOICE = ("overview", "dungeons", "plan", "meta", "facts", "mcp")
 
 # The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
@@ -480,7 +480,7 @@ def timed(key: str):
     """The build's seconds per kind of answer (kind_of: gear, snapshot, mcp,
     overview...), each answer's own time, without the answers it asked for
     inside (they count to their own kind): the build's log line says where
-    the time went (sam-dumont/wow-mcp#752). Nothing outside a build (no record)."""
+    the time went. Nothing outside a build (no record)."""
     box = getattr(_STAGE, "box", None)
     if box is None:
         yield
@@ -655,7 +655,7 @@ class Prebuilt:
         # code's, not the moment's, so the next try waits for something to
         # move (a build of any other reason clears it). 0.16.0's 3D answers
         # failed the same 17-32 calls every pass, a few seconds each, all
-        # night (RecursionError, fixed in sam-dumont/wow-mcp#736).
+        # Night (RecursionError, fixed in).
         self.retry_spent = False
         self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
@@ -667,7 +667,7 @@ class Prebuilt:
         self.stage_s: dict[str, float] = {}  # the last full build's seconds per kind of answer (timed)
         # The gear page's other choices (a spec, a mode or the PvP toggle
         # other than the saved ones), worked out on first request and kept
-        # until the next set is in (variant, sam-dumont/wow-mcp#752): {key: (answer, inputs)}.
+        # Until the next set is in (variant): {key: (answer, inputs)}.
         self.variants: dict[str, tuple[dict, dict]] = {}
         self._variants_lock = threading.Lock()
         self._variants_busy: dict[str, str | None] = {}  # key -> None while worked out, else why it failed
@@ -823,7 +823,7 @@ class Prebuilt:
         """The builder's check after a write, before it decides what to
         keep: each account-wide value an answer read (answerdeps.note_value)
         asked of the store again, once per value; one that holds is as of
-        now, so the answer stays (sam-dumont/wow-mcp#752: the characters' list and the
+        now, so the answer stays (the characters' list and the
         missing list's snapshot made every answer stale on any upload)."""
         memo: dict = {}
         for d in list(deps.values()):
@@ -932,7 +932,7 @@ class Prebuilt:
         REBUILDING_LINES key), or None. The hidden names: every answer; a
         choice with no file (dirty): the answers it shapes (CHOICE); then
         what the answer itself read (deps, wow_forever_coach.answerdeps): an upload
-        /ingest said 200 to since that touched its rows (sam-dumont/wow-mcp#239), unless the
+        /ingest said 200 to since that touched its rows, unless the
         last build failed (the set in hand is served marked stale), a state
         file or a character's plans it read that moved. `key` None: the page
         as a whole, which any upload or moved input makes wait."""
@@ -1210,7 +1210,7 @@ class Prebuilt:
         set in hand serves them while their own stamp holds (the same data,
         the same gear choices), whatever else a kept analysis or a plan
         made stale meanwhile. A build after a plan starts with every answer
-        the plan leaves good (_check's carry, sam-dumont/wow-mcp#652): another character's
+        the plan leaves good (_check's carry): another character's
         answers are in it from its first moment."""
         whole = None if key is None or kind_of(key) != "facts" else key
         if self.answers is not None and not self.replacing and self._stale(self.stamp, whole, now) is None:
@@ -1248,7 +1248,7 @@ class Prebuilt:
 
     def variant(self, key: str, work, call: tuple | None = None) -> dict:
         """An answer the build doesn't make, worked out on its first request
-        (a gear spec, mode or PvP toggle other than the saved ones, sam-dumont/wow-mcp#752):
+        (a gear spec, mode or PvP toggle other than the saved ones):
         `work()` gives (answer, its inputs) in a thread of its own, one at a
         time per person; meanwhile the request is answered Rebuilding with
         a short wait (the page shows "Working this view out" and asks
@@ -1353,7 +1353,7 @@ class Prebuilt:
 
     def kept_while_rebuilding(self, key: str) -> dict | None:
         """The set in hand's answer while its rebuild runs (stale while
-        revalidate, as the MCP reads have had since sam-dumont/wow-mcp#689): marked
+        revalidate, as the MCP reads have had since): marked
         `refreshing`, with `built_at` when it was worked out. A page never
         goes blank or 503 because the shipper sent something or a choice was
         saved (0.16.0 on the lab: a backfill held the owner's page on the
@@ -1520,7 +1520,7 @@ class Prebuilt:
             # A new set, or one read back with nothing to build: the reads it
             # doesn't serve (an MCP call with arguments, the talent history,
             # the analysis) need this process's copies of the events, 15 to
-            # 68 s each on real data (sam-dumont/wow-mcp#609). Made now, once per build or
+            # 68 s each on real data. Made now, once per build or
             # restart, instead of by the first such read.
             self._cold = False
             try:
@@ -1810,12 +1810,12 @@ class Prebuilt:
         that are still good. Only when nothing moved but what the answers
         record reading (a state file: a plan, a kept analysis, a gear choice;
         or events this process took, whose characters, feeds and kinds it
-        knows): then the build works out the others alone (sam-dumont/wow-mcp#652, sam-dumont/wow-mcp#689: a
+        knows): then the build works out the others alone (a PR: a
         plan is the answers that read that character's plans, not 3 minutes
         of everyone's). The market due with it works its own answers out
         again, as its pass does (the kept ones leave them out): it is due
         every MARKET_S, the shipper's interval, so it came with nearly every
-        upload and made each one a whole rebuild (sam-dumont/wow-mcp#825's sessions, 2 of 38
+        upload and made each one a whole rebuild (an earlier change's sessions, 2 of 38
         uploads kept anything). Anything else due with it (the day,
         Battle.net, item facts, a window's edge, a write from elsewhere)
         builds it all."""
@@ -1951,7 +1951,7 @@ class Prebuilt:
 
             budget.trim()
             # The stores' kept stats answers to disk, for the first answers
-            # after a restart (eventstore.save_folds, sam-dumont/wow-mcp#752).
+            # After a restart (eventstore.save_folds).
             eventstore.save_folds()
             for hook in ON_BUILD:
                 try:
@@ -2042,7 +2042,7 @@ def cpus() -> int:
     """The CPUs this process may use: the fewer of the container's quota
     (cgroup v2 cpu.max, rounded up) and the CPUs it may run on
     (sched_getaffinity; the host's count where there is none, macOS). A
-    2-CPU pod on a 16-CPU node is 2, never 16 (sam-dumont/wow-mcp#752)."""
+    2-CPU pod on a 16-CPU node is 2, never 16."""
     try:
         have = len(os.sched_getaffinity(0))
     except AttributeError:  # macOS
@@ -2060,7 +2060,7 @@ FRESH, FIRST, BACKLOG = 0, 1, 2  # a build's lane (Prebuilt.lane, Memory)
 
 
 class Memory:
-    """How many people's sets are built at once (sam-dumont/wow-mcp#689): one more while the
+    """How many people's sets are built at once: one more while the
     headroom covers what each build under way and the new one may add, at
     the most one build was measured to add (`peak`: the RSS a build took the
     process up from its start, over builds that ran alone), and never more
@@ -2071,7 +2071,7 @@ class Memory:
     build in a fresh process +454 MiB (the catalogs and copies it loads),
     the later ones +11 to +57 MiB.
 
-    Which build goes next (sam-dumont/wow-mcp#825: after a restart or a seed, every person's
+    Which build goes next (after a restart or a seed, every person's
     whole-history rebuild queued ahead of the uploads of the people
     playing, and an upload took up to 1,114 s to show): the lane of each
     (Prebuilt.lane), FRESH before FIRST, the older wait first within one.
@@ -2227,7 +2227,7 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
         # whose check was under way for another check, whose end woke the
         # pass again: on an idle server with a few people the checks ran back
         # to back for good, over a core of CPU with nothing to build
-        # (tools/loadtest/save_trace.py, sam-dumont/wow-mcp#824: 14 checks a second, 5 people).
+        # (tools/loadtest/save_trace.py: 14 checks a second, 5 people).
         while True:
             try:
                 app.prebuilt.check()
@@ -2699,7 +2699,7 @@ class Shelf:
 
     def previous(self, key: str) -> dict | None:
         """The set in hand's answer while its rebuild runs (stale while
-        revalidate, sam-dumont/wow-mcp#689): the clock's part applied, `built_at` when it was
+        revalidate): the clock's part applied, `built_at` when it was
         worked out and `refreshing`. None when no set holds it (a first
         build, a new character, a set built before any event:
         Prebuilt.built_empty): the caller waits for the build then."""

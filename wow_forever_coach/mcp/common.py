@@ -117,7 +117,7 @@ def offset_arg(args: dict) -> int:
     """next_offset as the client sends it back: an int, or the same whole
     number as a float (100.0) or a string ("100"), as limit_arg takes it.
     Only the strict int was taken, so a client sending 100 as "100" could
-    not page past the first pages (sam-dumont/wow-mcp#708)."""
+    not page past the first pages."""
     offset = args.get("offset", 0)
     if isinstance(offset, float) and offset.is_integer():
         offset = int(offset)

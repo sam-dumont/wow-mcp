@@ -90,8 +90,7 @@ This one is a self-hosted levelling history, with metric definitions shared by t
 
 ## Upgrading from wow-mcp / wow-stats
 
-Same project, new name at 1.0.0. The old repository, [sam-dumont/wow-mcp](https://github.com/sam-dumont/wow-mcp),
-stays up as the archive: `sam-dumont/wow-mcp#123` in a comment is an issue or PR there.
+Same project, new name and a fresh history at 1.0.0.
 
 - **Players**: nothing to do. The shipper updates itself, moves `~/.config/wow-stats` and
   `~/.local/share/wow-stats` (`%APPDATA%` and `%LOCALAPPDATA%` on Windows) and its log to

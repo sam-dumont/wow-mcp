@@ -62,7 +62,7 @@ def _price_search(want: str, index: list) -> set[str]:
     """The keys of the index items `want` names: an item id, else every
     word of it in the name. A one-letter word must start a word of the
     name: inside a word it is in almost every name, so "writ: r" matched
-    every writ, not the writs for an R item (sam-dumont/wow-mcp#708)."""
+    every writ, not the writs for an R item."""
     if want.isdecimal():
         return {want}
     words = item_terms(want)
@@ -193,7 +193,7 @@ class _HouseItems:
 # price list's two calls of a build (the account's and the character's)
 # summarized the same rows twice, and every build again though a session
 # without a scan leaves them as they were: 3.3 s of the owner's rebuild
-# (sam-dumont/wow-mcp#752). The rows are one per item and scan day, so they change when a
+#. The rows are one per item and scan day, so they change when a
 # scan arrives or a day leaves the window, and the digest with them. Each
 # order of the list is sorted once and shared, read-only: every character
 # of every account of the house deep-copied, then sorted, the whole list
@@ -282,7 +282,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     # A search reads the house's index first (one row per item, not per
     # day), then the day rows of the matching keys only: reading every day
     # of the house and filtering by name after held a whole house per call,
-    # and 16 parallel searches OOM-killed the server (sam-dumont/wow-mcp#680).
+    # And 16 parallel searches OOM-killed the server.
     from wow_forever_coach import ahshared
 
     own, loc = ctx.store.events, ahshared.location(ctx.environ())
@@ -312,7 +312,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         has_scans = bool(rows)
     else:
         # The whole house: read and summarized once for every call of the
-        # same person, house and range until a new scan arrives (sam-dumont/wow-mcp#680).
+        # Same person, house and range until a new scan arrives.
         key = ("prices-house", *flight, args.get("char"), args.get("ruleset"), args.get("faction"),
                ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 
@@ -391,7 +391,7 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     item (gearsheets.held_items) matching `want` (part of a name, or an id), when
     each container was read, and what to do when the counts or the bank are
     missing or old. `sort` "value": the worthiest first; `group`: only that
-    worth group (sell, material, upgrade, keep), with its total (sam-dumont/wow-mcp#710)."""
+    worth group (sell, material, upgrade, keep), with its total."""
     if sort not in ("name", "value"):
         raise ToolError("sort must be name or value")
     if group is not None and group not in INVENTORY_GROUPS:

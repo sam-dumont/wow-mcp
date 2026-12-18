@@ -261,7 +261,7 @@ def test_saves_of_the_same_logout_do_not_outpace_each_other():
     assert (src[("level", "polestar")]["status"], src[("level", "polestar")]["changes_since"]) == ("outpaced", 1)
 
 
-# ---------------------------------------------------------------- review of sam-dumont/wow-mcp#391
+# ---------------------------------------------------------------- a review
 
 def _session(t0: float, seq: int, n: int = 5) -> list[dict]:
     """A Recorder session: a record every 200 s from t0 (one chunk header)."""

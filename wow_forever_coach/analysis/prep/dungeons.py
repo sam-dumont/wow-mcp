@@ -166,7 +166,7 @@ def _online(db, t0: float, t1: float) -> float:
 def _online_in(db):
     """_online over the timeline as it stands now, for a step that asks it
     many times: each ask walked the timeline from its first span to the
-    window's end, asks x spans (sam-dumont/wow-mcp#752). No span longer than the longest
+    window's end, asks x spans. No span longer than the longest
     reaches the window from before its start less that length, so the sum
     is asked from there: the same spans in the same order (the index on t0),
     the same total to the last bit. One read of the longest span, where the

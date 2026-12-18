@@ -58,7 +58,7 @@ def test_each_stack_is_valued_at_the_house_or_a_vendor_and_grouped():
 
 
 def test_stock_past_the_houses_depth_is_valued_at_the_vendor_and_said_thin():
-    """sam-dumont/wow-mcp#655, the demo's own numbers: 1,744 Silk Cloth against a scan of 2 listed at ~9s 50c. The house takes 30%
+    """The demo's own numbers: 1,744 Silk Cloth against a scan of 2 listed at ~9s 50c. The house takes 30%
     of what it lists (none of 2), so every unit is at the vendor's 37c, not 157g of auction price; a stack
     within the room keeps the house's price."""
     held = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 1744]])])
@@ -137,7 +137,7 @@ def test_the_inventory_tool_carries_each_items_worth():
 
 
 def test_the_inventory_tool_lists_what_to_sell_worthiest_first():
-    """sam-dumont/wow-mcp#710: "what should I sell" was paging by name and sorting by hand."""
+    """"what should I sell" was paging by name and sorting by hand."""
     v = holdings.held_value(HELD, _who(), CARDS.get)
     out = tools.inventory_answer(HELD, now=datetime(2026, 11, 21, tzinfo=UTC), valued=v, group="sell", sort="value")
     worth = [r["value_copper"] for r in out["items"]]

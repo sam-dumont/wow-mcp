@@ -409,7 +409,7 @@ KB_CHARS = 24_000
 # again: measured 1,147 to 3,545 characters on class_meta across the
 # degraded setups (tests/degraded.py, 2026-12-05), so a second cut made an
 # unreadable ForeverDB change which news class_meta kept once the KB grew
-# (the refresh PR sam-dumont/wow-mcp#535 failed on it).
+# (the refresh a PR failed on it).
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
 # A list a total is the sum of (a dungeon's hand-ins: its xp_quests; a horizon's days: its summary.days) reads
@@ -518,7 +518,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     the character's whole snapshot (`as_of`, its place held by AS_OF): a
     FOOTERS key holds their place and says which ones it takes (footer_keys),
     and the cut to ANSWER_CHARS is left to splice. An upload of one character
-    then reworks that character's answers and the footnotes alone (sam-dumont/wow-mcp#752: 99
+    then reworks that character's answers and the footnotes alone (99
     of 156 answers were stale on any upload through them)."""
     tool = BY_NAME.get(name) if registry is TOOLS else {t.name: t for t in registry}.get(name)
     if tool is None:

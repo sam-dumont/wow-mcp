@@ -643,7 +643,7 @@ def build(env: dict, char: str, store=None) -> dict:
     sizes = kb.shared(env).meta.get("ui_map")
     # The character's analysis copy is the same build but for the advice and
     # the prices: they are swapped in for the pack (copies.Copy.priced), no
-    # second prep build and DuckDB mirror of the same events (sam-dumont/wow-mcp#752).
+    # Second prep build and DuckDB mirror of the same events.
     if sizes == copies.map_sizes():
         with copies.holding():
             cp = copies.of(st, c, rows)

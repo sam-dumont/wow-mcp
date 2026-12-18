@@ -1,7 +1,7 @@
 """One way to write an amount of copper as text. Every answer, page fact and
 analysis label goes through `price_text`; the styles below are the wordings
 the pages and answers already show, kept in one place so two of them never
-print one quantity two ways (review of sam-dumont/wow-mcp#467: "17g 69s" against "17g 68s").
+print one quantity two ways (a review: "17g 69s" against "17g 68s").
 
     tag     12g 40s, 45s 21c, 7c, 0c   a price tag: copper only under a gold
     round   12g 05s, 123g, 45s         the Gold card: to the silver, to the gold

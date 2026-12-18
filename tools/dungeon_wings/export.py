@@ -44,7 +44,7 @@ from pathlib import Path
 
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -116,7 +116,7 @@ def build(cm_path: Path, polestar: Path) -> dict:
     ref = json.loads((ROOT / "data" / "forever-reference.json").read_text())
     areas = ref["areas"]
     # Each instance map's own area (`maps`), never any area on the map: every
-    # room of a dungeon is an area too since sam-dumont/wow-mcp#266, and Dire Maul came out as
+    # Room of a dungeon is an area too since an earlier change, and Dire Maul came out as
     # "The Maul UNUSED" (the same fix as the route trips').
     by_map = {int(mid): (int(m["area"]), areas[str(m["area"])]["name"]) for mid, m in ref["maps"].items()
               if m.get("area") and areas.get(str(m["area"]), {}).get("instance") == "dungeon"}

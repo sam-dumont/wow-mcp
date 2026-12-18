@@ -506,7 +506,7 @@ def _old_passes(run: dict) -> bool:
     """A run of the passes before the lanes (survey, per-table lanes, picks):
     never resumed, never read. The next brief opens a new run over it, and
     its findings, judged then, are retired with the rest of the old ones
-    when the first lanes run ends (review of sam-dumont/wow-mcp#460: the owner's 30 Nov run
+    when the first lanes run ends (a review: the owner's 30 Nov run
     sat after 3 of 31 lanes)."""
     return "questions" in run or run.get("pass") in ("survey", "pick", "coverage") or any(
         isinstance(x, dict) and "title" not in x for x in run.get("lanes") or [])
@@ -1578,7 +1578,7 @@ def names_note(read: set[str]) -> dict:
     (prep.NAME_COLUMNS), itself or under a view. By table, never by the
     columns its text names: a struct of the row, COLUMNS(...), a quoted or
     upper-case name or a JSON path returns a name without naming its column
-    (review of sam-dumont/wow-mcp#409). `read` is the engine's own account of the tables a
+    (a review). `read` is the engine's own account of the tables a
     query read: the runner's `last_read` (DuckDB's plan, SQLite's
     authorizer)."""
     from .semantic import reads
@@ -1674,7 +1674,7 @@ def _fact_id(got: dict) -> str | None:
     return sql_text.removeprefix(PREFIX) if got.get("engine") == "fact" and sql_text.startswith(PREFIX) else None
 
 
-# A kill speed read bare (review of sam-dumont/wow-mcp#460): these columns are seconds a kill
+# A kill speed read bare (a review): these columns are seconds a kill
 # with no mix and no like-for-like index beside them. A finding on one cites
 # kill_speed.by_level or kill_speed.changes, whose caveat carries both.
 BARE_SPEED = re.compile(r"(s_per_kill|seconds_per_kill|kill_s|kill_speed_(combat|fight)_s)(_|$)")

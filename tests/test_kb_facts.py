@@ -1,5 +1,5 @@
 """Dated facts and corroboration (wow_forever_coach.kb.facts): fixtures only,
-no value of the shipped KB pinned (sam-dumont/wow-mcp#547)."""
+no value of the shipped KB pinned."""
 
 from __future__ import annotations
 

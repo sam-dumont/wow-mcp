@@ -1,7 +1,7 @@
 """Crash points on the ingest path (properties 11 and 12).
 
 An event goes shipper outbox (the spool) -> network -> the server's store ->
-the server's accept (the 200, sam-dumont/wow-mcp#51) -> the shipper's checkpoint (the spool
+the server's accept (the 200) -> the shipper's checkpoint (the spool
 file rewritten or removed, sent/). wcl-mcp commits its data and checkpoint
 in one transaction; here they are separate steps, so each boundary must be
 safe on its own. A few play days (tests/invariants/test_restore.py's) go

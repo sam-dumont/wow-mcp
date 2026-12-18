@@ -468,7 +468,7 @@ def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
 UNPRICED = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "some-local-model", "ANALYSIS_BASE_URL": OLLAMA}
 
 
-# The same play_sql, made to look new on each call (the review of sam-dumont/wow-mcp#480's dodges).
+# The same play_sql, made to look new on each call (a review's dodges).
 NOISE = {
     "blanks": lambda i: {"query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"},
     "a comment": lambda i: {"query": f"SELECT COUNT(*) AS n FROM levels -- try {i}\n"},
@@ -491,7 +491,7 @@ def repeats(lane_id: str | None = None, times: int = 400, noise: str = "blanks")
 
 @pytest.mark.parametrize("noise", list(NOISE))
 def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab, noise):
-    """The review of sam-dumont/wow-mcp#480: on an endpoint with no prices and no token cap, a
+    """A review: on an endpoint with no prices and no token cap, a
     lane repeated the identical play_sql 400 times and nothing refused it,
     holding the server's one worker and the character's run. The same call
     again (compared after the tool's own checks: SQL without its comments,
@@ -706,7 +706,7 @@ def test_a_character_whose_facts_are_being_prepared_waits_and_is_no_run(lab, mon
 
 
 def test_a_character_whose_facts_cant_be_built_has_a_try_that_says_why_and_is_no_run(lab, monkeypatch):
-    """The delta review of sam-dumont/wow-mcp#480: facts that never build left the last try
+    """A delta review: facts that never build left the last try
     empty and /admin silent, the run waiting for ever. The builder's error is
     the try's, /admin says it, no run is counted, and the next pass tries
     again (no RETRY_S wait)."""
@@ -1809,7 +1809,7 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
 
 
 def test_the_server_s_lanes_read_none_of_the_client_only_arguments():
-    """Review of sam-dumont/wow-mcp#481: `lane`, `run` and `missing` are a client's subagents'
+    """Review of: `lane`, `run` and `missing` are a client's subagents'
     and say how to run lanes at once. The server's lane conversations are
     one lane each already: their tools are the MCP's without those
     arguments, every other byte the same, so nothing a client is told moves

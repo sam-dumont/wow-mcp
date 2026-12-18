@@ -185,7 +185,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                             st[k] = (st.get(k) or 0) - (c["scored"].get(k) or 0) + (0 if c["when"].startswith("in ")
                                                                                      else v)
                     # Nor a proc or on-use effect (ForeverDB counts them 0; ours: wow_forever_coach.itemeffects).
-                    # Set bonuses are the client's (sam-dumont/wow-mcp#677): ForeverDB's score has its own share, raw.
+                    # Set bonuses are the client's: ForeverDB's score has its own share, raw.
                     info = {**{k: v for k, v in info.items() if k not in ("effect", "set")},
                             "stats": {k: v for k, v in st.items() if v},
                             "set": ref.weights["sets"].get(str(iid))}

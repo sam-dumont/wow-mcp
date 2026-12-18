@@ -9,7 +9,7 @@ of the copy the addon bundles.
 
 The route and gear references run Polestar's own planner and rules, on the
 forever-db its addon release carries: mixing in another release would
-change Polestar's numbers (sam-dumont/wow-mcp#266). Every other export that reads forever-db
+change Polestar's numbers. Every other export that reads forever-db
 reads the overlay. The overlay links each entry of the clone but
 `forever-db/` (the clone is about 500 MB), so it costs one unpacked release.
 

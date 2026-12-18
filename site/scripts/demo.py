@@ -128,7 +128,7 @@ def main(argv: list[str]) -> int:
     # The demo shows item cards and their icons whoever builds it: the test
     # suite turns item tables off for its own process (tests/conftest.py),
     # and a build its fixture started inherited that, so the bundle had no
-    # item card and no large icon (sam-dumont/wow-mcp#487).
+    # Item card and no large icon.
     os.environ["WOW_ITEMS"] = "on"
     clock = Clock()
     vl, out = argv[0], Path(argv[1])

@@ -74,7 +74,7 @@ def reextract(tree: Path, out: Out) -> None:
 def reextract_run(tree: Path, ship_it: bool) -> int:
     """--reextract as a whole run: the re-read (reextract) with its own
     checkpoint, a setup report, the spool, the send. state.json is neither
-    read nor written (sam-dumont/wow-mcp#77): it used to end with a normal run that advanced
+    read nor written: it used to end with a normal run that advanced
     it, so the next background run skipped play only the recovery had sent
     (recovery drill, 2026-11-22). The 3D files, item facts and update check
     wait for that background run."""

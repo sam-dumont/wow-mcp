@@ -79,7 +79,7 @@ SUMMARY_ROW = ("char", "level", "xp_pct", "zone", "last_seen", "gold", "time_in_
 
 def _every_character(ctx: Ctx) -> dict:
     """chars: all: one row a character, newest seen first, from each one's
-    own summary, so "how are my alts doing" is one call (sam-dumont/wow-mcp#714). The play
+    own summary, so "how are my alts doing" is one call. The play
     profile, talents and PvP stay in the one-character answer."""
     seen = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
     order = sorted({c["char"]: c.get("last_seen") or "" for c in seen if c.get("char")}.items(),
@@ -286,7 +286,7 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
         out["fastest"] = min(timed, key=lambda lv: lv["seconds"])["level"]
         out["slowest"] = max(timed, key=lambda lv: lv["seconds"])["level"]
     # Raw time favours the long high levels; against the route it is the
-    # level that cost the most over its plan (sam-dumont/wow-mcp#718).
+    # Level that cost the most over its plan.
     if routed := [lv for lv in done if lv["_vs_route"] is not None]:
         worst = max(routed, key=lambda lv: lv["_vs_route"])
         out["slowest_vs_route"] = {"level": worst["level"], "vs_route": f"{worst['_vs_route']:.1f}x"}
@@ -299,7 +299,7 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
 
 
 def _over_pace(levels: list[dict], sel: list[dict], rows: list[dict]) -> dict:
-    """Each finished level against what the route expects of this player (sam-dumont/wow-mcp#718): Polestar's planned
+    """Each finished level against what the route expects of this player: Polestar's planned
     time times
     the player's own pace on the route (played over planned, a ratio of sums over every whole level with a plan,
     vs_route's rule), and the selected levels ranked by the time over that. Raw time favours the long high
@@ -364,7 +364,7 @@ def _early_sessions(st, char: str, start, end, until: float | None) -> list[dict
 
 def _session_totals(m: Metrics | None, spans: list[dict]) -> dict:
     """Every session of the range at once, not only the page: "how many
-    hours did I play this month" in one call (sam-dumont/wow-mcp#711). Whole sessions: one
+    hours did I play this month" in one call. Whole sessions: one
     that overlaps an edge of the range counts whole."""
     if not spans:
         return {"sessions": 0, "dur": dur(0), "seconds": 0, "xp_gained": 0, "deaths": 0}
@@ -527,7 +527,7 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     by_level = lo is not None or hi is not None
     # Time per zone from the zone records (zone_s: stores.zone_time's rule),
     # the counts from the records in that zone, the XP from the XP bar's
-    # readings there. A level range (sam-dumont/wow-mcp#718): the zone time cut at each ding
+    # Readings there. A level range: the zone time cut at each ding
     # (zone_level_s), the counts and XP of the records at those levels.
     if not m:
         rows = []

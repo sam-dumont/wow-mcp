@@ -85,6 +85,11 @@ concurrency:
   group: pages-${{ inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The demo's client artwork comes from this repository's release (tools/fixtures/roster_asset.py); a
+# repository variable can name a mirror of the same file, checked against the same SHA-256 pin.
+env:
+  DEMO_3D_URL: ${{ vars.DEMO_3D_URL }}
+
 jobs:
   # Whether the repository is public. A scheduled run's event carries no
   # repository, so github.event.repository.private can't answer there.
@@ -145,10 +150,10 @@ jobs:
           fi
           WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
 
-  # The demo and its checks are jobs of their own (sam-dumont/wow-mcp#724). Until 2026-12-08
+  # The demo and its checks are jobs of their own. Until 2026-12-08
   # one `build` job ran them in a row: build-demo.sh 8 min 15, the checks
   # 18 min 34 (the local kit's setup alone 327 s), the site 1 min, 27 of its
-  # 40 minutes on main; on a busy runner (PR sam-dumont/wow-mcp#721) the same steps took 12 and
+  # 40 minutes on main; on a busy runner the same steps took 12 and
   # 26 minutes and the job was cut at 40. Now the local kit's check starts
   # with the demo's build (it needs no built demo), the demo's check is one
   # job per engine once the demo is built (42 tests each), and the site is
@@ -200,7 +205,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
       # main is the one writer: a branch's entry is read by no other branch
-      # and pushes main's out of the repository's 10 GB (sam-dumont/wow-mcp#727).
+      # And pushes main's out of the repository's 10 GB.
       - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

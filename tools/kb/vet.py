@@ -12,7 +12,7 @@ record_problems: the schema with its lane's shape, the licence rules, the
 multi-source rule, instruction-shaped text) on every record the fold added
 or changed, and drops from the dated file each of the pass's records that
 fails, until none does. What it dropped is never committed; it is listed in
-the PR under "Dropped". Why: on 2026-11-22 (sam-dumont/wow-mcp#99) the pass replaced two
+the PR under "Dropped". Why: on 2026-11-22 the pass replaced two
 shaman class-guide records with flat ones (no class), the PR opened red and
 sat there for hours.
 

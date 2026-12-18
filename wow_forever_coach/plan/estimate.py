@@ -455,7 +455,7 @@ def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[di
     from his own trips, with the gear it holds for him and, for those he has
     done, the value of one more run and of looping it. Each lists its top 4
     items and 3 quest rewards; `all_loot` lists them all (a dungeon asked by
-    name: the answer is that dungeon's, issue sam-dumont/wow-mcp#712)."""
+    name: the answer is that dungeon's)."""
     from . import vsguide, wings
     from .dungeongain import drop_value
     from .dungeonview import build as panel
@@ -956,7 +956,7 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 if not any(a["source"] == r["source"] for a in alternatives):
                     alternatives.append({field: r.get(field) for field in
                                          ("source", "chance", "cost_s", "cost", "basis")})
-        # Every way, deduped by item and kind (sam-dumont/wow-mcp#709: four a slot left the player asking again).
+        # Every way, deduped by item and kind (four a slot left the player asking again).
         out.append({"slot": slot, "options": list(kept.values())})
     out.sort(key=lambda s: -max((o["value"] for o in s["options"] if o["now"]), default=0))
     _ = level

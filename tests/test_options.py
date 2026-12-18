@@ -1,7 +1,7 @@
 """The options layer, its joins and the plan over days (wow_forever_coach.options,
 docs/design/coaching.md step 3b). A fixture character on a fixture travel
 reference; the cooldown recipe is read from the bundled craft data, never
-named or pinned (sam-dumont/wow-mcp#547). Seconds, no store."""
+named or pinned. Seconds, no store."""
 
 from __future__ import annotations
 
@@ -179,7 +179,7 @@ def test_formulas_are_arithmetic_only():
 
 
 def test_a_kb_range_says_its_own_label(monkeypatch):
-    """sam-dumont/wow-mcp#578: a KB range a client table backs isn't called official."""
+    """A KB range a client table backs isn't called official."""
     from wow_forever_coach.kb import rules as kbrules
 
     rule = {"label": "official", "labels": {"Old Ruins": "client data", "New Keep": "official"}}

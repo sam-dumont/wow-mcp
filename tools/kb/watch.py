@@ -249,7 +249,7 @@ def forward(gh, repo: str, known: str | None, latest: str | None) -> str | None:
     """`latest`, never a version back from `known` while known's release still
     exists: then `known` (no change). 2026-11-24: wowsims/exporter's v3.2.11
     release went away (the tag stayed), GitHub's Latest fell back to v3.2.10
-    and the watch moved `known` back without a word (sam-dumont/wow-mcp#211). A known release
+    and the watch moved `known` back without a word. A known release
     that is gone (404) lets the older one through: it is what people can
     install now, and the bump says so in its commit (`moved_back`)."""
     if older(latest, known) and not gh.release_gone(repo, known):
@@ -396,12 +396,12 @@ def red_kinds(did: dict, why: dict | None = None, landed: list[str] | None = Non
     """The kinds whose refusal repeats: an issue an earlier run opened and this
     run still couldn't close (`edited`), unless this run landed the kind and
     nothing refused it (`why` empty), where upstream only moved after the run's
-    sample (2026-11-28: ForeverDB.net published again during the run, sam-dumont/wow-mcp#370, a
+    sample (2026-11-28: ForeverDB.net published again during the run, a
     false red). A refused kind stays out of the PR either way (the rest of the
     PR lands) and its issue says why; a first refusal (`opened`) is not red:
     the next run tries again, and only a second one asks a person (2026-12-06:
     one ForeverDB.net download whose Recipes.lua didn't match its manifest,
-    while ForeverDB published, turned the run red although sam-dumont/wow-mcp#548 landed).
+    while ForeverDB published, turned the run red although a PR landed).
     Polestar v0.4.2.1 sat unread in an issue on 2026-11-22: a repeat is red."""
     why, landed = why or {}, landed or []
     return [k for k, v in did.items() if v == "edited" and (k in why or k not in landed)]
@@ -499,7 +499,7 @@ def changes(state: dict, now: dict) -> dict:
         data = ""
     official = [k for k, v in now["official"].items() if v and v != was["official"].get(k)]
     # A thread no pass has read goes first: the model pass reads the keys in order under a spend cap, and
-    # 2026-12-08 (sam-dumont/wow-mcp#694) a news page that ran out of tokens spent it before the three threads found
+    # 2026-12-08 a news page that ran out of tokens spent it before the three threads found
     # that run.
     unread = {k for k, v in was["official"].items() if v in (web.UNREAD, "", None)}
     official.sort(key=lambda k: k not in unread)
@@ -574,7 +574,7 @@ LAG_TITLE = "Client tables held at an older build: rerun with a game client"
 def lag_issue(gh, data_dir: Path = ROOT / "data", github: bool = True) -> str:
     """The one issue that names the hotfix-cache tables held at an older build than the watched one
     (wow_forever_coach.dataversions.lagging) and the export to rerun for each; closed when none lags. Never red: the
-    client-build kind landed every daily export, these kept their previous data (sam-dumont/wow-mcp#761: the bot lands
+    client-build kind landed every daily export, these kept their previous data (the bot lands
     what
     passes and holds back what can't, per kind)."""
     sys.path.insert(0, str(ROOT))

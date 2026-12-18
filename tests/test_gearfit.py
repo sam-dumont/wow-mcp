@@ -264,7 +264,7 @@ def test_same_gain_different_fit_different_order():
 def test_the_suggested_dungeon_follows_the_spec(ref):
     """At 36 the same gear ranks the dungeons on each spec's own upgrades: the same drop is worth a different
     amount to Shadow and to Holy, and each list leads with the dungeon its spec gains most from per clear.
-    Which dungeon that is moves with ForeverDB.net's drop rates (2026-12-05, sam-dumont/wow-mcp#533: Arcanist Doan's looted kills
+    Which dungeon that is moves with ForeverDB.net's drop rates (2026-12-05: Arcanist Doan's looted kills
     went from 15 to 19 and Razorfen Kraul passed the Library for Shadow), so it is read from the advice here."""
     def advice(spec):
         # Leave the cloak free so the healer's cloak drops can be compared.
@@ -276,7 +276,7 @@ def test_the_suggested_dungeon_follows_the_spec(ref):
 
     def per_clear(reach, zone):
         # The sources the suggestion counts (insights.dungeon_claims): a dungeon's drops easy enough to farm
-        # (gearsources.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07, sam-dumont/wow-mcp#594: those put Razorfen
+        # (gearsources.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07: those put Razorfen
         # Kraul over the Library in this sum only, never in the suggestion's).
         return insights._per_clear([(u, src.get("chance_pct")) for u, _ in reach for src in u.get("sources") or []
                                     if src.get("kind") == "drop" and src.get("zone") == zone and src.get("dungeon")

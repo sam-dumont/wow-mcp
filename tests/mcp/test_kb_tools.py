@@ -94,7 +94,7 @@ def test_recipe_sources_are_searchable_without_a_character_sheet(ctx):
 
 
 def test_kb_get_takes_one_id_as_well_as_ids(ctx):
-    """sam-dumont/wow-mcp#668: clients keep sending `id`; it is one more id, not an error."""
+    """Clients keep sending `id`; it is one more id, not an error."""
     one = tools.call(ctx, "kb_get", {"id": "recipe:18405"})["documents"]
     assert [d["id"] for d in one] == ["recipe:18405"]
     both = tools.call(ctx, "kb_get", {"id": "recipe:18405", "ids": ["item:14046"]})["documents"]
@@ -127,7 +127,7 @@ def test_a_byte_trimmed_search_resumes_from_its_actual_last_source():
 
 
 def test_a_search_can_carry_each_results_text(ctx):
-    """sam-dumont/wow-mcp#717: full gives each result's text as kb_get serves it: a rule check is one call."""
+    """Full gives each result's text as kb_get serves it: a rule check is one call."""
     from wow_forever_coach.analysis import kb
 
     k = kb.shared(ctx.environ())

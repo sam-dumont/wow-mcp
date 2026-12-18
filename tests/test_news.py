@@ -371,7 +371,7 @@ def test_an_event_three_weeks_away_preps_a_level_60_and_not_a_level_20(weeks):
     assert horde[0]["where"] == f"Blood and Thunder from {GORETOOTH}"
     assert horde[0]["action"] == f"Pick up Blood and Thunder from {GORETOOTH}."
     assert news.prep_gaps(LOW20, today=TODAY) == []
-    # The chain's first quest sets the level, never the raid's (sam-dumont/wow-mcp#662):
+    # The chain's first quest sets the level, never the raid's:
     # Dragonkin Menace's client minimum is 48.
     mid = news.prep_gaps({**TANK60, "level": 52}, today=TODAY)
     assert mid and "level" not in (mid[0]["blocker"] or "")

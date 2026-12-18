@@ -1,7 +1,7 @@
 """One way to write a duration, the page's (web/app.js dur): "45s", "12m",
 "2h 47m", "3h". The server's answers, the plan's facts and the analysis'
 rendered numbers all say it this way, so one page never shows "2h 47m"
-beside "6h37" (coordinator, review of sam-dumont/wow-mcp#467, 1 Dec 2026)."""
+beside "6h37" (coordinator, a review, 1 Dec 2026)."""
 
 from __future__ import annotations
 

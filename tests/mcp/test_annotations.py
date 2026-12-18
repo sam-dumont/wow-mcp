@@ -102,7 +102,7 @@ def lab(tmp_path, monkeypatch, derived):
 
 def test_analyse_first_in_a_cold_process_writes_nothing(lab):
     """The first compile of the semantic views in a process: analyse used to
-    store them in the state folder (semantic._view_sql, sam-dumont/wow-mcp#448), a write from
+    store them in the state folder (semantic._view_sql), a write from
     a tool annotated read-only. The builder stores them; a request reads."""
     ctx, state = lab
     state.mkdir(parents=True, exist_ok=True)

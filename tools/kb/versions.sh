@@ -67,7 +67,7 @@ exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read t
 # Before a kind's commit: hold the KB rows whose subject its new data no longer resolves
 # (tools/kb/quarantine.py), then the data gates on that kind's change alone (tools/kb/gates.py --kind).
 # A refusal is the kind's reason in $WHY and its previous data stays pinned; the other kinds land
-# (2026-12-10, sam-dumont/wow-mcp#758: forever-db's dropped quests and ForeverDB's dropped givers stopped the whole update).
+# (2026-12-10: forever-db's dropped quests and ForeverDB's dropped givers stopped the whole update).
 # hold runs right after the exports, before the test data and the golden characters are regenerated:
 # they read the KB as the commit will hold it.
 hold() { uvp tools/kb/quarantine.py; }

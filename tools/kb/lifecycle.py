@@ -54,7 +54,7 @@ PR. In order:
 8. compact: `sources` dropped when it only repeats source_url; one record
    per line.
 
-No size budget (sam-dumont/wow-mcp#493): the byte caps of the KB's budget.json were the
+No size budget: the byte caps of the KB's budget.json were the
 sizes of one day plus a margin, set by earlier agent work, with no reader's
 limit behind them. What keeps the base small is the steps above: superseded
 and expired statements leave, folded passes merge into their lanes. The PR

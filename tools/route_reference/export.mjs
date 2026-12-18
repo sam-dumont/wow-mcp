@@ -253,7 +253,7 @@ function places(ps, ref, geo, zones, travel, guides, overlays) {
 	}
 	const continents = new Set([...geo.live.frames.values()].map((b) => b.c));
 	const named = (m) => zones[String(m)] && zones[String(m)].name;
-	// A continent's frame holds every zone on it, and zone rectangles overlap their neighbours (sam-dumont/wow-mcp#708: Bullets
+	// A continent's frame holds every zone on it, and zone rectangles overlap their neighbours (Bullets
 	// Bigblast's one spawn hit Swamp of Sorrows and Eastern Kingdoms, Rizzle Brassbolts' Thousand Needles and
 	// Tanaris, so neither had a place). The client's explored areas decide: a zone whose WorldMapOverlay hit rect
 	// (an area discovery reveals on that zone's map) holds the point is where it stands; a continent has none.

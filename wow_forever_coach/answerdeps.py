@@ -1,4 +1,4 @@
-"""What each prepared answer read, recorded while it is worked out (sam-dumont/wow-mcp#689).
+"""What each prepared answer read, recorded while it is worked out.
 
 A plan written used to make every answer of the character wait for a
 rebuild of all of them (prebuilt.CHOICE: the overview, the dungeons, every
@@ -14,7 +14,7 @@ keep in step with the code: the reads are caught where they happen.
 - The kept plans (plans.json, wow_forever_coach.plan.store.load): per character, as
   the store's dict is read ("plan:<path>|<char>", "|*" for a read of all),
   digest the plans' own hash: a plan for one character never makes another
-  character's answers stale (sam-dumont/wow-mcp#652).
+  character's answers stale.
 - Events (wow_forever_coach.eventcache): per character, and per feed and kind when a
   query names them ("ev:<store>|<char>[|<feed>[|<kind>]]"); "ev:<store>|*"
   for a read the cache can't scope (the character list). The upload side
@@ -377,7 +377,7 @@ def note_value(name: str, arg: str, value, mark: tuple[str, int, int]) -> None:
     (value_mark, taken before the read) changed that part, not on every
     upload (prebuilt.Prebuilt.confirm_values asks the App, ui.App.value_now).
     The read itself is made apart (apart): its rows are every character's
-    (sam-dumont/wow-mcp#752)."""
+   ."""
     if _REC.get() is None or _QUIET.get():
         return
     loc, tenant, gen = mark
@@ -415,7 +415,7 @@ NOT_FILES = ("ev:", "val:", "vm:", "vmr:", "until:")
 def holds(deps: dict | None) -> bool:
     """Every state-file input `deps` recorded is as it was read: a cached
     value made before a plan, a gear choice or a kept analysis is worked
-    out again, not handed to the answer that reads it after (sam-dumont/wow-mcp#689)."""
+    out again, not handed to the answer that reads it after."""
     return not deps or all(current(t) == d for t, d in deps.items() if not t.startswith(NOT_FILES))
 
 

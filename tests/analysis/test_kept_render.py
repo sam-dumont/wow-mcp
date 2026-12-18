@@ -3,7 +3,7 @@
 0.11.1 in the lab: one of a character's kept findings wrote `{share:pct}` on a
 column with no declared unit and declared a constant. Reading the state
 (load_state -> migrate -> verify.unbound -> constant_why) rendered the
-placeholder without its unit, the strict renderer of sam-dumont/wow-mcp#246 raised UnitError,
+placeholder without its unit, the strict renderer of a PR raised UnitError,
 and the character's overview, dungeons and plan answers and the analysis
 share endpoint all failed on every rebuild. The 0.11.1 release notes say
 such a finding is refused and fades at the nightly recheck: these tests hold

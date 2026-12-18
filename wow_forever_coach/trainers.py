@@ -125,7 +125,7 @@ def not_class_trainers() -> frozenset[int]:
 
 
 def where(t: dict, faction: str | None, level: int | None, here: str | None, need_level: int | None = None) -> dict:
-    """A trainer with where it stands and how hard it is to reach, from data (sam-dumont/wow-mcp#708, owner: "take into
+    """A trainer with where it stands and how hard it is to reach, from data (owner: "take into
     account
     difficult to reach trainers like enchanters in Uldaman"): {name, npc_id, zone, x, y, continent, reach:
     {hard, why: [...]}}. `t` is a trainers-reference row ({npc, name, map, x, y, side, zone}) or a

@@ -35,7 +35,7 @@ started from) and checks:
   labels it as data (wow_forever_coach.mcp.tools KB_TEXT_TOOLS);
 - sweep: the KB's sweep.json holds only what tools/kb/sweep.py writes, a
   status and a hash per URL (sweep.problems);
-- no byte or count cap on a file's size (sam-dumont/wow-mcp#493): the caps were one day's size
+- No byte or count cap on a file's size: the caps were one day's size
   plus a margin, with no reader's limit behind them;
 - churn: statements the loader would no longer serve, against the base: at
   most CHURN_MAX in all and CHURN_SHARE of any lane (never a whole lane), so
@@ -43,7 +43,7 @@ started from) and checks:
 - behaviour: the golden characters' moves, raid prep, class effects, plan
   and class meta (tests/slices/golden.py) served from this tree, against the
   snapshot the branch commits (tests/slices/golden.json): a key that went
-  away is refused unless the same PR updates the snapshot. sam-dumont/wow-mcp#189 merged a
+  away is refused unless the same PR updates the snapshot. a PR merged a
   digest whose sparse re-mention took the Onyxia attunement from every level
   60, and every gate passed (2026-11-23);
 - foreverdb (when data/foreverdb/item-sources.json differs from the base):
@@ -335,7 +335,7 @@ def _bare(r: dict) -> str:
 
 def closed_rows(base: dict[str, dict]) -> set[tuple[str, str]]:
     """(id, the row without its closing fields) of every record on `base`: a history file's row that is one of
-    them, only closed, says nothing new (8 Dec 2026, sam-dumont/wow-mcp#703: a row closed by a newer one from the page
+    them, only closed, says nothing new (8 Dec 2026: a row closed by a newer one from the page
     the run
     read cited the same article under news.blizzard.com, and its quote was checked again against a page the
     run never read)."""
@@ -359,8 +359,8 @@ def known_quotes(base: dict[str, dict], allow: dict) -> set[tuple[str, str]]:
     """(url, quote) of every quote on `base`: it was checked against its page when it landed. A record the run
     changes elsewhere (the hunt's client `sources`, the lifecycle's `also_from`, a closing date) keeps its old
     quotes, and a page the run didn't read (a forum post unreadable today) can't refuse them again
-    (sam-dumont/wow-mcp#875,
-    sam-dumont/wow-mcp#896: 8 unchanged quotes of 2360696/6 and /9 refused a whole day's run)."""
+    (a PR,
+   : 8 unchanged quotes of 2360696/6 and /9 refused a whole day's run)."""
     return {p for name, key, r in records(base) if key in ("statements", "facts", "notes")
             for p in quote_pairs(r, allow, key)}
 
@@ -499,7 +499,7 @@ def churn_gate(base: dict[str, dict], head: dict[str, dict], today) -> tuple[lis
 # The refresh job's own variables and GitHub's file commands: the suite never
 # sees them, as CI's test job doesn't. KB_ISSUES_OUT reaching it turned every
 # issue test's "opened" into "deferred" and refused every watch PR (2026-11-22,
-# sam-dumont/wow-mcp#99); a test calling a tool's main() would write the step's outputs.
+#); a test calling a tool's main() would write the step's outputs.
 JOB_VARS = ("WHY", "MODE", "BRANCH", "BASE", "GH_REPO", "GH_TOKEN", "GITHUB_TOKEN", "GITHUB_OUTPUT", "GITHUB_ENV",
             "GITHUB_PATH", "GITHUB_STEP_SUMMARY")
 
@@ -715,7 +715,7 @@ def kind_run(base_ref: str) -> dict:
     tools/kb/quarantine.py held what stopped resolving), the held rows, instruction-shaped text, ForeverDB's
     shrink guards and the churn. A refusal leaves that kind out (its previous data stays pinned) and the
     rest of the update lands: one upstream release whose data a gate refuses never stops the others
-    (sam-dumont/wow-mcp#758,
+    (a PR,
     2026-12-10). No model text is written in this lane: the licence, label and coverage gates are the PR's."""
     today = datetime.now(UTC).date()
     repo = repo_kb()

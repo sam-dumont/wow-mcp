@@ -1,5 +1,5 @@
 """Riding known from every read that sees it (wow_forever_coach.riding), the same
-blind spot as the profession caps (sam-dumont/wow-mcp#215): Polestar Recorder writes a skill
+blind spot as the profession caps: Polestar Recorder writes a skill
 record only when the skill list changes while it records (its login
 baseline is silent), so a riding training it didn't see read "not
 learned", and riding_claims asserted it. DataStore_Crafts has no riding;

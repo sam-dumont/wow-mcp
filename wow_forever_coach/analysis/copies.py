@@ -218,7 +218,7 @@ class Copy:
         from `prices`, worked out by prep's own steps on a staging database
         that holds the copy's worn items and inventory. `ruleset`:
         prep.ruleset_of(rows, char). The lane pack read a second prep build
-        and DuckDB mirror of the same events for these four tables (sam-dumont/wow-mcp#752).
+        and DuckDB mirror of the same events for these four tables.
         Raises Unlike when a column would take another type than the copy's
         (the views are compiled for the copy's types). The copy's lock is
         held throughout."""
@@ -294,7 +294,7 @@ STATS = {"builds": 0, "closed": 0}
 
 
 class _Frozen:
-    """What a character's next copy build starts from (sam-dumont/wow-mcp#765), kept apart
+    """What a character's next copy build starts from, kept apart
     from its copy (a copy closed for room is built again from it): the
     walk's finished sessions (prep.WalkStage's piece), and the last build's
     SQLite database, its DuckDB tables right after the mirror, their
@@ -604,7 +604,7 @@ def kept_path(key: tuple | None, probe: tuple) -> str | None:
     folder's copies/, named by the stores, person and character (key) and
     by the events, prep version and item catalog (probe). A restart reads
     it back (duck.restore) instead of building it again: the owner's
-    character took 34 s to its first answer after each restart (sam-dumont/wow-mcp#752).
+    character took 34 s to its first answer after each restart.
     None without a state folder, or for a copy outside the manager."""
     import hashlib
 

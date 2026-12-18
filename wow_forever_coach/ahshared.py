@@ -383,7 +383,7 @@ _FLIGHTS_LOCK = threading.Lock()
 def single_flight(key: tuple, read):
     """read()'s answer, shared by the calls that ask for the same `key`
     while it runs: 16 searches sent at once read the house's index once,
-    not 16 times (sam-dumont/wow-mcp#680). The rows are read-only (Row), so sharing them is
+    not 16 times. The rows are read-only (Row), so sharing them is
     safe; nothing is kept once the read is done."""
     with _FLIGHTS_LOCK:
         flight = _FLIGHTS.get(key)
@@ -422,7 +422,7 @@ def latest_scan(own, loc: str, start: datetime | None = None, end: datetime | No
 def cached(key: tuple, read):
     """single_flight, and the answer kept CACHE_S seconds for the same key:
     a burst of whole-house price lists (50 people, one house) reads and
-    summarizes the house once (sam-dumont/wow-mcp#680). `key` must carry what changes the
+    summarizes the house once. `key` must carry what changes the
     answer (latest_scan)."""
     now = time.monotonic()
     with _FLIGHTS_LOCK:
@@ -563,7 +563,7 @@ def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[d
     item_key, scan_day, ruleset, faction, lo, hi, av, name, item_id, t.
     `items`: only these item ids' rows (what the bags hold), not the house.
     The whole house inside a build (build_scope): read once per window for
-    every reader of the build (sam-dumont/wow-mcp#752)."""
+    every reader of the build."""
     if not items and start is not None:
         memo = _HOUSE.get(store_key(own))
         if memo is not None:

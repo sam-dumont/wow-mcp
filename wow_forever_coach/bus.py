@@ -11,7 +11,7 @@ in this file:
   the rows it has not seen into its own counters before it reads one, so a
   generation an answer recorded in one process means the same writes in
   every other one, and an upload taken by the page's process makes the
-  builders' answers stale the moment /ingest says 200 (sam-dumont/wow-mcp#239).
+  builders' answers stale the moment /ingest says 200.
 * Wakes: what woke a builder in one process (an upload's burst ended, a
   plan was saved, a gear choice changed, an answer is wanted) wakes the
   builders of the others. A row per wake; each builder looks every

@@ -228,7 +228,7 @@ def test_character_tab_links_item_pages_and_sources(site, pw, engine):
 @pytest.mark.parametrize("scheme", ["dark", "light"])
 def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
     """Every upgrade row carries its fit line (wow_forever_coach/gearfit.py): Testpriest
-    is Shadow at 32, so a healer's piece (Embalmed Shroud until the sam-dumont/wow-mcp#208
+    is Shadow at 32, so a healer's piece (Embalmed Shroud until the
     regen; the fixture's first one now) reads as not made for his spec but
     fine while levelling (he still heals himself before Shadowform), and its
     comparison names the piece built for him instead. WOW_SHOTS=<dir> saves

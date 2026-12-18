@@ -8,7 +8,7 @@ When an upstream release drops that id (forever-db 2026.12.1 removed
 Attunement to the Core, 7848, and the Classic copies of Saving the Best for
 Last and An Earnest Proposition that Forever replaced with its own), the
 row no longer passes the schema, and before this file the whole update was
-refused for it (sam-dumont/wow-mcp#757, sam-dumont/wow-mcp#758).
+refused for it.
 
 Now the row moves to the KB's quarantine.json, whole, with its group, the
 day it stopped resolving and why. Nothing serves that file: the MCP, the

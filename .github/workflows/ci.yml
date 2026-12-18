@@ -25,6 +25,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The demo's client artwork comes from this repository's release (tools/fixtures/roster_asset.py); a
+# repository variable can name a mirror of the same file, checked against the same SHA-256 pin.
+env:
+  DEMO_3D_URL: ${{ vars.DEMO_3D_URL }}
+
 jobs:
   # What this change can break (tools/ci_scope.py, the rules
   # `make test-changed` reads): one output per heavy job below, which reads
@@ -93,7 +98,7 @@ jobs:
   # their measured time (tests/conftest.py --shard, tests/shard_times.json):
   # one job on a runner's 4 cores took 12 to 20 minutes and hit its limit on
   # main (2026-11-22). Three parts split by the hash of the path were 5, 12
-  # and 17 minutes, and a slow runner cancelled the 17 at 20 (sam-dumont/wow-mcp#235).
+  # And 17 minutes, and a slow runner cancelled the 17 at 20.
   # Rerun tools/shard_times.py when one part's time pulls away from the others.
   # A scoped run gets each part's test files from the scope, in as many
   # parts as their measured time needs (tools/ci_scope.py); a full run is
@@ -182,7 +187,7 @@ jobs:
   # exercises the published demo). Pull requests and pushes to main, scoped
   # alike (web/ and the served answers' code reach every browser test): a
   # timing a pull request passed close to its bound failed at release, the
-  # first run after its merge (sam-dumont/wow-mcp#890, 2026-12-15). release.yml calls this
+  # First run after its merge (2026-12-15). release.yml calls this
   # workflow and runs its own browser job on the release commit. Every
   # step that can hang has its own timeout. Not in `test`'s needs yet: it
   # becomes a required check once it has passed on a few pull requests.
@@ -259,7 +264,7 @@ jobs:
         # -v and --durations 0: each test's result and every test's time,
         # which tools/shard_times.py reads back to split the parts (the
         # browser files had no time in the table, so the split went by file
-        # count and part 2 ran past 20 minutes on sam-dumont/wow-mcp#703).
+        # Count and part 2 ran past 20 minutes on).
         run: |
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
@@ -268,9 +273,9 @@ jobs:
   # The required check: the parts' result, the browser parts' and logsql's,
   # then what needs the whole tree once. It runs when a part failed too (a
   # skipped required check would count as passed). logsql is in it because it
-  # was not required on its own: sam-dumont/wow-mcp#240 and sam-dumont/wow-mcp#241 auto-merged with it red, and
+  # Was not required on its own: PRs auto-merged with it red, and
   # main served a cache that never saw an upload on a real VictoriaLogs until
-  # sam-dumont/wow-mcp#242 (2026-11-24). The browser parts likewise: sam-dumont/wow-mcp#770 merged with
+  # A PR (2026-11-24). The browser parts likewise: a PR merged with
   # `browser (3/3)` red and the release failed on the same test (2026-12-10).
   # The browser parts run on pull requests only; elsewhere they skip and pass.
   # A part or logsql skipped by the scope passes here only when the scope

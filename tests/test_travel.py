@@ -1,7 +1,7 @@
 """Flight paths and pattern vendors (wow_forever_coach.travel, tools/travel_reference/export.py:
 docs/design/coaching.md decision 4). The export runs on a fixture zip and
 fixture client rows; the reader on a fixture reference; the committed file
-is checked for its shape only. No game value is pinned (sam-dumont/wow-mcp#547)."""
+is checked for its shape only. No game value is pinned."""
 
 from __future__ import annotations
 

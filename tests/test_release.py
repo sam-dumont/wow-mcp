@@ -117,7 +117,7 @@ def test_plan_reads_the_commits_and_the_tags(tree):
 
 def test_a_release_tagged_off_main_leaves_what_merged_meanwhile_pending(tree):
     """main moved while a release ran: release.yml tags the commit it checked, off main's line, and the squash
-    of its PR lands on main after the change that moved it (sam-dumont/wow-mcp#751). That change is the next release's."""
+    of its PR lands on main after the change that moved it. That change is the next release's."""
     checked = _commit(tree, "A page (#3)")
     _git(tree, "checkout", "-q", "-b", "release/v1.2.0-rc.3")
     release.apply(tree, V("1.2.0-rc.3"))

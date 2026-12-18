@@ -308,12 +308,12 @@ DISK_HISTORY_ROWS = 100_000
 # kills a drop's chance was measured over, for the gear lane's caveat.
 # 35 (the effects review, 2026-12-02): fight_measures, the character's fights at its newest level with
 # any, what the gear score prices a when-struck or on-use defensive effect with (wow_forever_coach.itemeffects).
-# 36 (levelling weights, issue sam-dumont/wow-mcp#491): below 60 gear and upgrade_candidates score,
+# 36 (levelling weights): below 60 gear and upgrade_candidates score,
 # share and fit with our levelling table (wow_forever_coach.levelweights) for the 22
 # modelled specs, not ForeverDB's one Leveling table.
-# 37 (sam-dumont/wow-mcp#510): a worn random-suffix base is told by the item table, not its name.
-# 38 (sam-dumont/wow-mcp#508): ForeverDB's worn items by name; kill speed changes, one per change and window.
-# 39 (sam-dumont/wow-mcp#504): death_fights, the combat log's killer and the boss per death.
+# 37: a worn random-suffix base is told by the item table, not its name.
+# 38: ForeverDB's worn items by name; kill speed changes, one per change and window.
+# 39: death_fights, the combat log's killer and the boss per death.
 # 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
 # 41: rebuild the combined scoring and combat evidence when upgrading from either wave.
 # 42: AH shopping gains use only partners the character already holds.
@@ -654,7 +654,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
 # other build of the same events. The page's lane pack (lanes.build) and
 # the MCP's analysis copy (copies.build) each ran the whole prep on the same
 # rows, a build apart only in the advice and prices: 2 x 4.5 s per
-# character on the owner's data (sam-dumont/wow-mcp#752).
+# Character on the owner's data.
 @dataclass
 class _PageBuilds:
     users: int = 0
@@ -669,7 +669,7 @@ STATS = {"first": 0, "first_s": 0.0, "taken": 0, "left": 0, "left_taken": 0, "wa
 _FIRST: dict[tuple, tuple] = {}
 # A live reader's first stage that no page build was running to take: the
 # next page build of the same event cache starts with it (shared_first),
-# until its time is up (sam-dumont/wow-mcp#822: a live question and then the dashboard on the
+# Until its time is up (a live question and then the dashboard on the
 # same snapshot each ran the whole prep, 12 s apiece on 703,150 events).
 # One per cache: {cache: (key, mark, stage, monotonic deadline)}.
 _LEFT: dict[object, tuple] = {}
@@ -876,7 +876,7 @@ class _WalkPiece:
 
 
 class WalkStage:
-    """One analysis copy build's walk (copies.build, sam-dumont/wow-mcp#765): the character's
+    """One analysis copy build's walk (copies.build): the character's
     previous piece (_WalkPiece) to start from, the file this build's
     database is written to, and the piece this build leaves for the next
     (`piece`). Its files go in `folder`, which the caller owns: a rebuild

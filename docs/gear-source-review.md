@@ -50,7 +50,7 @@ next move.
 | [Polestar Codex][polestar] | NPC sightings; one voter alone is not a farming target |
 | [ForeverChanges](https://foreverchanges.pro/about) | live loot and location; its Classic entries ignored |
 | [Icy Veins](https://db.icy-veins.com/wow-forever/) | item and NPC together; rates ignored |
-| [Archived ForeverDB.net rows][old-fdb] | only when another source agrees |
+| Archived ForeverDB.net rows (the item-sources file the project kept before the live ForeverDB) | only when another source agrees |
 | [QuestieDB][questie], [WoWForever.ninja][ninja], [ForeverTDB][tdb], [its fork][fork] | checked, Classic data only: no new pair |
 
 Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
@@ -63,7 +63,6 @@ Data from ForeverDB.net (https://foreverdb.net).
 [eg-70938]: https://github.com/JIVESCORP/eg-link-output-wowf/blob/f25e0efde0c8490e4e6f356a68f7a81a703fa21c/data/wowf/1.60.1.70938/loot.json
 [eg-71037]: https://github.com/JIVESCORP/eg-link-output-wowf/blob/f25e0efde0c8490e4e6f356a68f7a81a703fa21c/data/wowf/1.60.1.71037/loot.json
 [polestar]: https://github.com/fitzforge/polestar/blob/3cf9e32bb38b8d73164acea249039d010e03d2c5/data/codex/recorded.json
-[old-fdb]: https://github.com/sam-dumont/wow-mcp/blob/6a1f768b5aaa6fc709a287a528211442e42210c3/data/foreverdb/item-sources.json
 [questie]: https://github.com/Questie/QuestieDB/blob/6c9c71280e1295e96985825bcc49c79d470f01ea/data/Forever/foreverItemDB.lua
 [ninja]: https://wowforever.ninja/sitemap-world-0.xml
 [tdb]: https://github.com/advocaite/TrinityCore/tree/25be61f58f48b6e7bc8eda1146af8e1c73c82470/sql/custom/world

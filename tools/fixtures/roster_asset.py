@@ -16,15 +16,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from wow_forever_coach import project  # noqa: E402
 
 ARCHIVE = "roster-3d.tar.gz"
-# The release that carries it: built before 1.0.0, so attached to the archive repository, and pinned by its
-# SHA-256 (PIN) wherever it comes from. A new build (site/scripts/demo3d-build.sh) names its own release here.
-TAG, RELEASED_IN = "demo-3d-13", project.ARCHIVE_REPO
+# The release that carries it, pinned by its SHA-256 (PIN) wherever it comes from; DEMO_3D_URL names a
+# mirror of the same file. A new build (site/scripts/demo3d-build.sh) names its own release here.
+TAG = "demo-3d-13"
 MAX_BYTES = 256 * 1024 * 1024
 PIN = Path(__file__).resolve().parents[2] / "site" / "demo3d-roster.sha256"
 
 
 def fetch(cache: Path, pin_file: Path = PIN) -> Path:
-    url = os.environ.get("DEMO_3D_URL") or project.release_asset(TAG, ARCHIVE, RELEASED_IN)
+    url = os.environ.get("DEMO_3D_URL") or project.release_asset(TAG, ARCHIVE)
     hint = "Alternatively, set DEMO_3D_STORE to the store from demo3d.py build-roster."
     try:
         match = re.fullmatch(r"([0-9a-f]{64})\s+" + re.escape(ARCHIVE), pin_file.read_text().strip())

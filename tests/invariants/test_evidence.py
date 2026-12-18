@@ -5,7 +5,7 @@ A snapshot says what was true when a source looked: the gear sheet
 Questie's completed quests (wow-quests), Polestar's logout sheet
 (wow-character) and Battle.net's read (the exporter's parts in vm-wow).
 Snapshots come again (a resend, `--replay`, a run after a lost
-state.json), arrive in any order, can be approximate (`at_basis`, sam-dumont/wow-mcp#75) or
+state.json), arrive in any order, can be approximate (`at_basis`) or
 partial. For each source, through the code the page, the MCP and the
 planner read it with:
 

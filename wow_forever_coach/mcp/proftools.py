@@ -261,7 +261,7 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
     # A maxed crafter's next crafts are level-60 gear (Blackfury at Blacksmithing 300): the advice's level + 3
-    # window hides them, so the professions view looks to 60 (sam-dumont/wow-mcp#664).
+    # Window hides them, so the professions view looks to 60.
     craft_until = 60 if (rank or 0) >= MAX_SKILL else None
     a = _advice(g, craft_until)
     if a is None:
@@ -759,7 +759,7 @@ def _recipe_label(r: dict) -> str:
 
 
 def _preference(sp: str, r: dict, who: craftdata.Who) -> tuple:
-    """Which of several recipes for one item name the character means (sam-dumont/wow-mcp#713: two Crimson Silk Robe
+    """Which of several recipes for one item name the character means (two Crimson Silk Robe
     recipes): one it knows, then one whose item the Forever client has, one of its own professions,
     one its skill reaches now, then the nearest skill."""
     line, rank = r["p"], who.ranks.get(r["p"])
@@ -840,7 +840,7 @@ ITEMS_SAY = ("One row per asked item, in the order asked: craft or buy. Quote ea
 
 def _items_answer(ctx: C.Ctx, char: str, g: dict, who: craftdata.Who, want: int | None, items: list,
                   limit: int) -> dict:
-    """sam-dumont/wow-mcp#713: craft or buy for several items in one call. Each item resolves among the asked
+    """Craft or buy for several items in one call. Each item resolves among the asked
     profession,
     else every crafting profession with the character's own first (_preference)."""
     mine = [ln for ln in who.ranks if ln in craftdata.NAMES]

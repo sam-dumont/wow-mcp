@@ -807,7 +807,7 @@ def icon_names(*answers) -> set[str]:
 
 NO_TALENTS = ("No talents known yet. They come from Battle.net's profile read, every 2 hours, once it knows "
               "the character (a site without a Battle.net API client has none).")
-# vm-wow didn't answer: an error, never "not read yet" (sam-dumont/wow-mcp#92).
+# Vm-wow didn't answer: an error, never "not read yet".
 BNET_DOWN = "Battle.net's store didn't answer: the talents can't be read right now. Try again in a minute."
 LEGACY_DOWN = ("Battle.net's store didn't answer: the Legacy points can't be counted right now. Try again in a "
                "minute.")

@@ -83,7 +83,7 @@ def group_of(s: dict) -> dict:
 
 def _who(s: dict) -> tuple[str | None, str | None]:
     """The statement's class and spec: balancechange.statement_class (its class, else the class its topic names:
-    "classes:hunter"), so a hotfix line on one class is that class's, not everyone's (sam-dumont/wow-mcp#638)."""
+    "Classes:hunter"), so a hotfix line on one class is that class's, not everyone's."""
     from balancechange import statement_class
 
     cls = statement_class(s, spells=False)

@@ -11,9 +11,9 @@ watch run's build job does, from main (docs/kb.md, "Two jobs, two trust
 levels").
 
 Why (2026-11-25): a run only ever looked at its own mode's PR and issues, and
-only the run that opened a PR could make it again. sam-dumont/wow-mcp#249 (watch) went
+only the run that opened a PR could make it again. a PR (watch) went
 CONFLICTING after its run's 45 minutes with it ran out, and sat there until a
-person rebased it: the next watch run was a day away. sam-dumont/wow-mcp#212 (addons) and sam-dumont/wow-mcp#171
+person rebased it: the next watch run was a day away. a PR (addons) and
 (a refused review) stayed open a day after their PRs merged, waiting for "the
 next run of that mode that merges".
 
@@ -33,12 +33,12 @@ next run of that mode that merges".
      main's watch.json knows each value of the issue's table, or moved past it;
    - `refused-<mode>`: the PR it names merged, or one of that mode merged
      since the issue last changed, and none of that mode is open;
-   - `budget`: always: the KB has no size budget since sam-dumont/wow-mcp#493, so a budget
+   - `budget`: always: the KB has no size budget since an earlier change, so a budget
      issue left open is closed.
    The sweep's issue stays the sweep's: its condition needs every cited page
    fetched.
    Never red for what an earlier run left (2026-12-05: one refused sweep PR,
-   sam-dumont/wow-mcp#488, and a person's commits on sam-dumont/wow-mcp#484 turned every run red for days,
+   A PR, and a person's commits on a PR turned every run red for days,
    "Waits for a person or the next run"): a PR the next run of its mode
    replaces is a warning, a person's PR a notice. A run is red for its own
    PR only (land.py).
@@ -152,9 +152,9 @@ def triage(gh, required: set[str]) -> dict:
 
     No PR is left to a person unless a person pushed to it: refused, red or
     conflicting, the next run of its mode replaces it with its own from the
-    current main (2026-11-30: sam-dumont/wow-mcp#430 waited all day labelled kb-refused, "a
+    current main (2026-11-30: a PR waited all day labelled kb-refused, "a
     person merges or closes it", after main had fixed the cause; 2026-12-05:
-    sam-dumont/wow-mcp#488 the same for days)."""
+    A PR the same for days)."""
     waiting = []
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
@@ -224,7 +224,7 @@ def settled(issue: dict, gh, main: dict, open_branches: set[str]) -> str | None:
     if kind.startswith("refused-"):
         return refused_settled(kind, issue, gh, open_branches)
     if kind == "budget":
-        return "the knowledge base has no size budget any more (sam-dumont/wow-mcp#493)."
+        return "the knowledge base has no size budget any more."
     return None
 
 

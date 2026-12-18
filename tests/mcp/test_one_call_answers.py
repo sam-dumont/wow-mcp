@@ -1,4 +1,4 @@
-"""sam-dumont/wow-mcp#718's one-call answers: zones by level range, the slow levels ranked by the
+"""An earlier change's one-call answers: zones by level range, the slow levels ranked by the
 time over the route at the player's own pace, and talent_changes beside
 class_meta's target."""
 

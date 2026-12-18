@@ -74,7 +74,7 @@ Q_SNAPSHOTS = 'feed:="wow-quests" {cf} kind:=completed | fields _time, at_basis,
 # Every gear and bags sheet, not just the newest: a reward sold or replaced
 # since still proves the hand-in. The Gear page once read the newest alone
 # and offered Violet Sash from Power Overwhelming again once it was gone
-# (sam-dumont/wow-mcp#33's case), while the planner, reading the whole history, had it done.
+# (an earlier change's case), while the planner, reading the whole history, had it done.
 # What the character owns now is wow_forever_coach.gear's sheet_rows and held_rows.
 Q_SHEETS = 'feed:in("wow-gear", "wow-bags") {cf} | fields _time, at_basis, feed, items, bags, bank'
 
@@ -99,7 +99,7 @@ def in_log(rows: Iterable[dict], done: Iterable[int] = ()) -> set[int]:
             if t > last.setdefault(q, {}).get(k, ""):
                 last[q][k] = t
     # A quest that repeated (a Craftsman's Writ, every 12 hours until the 2026-12-08 hotfix made writs one-time)
-    # is done and in the log again once accepted after its own last hand-in (sam-dumont/wow-mcp#708: a writ taken again
+    # Is done and in the log again once accepted after its own last hand-in (a writ taken again
     # never showed).
     gone = set(done) - _repeats()
     return {q for q, ks in last.items() if q not in gone and ks.get("accept")

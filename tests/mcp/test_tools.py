@@ -62,7 +62,7 @@ class ToolsTest(unittest.TestCase):
         self.assertIsNotNone(out["eta_next_level"])
 
     def test_character_summary_of_every_character(self):
-        # sam-dumont/wow-mcp#714: one call, one row a character, the same numbers as each one's summary.
+        # One call, one row a character, the same numbers as each one's summary.
         out = self.call("character_summary", chars="all")
         rows = {r["char"]: r for r in out["characters"]}
         self.assertEqual(set(rows), {fakes.CHAR, fakes.ALT})
@@ -76,7 +76,7 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(out["levels"][-1]["seconds"], 1500)  # newest copy of the growing split
         self.assertEqual(out["slowest"], 12)
         self.assertEqual(out["median"], "55m")
-        # sam-dumont/wow-mcp#718: against the route, the level furthest over its plan.
+        # Against the route, the level furthest over its plan.
         routed = [lv for lv in out["levels"] if "vs_route" in lv and not lv.get("partial")]
         if routed:
             worst = max(routed, key=lambda lv: float(lv["vs_route"][:-1]))
@@ -99,7 +99,7 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(older["quests_turned_in"], 1)
         self.assertEqual(older["flights"], 1)
         self.assertEqual(older["levels"], "12->12")
-        # sam-dumont/wow-mcp#711: the range's totals in the same call, every session, not the page.
+        # The range's totals in the same call, every session, not the page.
         t = out["totals"]
         self.assertEqual(t["sessions"], 3)
         self.assertEqual(t["deaths"], sum(x["deaths"] for x in s))

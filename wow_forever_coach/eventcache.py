@@ -199,7 +199,7 @@ class EventCache:
             return None
 
     def _kept(self, char: str, text: str, q, rows: tuple, index: tuple, stamp: int) -> list[dict] | None:
-        """`q` answered from what it answered before (sam-dumont/wow-mcp#752): the same
+        """`q` answered from what it answered before: the same
         snapshot's answer again (several answers of a build ask the same
         query), else, after a refresh that only added rows, its matches or
         its running stats (logsql.Stats.fold) with only the new rows read.

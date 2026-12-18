@@ -2,8 +2,8 @@
 only while the definitions it was judged under hold. Any change to the prep
 version, the semantic definitions it reads or a reference version, alone or together,
 marks it to revalidate, says which, and keeps it so every night until it is
-judged again (sam-dumont/wow-mcp#78). A finding kept before manifests is carried over once,
-never twice, whatever comes after (sam-dumont/wow-mcp#80).
+judged again. A finding kept before manifests is carried over once,
+never twice, whatever comes after.
 
 The changes are one of each kind alone and all of them together, over
 several nights. Builds on tests/analysis/test_analysis.py's run-manifest tests (one

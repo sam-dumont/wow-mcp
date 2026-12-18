@@ -277,7 +277,7 @@ def _part(fn, *a):
 
 def _spread(name: str, fn) -> dict:
     """A part whose keys join the caches block: a failure keeps its own name
-    (a bare "error" there said nothing of which part, sam-dumont/wow-mcp#825)."""
+    (a bare "error" there said nothing of which part)."""
     got = _part(fn)
     return {name: got} if "error" in got else got
 

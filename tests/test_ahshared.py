@@ -341,7 +341,7 @@ def test_prune_without_a_delete_api_logs_once_and_skips(monkeypatch):
 
 
 def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
-    """sam-dumont/wow-mcp#680: a search read every day of the whole house and filtered by name
+    """A search read every day of the whole house and filtered by name
     after, so 16 parallel searches held 16 houses and OOM-killed the
     server. It now reads the house's index (one row per item) and the day
     rows of the matching items only."""
@@ -377,7 +377,7 @@ def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
 
 
 def test_writ_search_pages_narrows_by_phrase_and_prices_a_list_in_one_call(lab, monkeypatch):
-    """sam-dumont/wow-mcp#708: 150 writs could not be paged past 100, "Writ: R" matched every
+    """150 writs could not be paged past 100, "Writ: R" matched every
     writ (each has "writ:" and an r), and pricing a list was one call an item."""
     from types import SimpleNamespace
 
@@ -447,7 +447,7 @@ def test_reads_asked_together_share_one_answer():
 
 
 def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
-    """sam-dumont/wow-mcp#680: price lists without a name read every day of the house; a
+    """Price lists without a name read every day of the house; a
     burst of them now reads it once, and a new scan is read at once."""
     from types import SimpleNamespace
 

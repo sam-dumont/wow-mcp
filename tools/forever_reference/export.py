@@ -400,7 +400,7 @@ FAVOR_GUIDE = Path("guides") / "forever" / "reputation" / "merchants-favor.guide
 
 
 def writs(db: Path, items: dict[str, str], polestar: Path) -> dict[str, list]:
-    """Forever's Craftsman's Writs (sam-dumont/wow-mcp#708): quest id -> [writ item, [[item, count], ...] it asks (count
+    """Forever's Craftsman's Writs: quest id -> [writ item, [[item, count], ...] it asks (count
     null when
     forever-db gives none), [turn-in NPCs], reputation or null]. The items and the turn-in NPCs are forever-db's
     (quest_objective, quest_end), else the NPC Polestar's Merchant's Favor guide hands it to; the reputation is

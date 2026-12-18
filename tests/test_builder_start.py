@@ -142,7 +142,7 @@ class Slow(Person):
 def test_one_wake_checks_each_person_a_bounded_number_of_times(tables, monkeypatch):
     """A wake during a person's check checks that person again, once; it
     used to wake the whole pass, which marked the others still checking,
-    whose ends woke it again: checks back to back for good (sam-dumont/wow-mcp#824)."""
+    whose ends woke it again: checks back to back for good."""
     monkeypatch.setattr(prebuilt, "BUILDER", False)
     monkeypatch.setattr(prebuilt, "ON_BUILD", [])
     monkeypatch.setattr(prebuilt, "store_views", lambda: None)

@@ -180,7 +180,7 @@ def held_value(held: dict | None, who: craftdata.Who, cards=None, upgrades=()) -
         ah_ok = u["ah"] is not None and u["ah"] > u["vendor"]
         # The house's price holds for the units its depth takes, the room crafting.resale sells into (30% of
         # what the newest scan listed, 10 at most: crafting.ah_room); the rest is valued at the vendor's price.
-        # Without it 1,744 Silk Cloth were worth 157g off a scan with 2 listed (sam-dumont/wow-mcp#655).
+        # Without it 1,744 Silk Cloth were worth 157g off a scan with 2 listed.
         ah_units = min(n, u["ah_room"] or 0) if ah_ok else 0
         unit = u["ah"] if ah_units else u["vendor"]
         # Keep: quest items, the hearthstone, and what the item table says no vendor buys with no house price

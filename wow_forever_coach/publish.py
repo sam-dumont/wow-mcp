@@ -761,7 +761,7 @@ def recover(env: dict, folder: Path, slug: str = "") -> str | None:
 
 def repush(env: dict, keep: set[str] | None = None) -> None:
     """The stored builds again, without building, to every static server
-    that has none or another (sam-dumont/wow-mcp#686): a static pod that restarted comes back
+    that has none or another: a static pod that restarted comes back
     empty and served 404 on / until the next build finished, minutes later.
     `keep` None: the one site in PUBLISH_DIR. Several people: only the sites
     in `keep` (the active ones), so a removed person's page never comes
@@ -910,7 +910,7 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
     # One read of the auction scans and one gear_inputs per character for the
     # whole build, both views' (Views.build_scope, as the server's rebuild):
     # outside it the scans were read again every FRESH_S of a build that
-    # takes minutes, and gear_inputs worked out again for each answer (sam-dumont/wow-mcp#540).
+    # Takes minutes, and gear_inputs worked out again for each answer.
     scope = contextlib.ExitStack()
     scope.enter_context(full_app.views.build_scope())
     try:
@@ -1285,7 +1285,7 @@ def unpush_others(env: dict, keep: set[str]) -> None:
 
 def after_pass() -> None:
     """What a pass gathered and nobody reads before the next one, let go
-    (sam-dumont/wow-mcp#540), as the server's builder does after each of its passes
+   , as the server's builder does after each of its passes
     (ui.main's chore, prebuilt's budget.trim): the planner's inputs, kept
     two minutes for a conversation's commands, held here until the next
     build because planner.inputs drops old entries only when it keeps a new
@@ -1301,7 +1301,7 @@ def after_pass() -> None:
 
 
 def main(argv: list[str]) -> int:
-    # Two malloc arenas, before any thread (sam-dumont/wow-mcp#540): the builds' thread pools
+    # Two malloc arenas, before any thread: the builds' thread pools
     # (Views.pool) each got their own, and kept what was freed in them.
     budget.cap_arenas(2)
     loop = "--loop" in argv

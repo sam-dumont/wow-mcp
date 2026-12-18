@@ -401,7 +401,7 @@ def picks(cls: str) -> list[dict]:
 
 
 def talent_path(cls: str, lo: int, hi: int, ranks: dict[str, int] | None = None) -> list[dict]:
-    """The class path's picks from level `lo` to `hi`, one a point (sam-dumont/wow-mcp#715: the
+    """The class path's picks from level `lo` to `hi`, one a point (the
     path to a target level in one answer). With the character's ranks known,
     each says whether it has that rank already (`have`)."""
     out = [p for p in picks(cls) if lo <= p["level"] <= hi]

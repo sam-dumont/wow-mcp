@@ -523,7 +523,7 @@ def test_a_fights_nested_detail_comes_back_whole(fight_store):
 
 @pytest.mark.parametrize("seed", range(40))
 def test_stats_folded_in_two_parts_answer_as_run_over_all(seed):
-    """sam-dumont/wow-mcp#752: the SQLite store keeps a stats answer as running groups and adds
+    """The SQLite store keeps a stats answer as running groups and adds
     an upload's rows to it (Stats.fold); the answer is run's over every row,
     group order and ties included, whatever the parts' times."""
     import random

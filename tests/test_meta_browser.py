@@ -98,7 +98,7 @@ def open_page(pw, engine, url, width):
     pg.goto(url)
     # Click only once the first draw is in: while the character's header
     # still fills, the category row moves down under the pointer, and
-    # WebKit's click on "Talents & class" landed beside it (sam-dumont/wow-mcp#574: the page
+    # WebKit's click on "Talents & class" landed beside it (the page
     # stayed on Equipment and never asked for the meta).
     settled(pg, 60)
     pg.get_by_role("tab", name="Character", exact=True).click()

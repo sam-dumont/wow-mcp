@@ -334,7 +334,7 @@ class Page:
         if not got.get("refreshing"):
             return False
         try:
-            # the set being built may have it (a first upload's character, sam-dumont/wow-mcp#240)
+            # The set being built may have it (a first upload's character)
             self._shelf.wait("chars")
         except prebuilt.NotBuilt:  # the new set came in meanwhile: its roster says
             return name in {c.get("char") for c in self._shelf.read("chars", CHARS)["chars"]}
@@ -393,7 +393,7 @@ class Page:
             # In no set: never made by a build (a choice just saved is, by
             # the next one; this request doesn't wait minutes for it). The
             # first build under way too: a click waited for the whole build
-            # (122 s on the demo with 20 accounts building, sam-dumont/wow-mcp#752); the view
+            # (122 s on the demo with 20 accounts building); the view
             # is worked out ahead of it (wow_forever_coach.priority).
             if self._variant is None or self._shelf.held(key) is not None or not self.known(name):
                 raise
@@ -694,7 +694,7 @@ class App:
                 if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by
                     # itself, as tests' do): counted as reading all of them,
-                    # so an upload never leaves it served unseen (sam-dumont/wow-mcp#239).
+                    # So an upload never leaves it served unseen.
                     loc = getattr(self.store, "vl_url", None)
                     if isinstance(loc, str):
                         got[answerdeps.events_token(loc, getattr(self.store, "account_id", 0) or 0, "*")] = str(gen)
@@ -766,7 +766,7 @@ class App:
         """The events' write generation (wow_forever_coach.eventstore): an answer
         built at another one predates an upload this process took, and
         is out of date however young (a character ingested for the first
-        time was "no events for X" for CACHE_TTL, testing sam-dumont/wow-mcp#239)."""
+        time was "no events for X" for CACHE_TTL, testing)."""
         return generation_of(self.store)
 
     def _build(self, key: str, fn, lock: threading.Lock):
@@ -780,7 +780,7 @@ class App:
             except SourceError as e:
                 if hit:
                     # Nothing from the key in the log: it can hold the 3D
-                    # view's sex (CodeQL py/clear-text-logging, PR sam-dumont/wow-mcp#8).
+                    # View's sex (CodeQL py/clear-text-logging).
                     return {**prebuilt.on_top(key, hit[1]), "stale": True, "error": public_error(e, "a cached answer")}
                 raise
             value = {**value, "generated_at": iso(datetime.now(UTC))}
@@ -861,7 +861,7 @@ class App:
 
     def known(self, name: str) -> bool:
         """Whether `name` is one of this view's characters. An answer that
-        asks depends on that, not on every character's newest row (sam-dumont/wow-mcp#752)."""
+        asks depends on that, not on every character's newest row."""
         gen = answerdeps.value_mark(self.store)
         with answerdeps.apart():
             got = self._known(name)
@@ -906,7 +906,7 @@ class App:
         if self.prebuilt.rebuilding() is not None:
             # A name the set in hand has answers as now (the talent history,
             # the analysis: per request); another is looked up in the roster,
-            # which isn't held: a first upload's character (sam-dumont/wow-mcp#240) is known,
+            # Which isn't held: a first upload's character is known,
             # and its page waits for the new set.
             old = (self.prebuilt.answers or {}).get("chars") or {}
             if name in {c.get("char") for c in old.get("chars") or []}:
@@ -1196,7 +1196,7 @@ class App:
         copies, the event cache), made after each build and once after a
         restart that built nothing: what a read the set doesn't serve reads
         (an MCP call with arguments, inventory's `item`; the talent history,
-        the analysis). Before, such a read built the copy itself (sam-dumont/wow-mcp#609): the
+        the analysis). Before, such a read built the copy itself: the
         build's own copies were gone past the cap (the demo's 8 characters,
         4 kept) and a restart warmed the default character's alone; 1.6 to
         3.7 s per character on the demo, 17 s on a real account's.
@@ -1224,7 +1224,7 @@ class App:
                 mine.append({**(data.get("header") or {}),
                              "professions": ((data.get("gear") or {}).get("professions")) or []})
             gen = answerdeps.value_mark(self.store)
-            with answerdeps.apart():  # the other characters' levels, not their newest rows (sam-dumont/wow-mcp#752)
+            with answerdeps.apart():  # the other characters' levels, not their newest rows
                 levels = self._other_levels(self.chars()["chars"], name)
             answerdeps.note_value("levels", name or "", levels, gen)
             mine += [{"level": lv} for lv in levels]
@@ -1383,7 +1383,7 @@ class App:
             if lazy:
                 return shelf.read(key, call, None)
             # While the person's rebuild runs, the answer it replaces, marked
-            # (sam-dumont/wow-mcp#689): their calls never wait on their own plan or upload.
+            #: their calls never wait on their own plan or upload.
             # No set holds one (the first build after a release or a restart, a
             # new character): None, and the call works it out live as a call
             # with arguments does. The eval of 2026-12-09 was refused "try again
@@ -1461,7 +1461,7 @@ class App:
         def notes(out):
             # The footnotes, each its own answer of the set with its own inputs
             # (tools.splice joins them when served): an upload reworks these
-            # and the uploader's own answers, not every character's (sam-dumont/wow-mcp#752).
+            # And the uploader's own answers, not every character's.
             with answerdeps.apart():
                 for what, c in (out.get(tools.FOOTERS) or {}).items() if isinstance(out, dict) else ():
                     self.cached(f"{prefix}~{what}:{c}", lambda what=what, c=c: {"value": tools.footer(ctx, what, c)})
@@ -1520,7 +1520,7 @@ class App:
         page's other specs, modes and PvP toggles, the earlier news weeks
         and the level snapshots. Past the analysis copies' cap, the
         characters go in groups of the cap, each group through all of it
-        before the next (_build_group): each copy built once (sam-dumont/wow-mcp#615). The builder checks every App, the
+        before the next (_build_group): each copy built once. The builder checks every App, the
         owner's first (ui.prebuilt_apps), and builds several at once within the memory
         (prebuilt.MEMORY). /healthz says which stage is in (prebuilt.STAGES): a test waits for the one it reads.
         `deps`: where each answer worked out records what it read
@@ -1582,7 +1582,7 @@ class App:
             # (copies.cap), every pass of a group before the next group: a
             # pass over all of them evicted the first ones' copies before the
             # next pass came back to them (the demo's 8 characters, 4 kept:
-            # 28 copies built in one build, sam-dumont/wow-mcp#615). Each copy is built once.
+            # 28 copies built in one build). Each copy is built once.
             from wow_forever_coach import missing
             from wow_forever_coach.analysis import copies
 
@@ -1654,7 +1654,7 @@ class App:
                 for fn in (self.dungeons, self.loot, self.people, self.meta):
                     ask(fn, name)
                 # The saved choice only: another spec, mode or PvP toggle is
-                # worked out when the page first asks for it (Page.gear, sam-dumont/wow-mcp#752).
+                # Worked out when the page first asks for it (Page.gear).
                 ask(self.gear, name, None)
                 if self.model3d is not None:
                     ask(self.model3d_answer, name)

@@ -40,7 +40,7 @@ class Server(ThreadingHTTPServer):
         so the standard close leaves them running: a test that closed its
         server and ended while one was still in DuckDB had it unwound at
         interpreter exit, and glibc aborted the run after its tests passed
-        (exit 134, "FATAL: exception not rethrown", sam-dumont/wow-mcp#614). A client can hold
+        (exit 134, "FATAL: exception not rethrown"). A client can hold
         one for TIMEOUT at most."""
         super().server_close()
         with self._idle:

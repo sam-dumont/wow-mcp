@@ -123,7 +123,7 @@ def _who(level=37):
 def test_a_creature_drop_says_who_and_the_rate(ref, item_id):
     """Every creature drop names its creature (never `NPC <id>`), its level when the data has one, and the
     rate the data gives, or says none is known. Which creatures ForeverDB.net lists, and their kill counts,
-    move with every refresh (NPC 268423 left Ogre Magi's Mantle on 2026-11-30, sam-dumont/wow-mcp#430), so the expected text
+    move with every refresh (NPC 268423 left Ogre Magi's Mantle on 2026-11-30), so the expected text
     is read from each source, not pinned."""
     srcs = _sources(ref, item_id, _who())
     drops = [s for s in srcs if s["kind"] == "drop" and s.get("npc_id")]
@@ -150,7 +150,7 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
     ring = sources[0]
     assert (ring["quest_id"], ring["choices"], ring["effort"]) == (79536, 2, "hard")
     # Polestar's Library Books guide names it until ForeverDB.net sees the reward in Forever, which then
-    # credits it (2026-12-05, sam-dumont/wow-mcp#533: "seen in Forever"): the basis is the one the bundled source gives.
+    # Credits it (2026-12-05: "seen in Forever"): the basis is the one the bundled source gives.
     [raw] = [x for x in ref.data["sources"]["281635"] if x.get("quest") == 79536]
     assert ring["via"] == raw["via"] and ring["basis"] == gearsources._basis(raw)["basis"]
     assert ring["basis"] in ("Polestar's Library Books guide", itemdata.BASIS.get(raw.get("label") or ""))

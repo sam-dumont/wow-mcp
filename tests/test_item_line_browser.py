@@ -4,7 +4,7 @@ after the 0.7.0 tour showed three forms (owner, 2026-11-21):
 
 - the doll: "17% → 82% with the best at hand" under a slot, from that
   slot's badge (a phone hides the line, the badge on the icon stays);
-  a ring or trinket pair as sam-dumont/wow-mcp#69's rule has it: the weaker slot gets the
+  a ring or trinket pair as an earlier change's rule has it: the weaker slot gets the
   best item, the stronger the next;
 - the Upgrades list, both views, and its comparison: "17% → 100% on your
   head", no slot chip in capitals;

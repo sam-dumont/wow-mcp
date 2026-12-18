@@ -132,7 +132,7 @@ def official_version(kind: str, body: bytes) -> str | None:
 
 # A discourse thread the watch found but no official pass has read yet: none of its staff posts read, in
 # the format official_version gives a thread with staff posts (refresh.read_posts reads it as 0, so every
-# staff post is read). 2026-12-08 (sam-dumont/wow-mcp#694): an empty `known` broke every reader that parses the format.
+# Staff post is read). 2026-12-08: an empty `known` broke every reader that parses the format.
 UNREAD = "0 posts, staff"
 
 

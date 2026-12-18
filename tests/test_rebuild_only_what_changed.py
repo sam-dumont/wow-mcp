@@ -1,4 +1,4 @@
-"""An upload rebuilds what it changed (sam-dumont/wow-mcp#752): a finished level's snapshot is
+"""An upload rebuilds what it changed: a finished level's snapshot is
 kept (wow_forever_coach.frozen) and served again after the upload and a restart, a
 gear choice other than the saved one is worked out on its first request and
 kept until the next data version (prebuilt.Prebuilt.variant), and the MCP's
@@ -252,7 +252,7 @@ def test_live_prep_handoff_requires_the_same_open_store_and_event_snapshot(monke
 
 
 def test_a_live_prep_before_the_page_build_is_left_for_it_until_its_time_is_up(monkeypatch):
-    """sam-dumont/wow-mcp#822: a live question, then the dashboard on the same snapshot: the
+    """A live question, then the dashboard on the same snapshot: the
     dashboard starts from the live reader's first stage, with its own
     prices; another snapshot, a page build after the time is up and a
     quiet build never take one."""
@@ -373,7 +373,7 @@ def test_one_character_s_upload_reworks_its_own_answers_and_the_account_s(two, m
 def test_two_views_with_equal_inputs_share_one_gear_inputs_per_build(monkeypatch):
     """The page's Views and the MCP's are two instances over the same events: inside one build their gear
     inputs are worked out once when everything they read is equal (Views.inputs_key), and apart when a
-    setting differs (sam-dumont/wow-mcp#752)."""
+    setting differs."""
     from wow_forever_coach import stores, views
 
     made = []

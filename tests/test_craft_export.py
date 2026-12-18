@@ -44,7 +44,7 @@ def test_a_spec_choice_and_its_branch_are_kept():
 def test_learn_npc_names_the_trainers_who_teach_the_recipe():
     *_, teachers = craft.guide_out(GUIDE)
     # One trainer as `npc`, several as `candidates`; a learn naming an item and trainers is still taught by them
-    # (sam-dumont/wow-mcp#665: Polestar's Enchanting step 27 names the formula and six trainers).
+    # (Polestar's Enchanting step 27 names the formula and six trainers).
     assert teachers == {3337: [2836], 2331: [3009, 3347], 9999: [2482]}
     _, out, *_ = craft.guide_out(GUIDE)
     assert out["steps"][1]["goals"][0]["npcs"] == [2836]

@@ -6,7 +6,7 @@ economy, so a patch is a change there, never here. The first value found wins: a
 `pattern_gates`, the classic factions' gates from ItemSparse), ForeverDB's data (favor.json: prices, crates,
 two offers' standings), the character's own measurement (wow_forever_coach.gear turn_in_gains: reputation per hand-in),
 then the rules file (the price tier's standing, Favor per crate, reputation per writ). Neither the client's
-tables nor its hotfix cache give a camp offer's standing or a hand-in's reputation (sam-dumont/wow-mcp#622). A rule a
+tables nor its hotfix cache give a camp offer's standing or a hand-in's reputation. A rule a
 source
 doesn't give is said unknown, never estimated.
 

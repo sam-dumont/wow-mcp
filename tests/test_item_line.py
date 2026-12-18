@@ -83,7 +83,7 @@ def test_the_server_builds_item_lines_in_one_place():
     assert [p for p, _ in found] == ["wow_forever_coach/gear/bis.py"], found
 
 
-# --- the doll's "at hand" for a pair (sam-dumont/wow-mcp#69's rule) ------------------------------
+# --- the doll's "at hand" for a pair (an earlier change's rule) ------------------------------
 
 @pytest.fixture(scope="module")
 def ref():
@@ -240,7 +240,7 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     every = gearadvice.advise(gearrefdata.reference(), sheet, every=True, **gear_args(gi))["upgrades_all"]
     page = next(u for u in every if u["item_id"] == 9470)
     # Each boss's rate is the bundled data's, through the few-kills rule (under MIN_DROP_KILLS kills: unknown).
-    # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30, sam-dumont/wow-mcp#430), so they are read.
+    # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30), so they are read.
     raw = {s.get("npc_name"): s for s in gearrefdata.reference().data["sources"]["9470"] if s.get("npc_name")}
     bosses = {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert {"Nekrum Gutchewer in Zul'Farrak", "Shadowpriest Sezz'ziz in Zul'Farrak"} <= set(bosses)
@@ -267,7 +267,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     moves = no_links(T.call(c, "next_moves", {"char": D.CHAR})["answer"])
     shown = 0
     # The fixture's dungeons with hand-ins, whichever of them is worth a
-    # move at its pace (the numbers are the data's, not pinned: sam-dumont/wow-mcp#547).
+    # Move at its pace (the numbers are the data's, not pinned:).
     for name in ("Zul'Farrak", "Razorfen Downs", "Uldaman"):
         b = next(b for b in blocks if b["name"] == name)
         option = next(d for d in options if d["name"] == name)
@@ -306,7 +306,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
-        # Counted, however many the drop data holds (not pinned: sam-dumont/wow-mcp#547).
+        # Counted, however many the drop data holds (not pinned:).
         assert armory["gain"]["drop_upgrades"] >= 0 and armory["gain"]["unknown_drop_rates"] == 0
         # The multi-wing quest's reward waits with it, when it is an upgrade: Orb of Lorica (10 intellect,
         # 6 spell power) no longer is against the worn staff since intellect is what its pool saves.

@@ -44,7 +44,7 @@ def test_demo_events(tmp_path):
     assert datetime.fromisoformat(last.replace("Z", "+00:00")).astimezone(generate.TZ).date().isoformat() == END
     prices = [r for r in rows if r["feed"] == "wow-prices"]
     assert {(r["realm"], r["faction"]) for r in snaps} == {(generate.DEMO_REALM, "Alliance")}
-    # One house per faction (sam-dumont/wow-mcp#656): the Horde characters read their own.
+    # One house per faction: the Horde characters read their own.
     assert {(r["realm"], r["faction"]) for r in prices} == {(generate.DEMO_REALM, s) for s in ("Alliance", "Horde")}
     # Real scans, not a formula: Silk Cloth as Forever's market had it.
     silk = {r["faction"]: int(r["price_copper"]) for r in prices if r["item_id"] == "4306" and r["scan_day"] == END}
@@ -138,7 +138,7 @@ def test_every_worn_item_comes_from_something_live_in_forever():
 
 
 def test_the_demo_stays_live_when_ForeverDB_drops_the_crafts_it_dropped_on_2026_12_13(monkeypatch):
-    """KB watch sam-dumont/wow-mcp#816: ForeverDB.net's 2026-12-13 data no longer lists three
+    """KB watch: ForeverDB.net's 2026-12-13 data no longer lists three
     tailoring crafts (Hillman's Leather Vest, Greater Adept's Robe, White
     Woolen Dress). The demo wore Greater Adept's Robe with no other source, so
     the watch refused the data; his chest is now a craft with a learn route

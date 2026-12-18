@@ -223,7 +223,7 @@ def test_a_drop_seen_in_too_few_kills_is_no_rate_in_the_data():
     """ForeverDB.net saw some items drop in one kill: 100% of one. The loot
     rows keep the kill count and carry no rate (wow_forever_coach.rates.drop_rate):
     unknown, not a sure thing. Which items those are moves with every data
-    refresh (the White Obsidian Wand reached 8 kills on 2026-11-30, sam-dumont/wow-mcp#430), so
+    refresh (the White Obsidian Wand reached 8 kills on 2026-11-30), so
     every such row of the shipped data is checked, and there must be one."""
     from wow_forever_coach.gear import dungeons as geardungeons
     from wow_forever_coach.gear import refdata as gearrefdata
@@ -309,7 +309,7 @@ def lossy(first: int, last: int, lost: int) -> dict[int, str]:
 
 
 def test_a_run_in_several_parts_counts_its_batches_once(shipper, tmp_path, monkeypatch, fdb_coverage):
-    """The review's case on sam-dumont/wow-mcp#396: a first run, 100 batches numbered and 60
+    """The review's case on: a first run, 100 batches numbered and 60
     present, sent in parts. Summed per part it read n = 180 and coverage
     said complete."""
     monkeypatch.setattr(shipper, "OBS_CHUNK", 50)

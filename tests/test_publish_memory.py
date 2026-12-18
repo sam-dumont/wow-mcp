@@ -1,7 +1,7 @@
-"""What one publish pass reads and keeps (issue sam-dumont/wow-mcp#540: wow-publish near its
+"""What one publish pass reads and keeps (wow-publish near its
 memory limit). A build of the bundles reads the auction scans once and works
 out each character's gear inputs once, like the server's rebuild
-(Views.build_scope, sam-dumont/wow-mcp#544), however long it takes; and once the pass is done,
+(Views.build_scope), however long it takes; and once the pass is done,
 the planner's inputs it gathered are let go, as the server's builder does
 (planner.prune). Made-up data only (tests.test_public_view's store)."""
 
@@ -27,7 +27,7 @@ def counting(monkeypatch):
     scans, gear_inputs = ahshared.scans, Views._gear_inputs
 
     def read(store, loc, agg, ops, start=None, end=None, where="", **k):
-        # A read of the whole house's scans, by store and window (sam-dumont/wow-mcp#752: every
+        # A read of the whole house's scans, by store and window (every
         # reader of a build shares one per window, ahshared.build_scope).
         if not where and agg == ahshared.PRICE_AGG:
             reads.append((ahshared.store_key(store), loc, start and round(time.time() - start.timestamp(), -2)))
@@ -68,7 +68,7 @@ def test_a_pass_lets_go_of_the_planner_inputs_and_says_what_it_holds(tmp_path, m
 
 
 def test_the_publisher_caps_malloc_arenas_unless_the_environment_does(monkeypatch):
-    """sam-dumont/wow-mcp#540: the builds' threads each got a glibc arena that kept what was
+    """The builds' threads each got a glibc arena that kept what was
     freed in it. Two, as MALLOC_ARENA_MAX=2 on `ui`; the environment wins."""
     from wow_forever_coach.analysis import budget
 

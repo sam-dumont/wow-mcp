@@ -113,7 +113,7 @@ def test_the_snapshot_edges_and_the_gold_moves_equal_the_snapshots(built):
     assert g["gold_changes"] == sum(1 for a, b in zip(snaps, snaps[1:], strict=False) if a[1] != b[1])
     assert (g["gold_first_t"], g["gold_last_t"]) == (snaps[0][0], snaps[-1][0])
     # The rate: only the moves with online time, on both sides, less the mail and auction money no
-    # play time earned (the demo sells cloth at the auction house since sam-dumont/wow-mcp#737).
+    # Play time earned (the demo sells cloth at the auction house since).
     seen = [(b[1] - a[1], b[2]) for a, b in zip(snaps, snaps[1:], strict=False) if (b[2] or 0) > 0]
     hours = sum(o for _, o in seen) / 3600
     mail = one(built, {"metrics": ["gold_mail_in_copper"]})["gold_mail_in_copper"] or 0

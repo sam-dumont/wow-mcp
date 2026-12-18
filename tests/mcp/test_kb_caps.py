@@ -108,7 +108,7 @@ def test_the_class_guide_keeps_its_contradictions_and_citations(ctx):
 
 
 def test_the_class_guide_gives_the_talent_path_to_a_target_level(ctx):
-    """sam-dumont/wow-mcp#715: "talent path from here to 60" in one call, the whole path for every class, nothing cut for it."""
+    """"talent path from here to 60" in one call, the whole path for every class, nothing cut for it."""
     for c in classguide.CLASSES:
         g = tools.call(ctx, "class_guide", {"class": c, "level": 10, "to_level": 60})
         full = [p for p in classguide.picks(classguide.token(c)) if 10 <= p["level"] <= 60]

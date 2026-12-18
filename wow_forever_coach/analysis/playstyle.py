@@ -140,7 +140,7 @@ def _travel(m, online) -> dict:
     v = _one(m, *names)
     # The layer fills a sum with 0 when it has no row. A player online who
     # moved 0 s on foot, on a mount and in flight has no position record:
-    # unknown, never "0m on foot" (review of sam-dumont/wow-mcp#424).
+    # Unknown, never "0m on foot" (a review).
     if not online or not any(v.get(k) for k in names):
         return _unknown(f"no position record from the Recorder {OFF}; no other addon records movement, and "
                         + BNET_NONE, *names)

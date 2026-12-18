@@ -288,7 +288,7 @@ def test_the_demo_sheet_puts_both_sides_together_and_the_score_sums_the_grades(t
 
 
 def test_a_kept_stack_still_gets_its_run_record(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#670: `run --keep` leaves the stack up and still writes run.json, with the stack's peak so far (stack.py's
+    """`run --keep` leaves the stack up and still writes run.json, with the stack's peak so far (stack.py's
     peak.json)."""
     import demo_exam
 

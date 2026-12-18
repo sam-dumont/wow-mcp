@@ -46,11 +46,11 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "cash_up_front_copper", "ready", "vendor", "zone", "quest", "tools", "days_at_least",
           # pagination
           "next_offset",
-          # levels, talent_changes (sam-dumont/wow-mcp#718)
+          # Levels, talent_changes
           "over_your_pace", "vs_meta",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
-          # gear with options, one call (sam-dumont/wow-mcp#709); dungeons by gear (sam-dumont/wow-mcp#712)
+          # Gear with options, one call; dungeons by gear
           "worn_standing", "standing_against", "bis", "pick", "best_now", "next_within_3_levels", "favor_pattern",
           "options_left_out", "gear_score", "weapon_setups", "next_upgrades", "expected_gain_per_clear", "top_items",
           # gear's slots past its limit, in a line; an item listed whole in next_upgrades
@@ -67,7 +67,7 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "favor_buy", "lines", "gold_per_favor", "crate",
           # the Favor gear plan (wow_forever_coach.favorplan.brief): professions, next_moves, plan_session
           "favor_plan", "steps", "gold_only", "free_route", "buy", "writs",
-          # writs in one call, trainers with their reach (sam-dumont/wow-mcp#708): professions
+          # Writs in one call, trainers with their reach: professions
           "held_writs", "cheapest_set", "order", "travel", "one_continent_set", "extra_gold", "rep_range",
           "quest_chain", "status", "writs_done", "may_be_again",
           "train_next", "say", "hard", "why", "reach", "continent", "x", "y"}

@@ -45,7 +45,7 @@ def test_forever_dungeons_are_covered():
 
 def test_a_dungeon_quest_whose_item_drops_from_its_bosses_is_that_dungeons():
     """Blood of Morphaz (8257) asks for an item Morphaz drops: no zone, no
-    kill, still Sunken Temple's (sam-dumont/wow-mcp#562). Every quest the drop rule places is
+    kill, still Sunken Temple's. Every quest the drop rule places is
     a dungeon quest (flag) in one dungeon."""
     by_name = {x["name"]: int(m) for m, x in dq.data()["dungeons"].items()}
     assert dq.dungeons_of(8257) == [by_name["Sunken Temple"]]

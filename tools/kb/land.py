@@ -20,7 +20,7 @@ and reads no page. In order:
    deterministic): the outcome is then `moved`, nothing is pushed, and the
    next watch run makes the change again from main (`--last` makes `moved`
    red; since 2026-12-01 nothing makes it again in the job with the key).
-   2026-11-22: sam-dumont/wow-mcp#140, Polestar v0.4.2.2, was refused because semantic wave 1
+   2026-11-22: a PR, Polestar v0.4.2.2, was refused because semantic wave 1
    had regenerated the same plan inputs meanwhile; Polestar's numbers are
    never a reason to refuse.
 3. Push the branch (one per mode, force-pushed) and open a new PR, the
@@ -30,7 +30,7 @@ and reads no page. In order:
    pushed. A PR a person pushed commits to is never touched: it stays open
    for them, the run pushes to a new branch next to it (`kb-<mode>--<run>`)
    and opens its own PR, and the mode's issue says so (owner, 2026-12-05:
-   one refusal on sam-dumont/wow-mcp#488 and a person's commits on sam-dumont/wow-mcp#484 had blocked the job
+   one refusal on a PR and a person's commits on a PR had blocked the job
    for days: "Waits for a person or the next run").
 4. Gates passed: the job stays with the PR (`shepherd`) and merges it
    itself, `gh pr merge --squash --match-head-commit <sha>`, once every
@@ -58,7 +58,7 @@ and reads no page. In order:
    refusal, a failed check, a conflict, or no merge within
    SHEPHERD_S. The scheduler waits for the run and reports a red one.
    Before 2026-11-22 a red PR
-   left the run green and nobody saw it (sam-dumont/wow-mcp#99).
+   left the run green and nobody saw it.
 6. Nothing committed and an earlier run's PR still open: nothing to land
    here, the PR is left as it is (the next run that commits replaces it).
 7. What the issues need: in watch mode, `--why-out` ({kind: why it isn't
@@ -680,7 +680,7 @@ def _main(argv: list[str] | None = None) -> int:
             if a.why_out and Path(a.why_out).exists() else {}
         if watching and a.mode == "watch" and not why_now:
             # Rebuilt on main, the update is empty: main already has it (a person
-            # merged the same update by hand: sam-dumont/wow-mcp#452 and sam-dumont/wow-mcp#457 on 2026-12-01), so
+            # Merged the same update by hand: PRs on 2026-12-01), so
             # nothing is stopped any more. Not when a kind was refused or a step
             # failed (a reason in --why-out): an empty lane then proves nothing.
             for p in stale:

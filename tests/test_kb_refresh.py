@@ -81,7 +81,7 @@ def state():
 
 def later(tag: str, n: int = 1) -> str:
     """`tag` with its last number up by `n`: a release strictly newer than the
-    committed `known`, whatever the daily watch PRs move it to (sam-dumont/wow-mcp#211 moved
+    committed `known`, whatever the daily watch PRs move it to (a PR moved
     Questie's to the very tag a test called "new", and the test went red)."""
     m = list(re.finditer(r"\d+", tag))[-1]
     return f"{tag[:m.start()]}{int(m.group()) + n}{tag[m.end():]}"
@@ -188,7 +188,7 @@ def test_a_change_the_run_couldnt_land_says_why(state, monkeypatch):
                                        ("main", ""), ("v1.2\nx", "")])
 def test_only_a_plain_release_tag_reaches_the_bump(state, tag, kept):
     known_hash(state, PAGE.encode())
-    state["polestar"]["known"] = "v0.0.1"  # never the shipped value: a bump moves it (sam-dumont/wow-mcp#153)
+    state["polestar"]["known"] = "v0.0.1"  # never the shipped value: a bump moves it
     fetch, gh = recorded(state, page=PAGE.encode(), polestar=tag)
     assert watch.run(state, fetch, gh, github=False)["polestar_tag"] == kept
 
@@ -328,12 +328,12 @@ def test_the_cost_cap_stops_before_the_next_call(state):
     keys = [p["key"] for p in state["official"]]
     out = refresh.run(keys, client, Fetch(all_pages(state)), cap=3.0, state=state)
     assert len(client.requests) == 1 and any("could cost" in s for s in out["skipped"])
-    # Every page it didn't read is named, for the run's red step (sam-dumont/wow-mcp#696).
+    # Every page it didn't read is named, for the run's red step.
     assert sorted(out["unread"] + out["read"]) == sorted(keys) and len(out["unread"]) == len(keys) - 1
 
 
 def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_it(state):
-    """9 Dec 2026 (sam-dumont/wow-mcp#742): the run hit its $3 cap and left the hotfixes page unread. What it read lands (its
+    """9 Dec 2026: the run hit its $3 cap and left the hotfixes page unread. What it read lands (its
     statements, its version for the accept step); the unread page keeps its old `known`, so the next run reads
     it, and only it."""
     first = next(p for p in state["official"] if p["key"] == "hotfixes")
@@ -960,7 +960,7 @@ def test_no_model_step_runs_in_the_version_watch():
     model = [s for s in steps if any(k.startswith("ANTHROPIC") for k in s.get("env") or {})
              or "with-oidc.sh" in s.get("run", "")  # the token minted before, and kept fresh during, each model step
              or "anthropic-oidc" in s.get("run", "") and "rm -f" not in s.get("run", "")]
-    assert len(model) >= 4  # the budget step, which only held the token wrapper, left with sam-dumont/wow-mcp#493
+    assert len(model) >= 4  # the budget step, which only held the token wrapper, left with
     for s in model:
         cond = s.get("if", "")
         assert "'watch'" not in cond, s["name"]
@@ -1152,7 +1152,7 @@ def test_the_workflow_accepts_the_handoff_of_the_pass():
     assert f"refresh.py --handoff {handoff}" in run["refresh"]
     accept_step = run["fold"]
     assert f"--accept official --handoff {handoff}" in accept_step and "--only" not in accept_step
-    # An unread page leaves the fold as an output, and the land job ends red naming it (sam-dumont/wow-mcp#696).
+    # An unread page leaves the fold as an output, and the land job ends red naming it.
     assert 'echo "unread=' in accept_step
     jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]
     assert jobs["run"]["outputs"]["unread"] == "${{ steps.fold.outputs.unread }}"
@@ -1160,7 +1160,7 @@ def test_the_workflow_accepts_the_handoff_of_the_pass():
     assert "needs.run.outputs.unread != ''" in red["if"] and "exit 1" in red["run"]
 
 
-# 2026-12-08 (sam-dumont/wow-mcp#696): the hotfixes news page, 566 lines in one call, ran out of output tokens with no answer
+# 2026-12-08: the hotfixes news page, 566 lines in one call, ran out of output tokens with no answer
 # and spent $1.89 of the $3 cap; the cap then stopped the staff threads queued after it.
 LINES = [f"Spell number {n} now costs {n} mana less than it did before." for n in range(70)]
 
@@ -1183,7 +1183,7 @@ def test_staff_threads_are_read_before_other_pages(state):
 
 
 def test_a_line_the_answer_leaves_out_is_asked_again_then_the_post_stays_pending(state):
-    """11 Dec 2026 (sam-dumont/wow-mcp#785): a staff post's line in neither list failed the coverage gate and held back the whole
+    """11 Dec 2026: a staff post's line in neither list failed the coverage gate and held back the whole
     official PR. It is asked once more on its own; still missing, the thread stays pending, not in the PR."""
     thread = next(p for p in state["official"] if p["kind"] == "discourse")
     thread["known"] = ""
@@ -1197,7 +1197,7 @@ def test_a_line_the_answer_leaves_out_is_asked_again_then_the_post_stays_pending
 
 
 def test_a_page_that_cannot_fit_the_cap_whole_is_not_started(state):
-    """11 Dec 2026 (sam-dumont/wow-mcp#777): the cap stopped the hotfixes page after two of its pieces ($0.50 for nothing). A page
+    """11 Dec 2026: the cap stopped the hotfixes page after two of its pieces ($0.50 for nothing). A page
     starts only when every piece fits what is left; it stays unread, named, for the next run."""
     url = next(p["url"] for p in state["official"] if p["key"] == "hotfixes")
     page = ("<html><body><article><h1>Hotfixes</h1>" + "".join(f"<p>{ln}</p>" for ln in LINES)
@@ -1328,7 +1328,7 @@ def test_an_addon_release_out_after_the_check_waits_for_the_next_run(state, tmp_
 
 
 def test_an_addon_never_moves_back_while_its_newer_release_exists(state, tmp_path, monkeypatch):
-    """2026-11-24 (sam-dumont/wow-mcp#211): wowsims/exporter's v3.2.11 release went away (its tag
+    """2026-11-24: wowsims/exporter's v3.2.11 release went away (its tag
     stayed) and GitHub's Latest fell back to v3.2.10. While the known release
     still exists an older Latest is no change; once it is gone the older one
     lands, and the commit says so."""
@@ -1468,7 +1468,7 @@ def _moved_upstream(state, monkeypatch, **kw):
 
 
 def test_landed_then_moved_upstream_is_green_and_says_the_next_run_lands_it(state, monkeypatch):
-    """2026-11-28: ForeverDB.net published again during the run (sam-dumont/wow-mcp#370), a false red."""
+    """2026-11-28: ForeverDB.net published again during the run, a false red."""
     out, gh = _moved_upstream(state, monkeypatch, landed=["polestar"])
     assert out["did"]["polestar"] == "opened" and out["red"] == []
     body = next(iter(gh.issues.values()))["body"]
@@ -1500,7 +1500,7 @@ def test_a_change_never_landed_is_red_on_the_second_run_and_keeps_the_old_text(s
 
 def test_a_first_scoped_refusal_is_green_and_its_issue_says_why(state, monkeypatch):
     """2026-12-06: bump.py refused one ForeverDB.net download (Recipes.lua didn't match its manifest) while
-    the rest of the watch (sam-dumont/wow-mcp#548) landed; the run went red on that issue alone."""
+    the rest of the watch landed; the run went red on that issue alone."""
     why = {"polestar": "the download wasn't usable (Data/Recipes.lua: its SHA-256 isnt the manifests)"}
     out, gh = _moved_upstream(state, monkeypatch, why=why)
     assert out["did"]["polestar"] == "opened" and out["red"] == []
@@ -1561,7 +1561,7 @@ def test_a_line_its_post_already_accounts_for_is_not_asked_again_and_stays_cover
 
 
 def test_a_second_run_the_same_day_numbers_its_statements_after_the_first(state, monkeypatch):
-    """16 Dec 2026 (sam-dumont/wow-mcp#944): a second hotfixes run that day restarted at hotfixes-1, and 18 of its rows took the ids
+    """16 Dec 2026: a second hotfixes run that day restarted at hotfixes-1, and 18 of its rows took the ids
     of the first run's rows (test_kb_schema: duplicate ids in game-rules)."""
     held = {"game-rules:refresh-2099-01-02:hotfixes-3:n1", "balance:2099-01-01:refresh-2099-01-02-hotfixes-5",
             "refresh-2099-01-02:hotfixes-forum-9"}

@@ -88,14 +88,14 @@ _OPEN_LOCK = threading.Lock()
 # process makes (append, delete), after the rows are readable. Every cache
 # of what the events say keeps the generation it read at and is out of date
 # once it moved (wow_forever_coach.eventcache, ui.App's answers, wow_forever_coach.prebuilt,
-# the MCP's character list, the plan's inputs). Testing sam-dumont/wow-mcp#239, a character
+# The MCP's character list, the plan's inputs). Testing a PR, a character
 # ingested for the first time was "no events for X" until those caches'
 # clocks ran out. Writes from another process (the demo seeded straight to
 # VictoriaLogs) don't move it: the page's minute check (prebuilt) still
 # finds those.
 _GEN: dict[tuple[str, int], int] = {}
 _GEN_LOCK = threading.Lock()
-# What each write touched (sam-dumont/wow-mcp#689), per (store, tenant): the last generation
+# What each write touched, per (store, tenant): the last generation
 # that moved a character, a character's feed, a character's feed and kind
 # ((char,), (char, feed), (char, feed, kind)), and "?": the last write whose
 # rows aren't known (a delete, another process' rows seen by the publisher).
@@ -166,7 +166,7 @@ def share(bus) -> None:
 
 # How often a read looks at the bus for another process' writes. A page's
 # staleness check reads every answer's inputs, about 13 event tokens each:
-# one look per token was half of a /healthz over 20 people's sets (sam-dumont/wow-mcp#825's
+# One look per token was half of a /healthz over 20 people's sets (an earlier change's
 # probe at 300 ms). This process' own writes are folded in at once
 # (changed); another's (the page's uploads, seen by a builder) within this.
 PULL_S = 0.05
@@ -262,7 +262,7 @@ def _worth_keeping(state: dict) -> bool:
     character counts and latest times (thousands of rows a group). The
     house's price stats by item and day hold two rows a group: saved, they
     made a 200 MB file that took 2.9 s to read back, about what folding
-    them again costs (measured on the owner's history, sam-dumont/wow-mcp#752)."""
+    them again costs (measured on the owner's history)."""
     groups = state.get("g") or {}
     return sum(g[1] for g in groups.values()) >= 100 * max(1, len(groups))
 
@@ -345,7 +345,7 @@ class VictoriaLogs:
         refuses it (-forceFlushAuthKey) is only that late."""
         try:
             # A POST (v1.54.0 answers a GET 405, so the flush silently didn't
-            # happen: sam-dumont/wow-mcp#240's logsql job), in the caller's tenant like every
+            # Happen: an earlier change's logsql job), in the caller's tenant like every
             # request here (it flushes every tenant's rows all the same).
             req = urllib.request.Request(f"{self.url}/internal/force_flush", data=b"", method="POST",
                                          headers=tenant_headers(tenant))
@@ -444,7 +444,7 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
             conds.append(f"IFNULL({t.field}, '') {'=' if neg else '!='} ''")
             continue
         if t.field not in ("char", "feed", "_time") and t.op in ("eq", "in", "any") and '"' not in t.field:
-            # Any other field, from the row's JSON in SQLite's C (sam-dumont/wow-mcp#752): a row
+            # Any other field, from the row's JSON in SQLite's C: a row
             # the term refuses is never parsed in Python. Every stored value
             # is text (stored), and a missing one reads "" as in Term.match.
             # A whole-store read for one field's value (`demo:=true`, a kind,
@@ -635,7 +635,7 @@ class SQLiteEvents:
             raise Unanswerable(f"LogsQL outside what the SQLite store answers ({e}): {q[:200]}") from None
         return out[:limit]
 
-    # A stats answer kept between reads (sam-dumont/wow-mcp#752), per person and query text:
+    # A stats answer kept between reads, per person and query text:
     # its running groups (logsql.Stats.fold), the last row id they hold, and
     # the stored rows its range began and ended on. A read whose range holds
     # the same stored rows is answered from the groups; when rows arrived
@@ -661,7 +661,7 @@ class SQLiteEvents:
         where = " AND ".join(["1", *cols])
         # Per window length too: the price list reads the same stats over 90
         # and 30 days, and one kept answer per query had each replace the
-        # other, both read whole at every build (sam-dumont/wow-mcp#752). A window that moves
+        # Other, both read whole at every build. A window that moves
         # with the clock keeps its key.
         lock_key = (int(tenant), q, hi - lo)
         with SQLiteEvents._FOLDS_LOCK:
@@ -745,7 +745,7 @@ class SQLiteEvents:
         """The kept stats answers (_folded) written beside their events file,
         for the next process: after a restart, the account's first answer
         folded the whole store again, three reads and 5 s on the owner's
-        history (sam-dumont/wow-mcp#752). Only a tenant whose folds moved since the last save;
+        history. Only a tenant whose folds moved since the last save;
         an entry a delete made stale stays out."""
         with SQLiteEvents._FOLDS_LOCK:
             dirty = self.__dict__.get("_folds_dirty") or set()

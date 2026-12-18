@@ -11,7 +11,7 @@
 # 2. ci: ci.yml in full, on the commit the run started from, unless a full
 #    run of it already passed on that commit (reuse: main's push run when
 #    its scope ran everything, or a manual run; tools/release/ci_reuse.py
-#    waits for one still going). Nothing is run twice on the same tree (sam-dumont/wow-mcp#751).
+#    waits for one still going). Nothing is run twice on the same tree.
 #    browser: the full browser suite (Chromium and WebKit) on the release
 #    commit's tree, with the published demo's check.
 # 3. sign: the shipper files of the release commit, signed with the
@@ -80,7 +80,7 @@
 # No job here may be named like one of main's required checks (test,
 # windows, image, audit, analyze, review): on a pull request the skipped job
 # reports a check of that name, GitHub counts a skipped check as passed, and
-# auto-merge went through before ci.yml's real `test` finished (PR sam-dumont/wow-mcp#202,
+# Auto-merge went through before ci.yml's real `test` finished (a PR,
 # 2026-11-23). Hence `ci`, not `test`, for the ci.yml call below.
 #
 # Every job carries `github.repository == vars.PUBLIC_REPOSITORY` (this
@@ -116,6 +116,7 @@ on:
       - tools/release/**
 
 env:
+  DEMO_3D_URL: ${{ vars.DEMO_3D_URL }}  # a mirror of the demo artwork, same SHA-256 pin
   # The names after the registry namespace: wow_forever_coach/project.py's IMAGE and RENDER_IMAGE say the same.
   IMAGE_NAME: wow-forever-coach-mcp
   RENDER_IMAGE_NAME: wow-forever-coach-mcp-render

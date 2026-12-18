@@ -110,7 +110,7 @@ def test_one_quest_is_small():
 
 
 def test_several_zones_in_one_call_zone_by_zone_and_pages(ctx):
-    """sam-dumont/wow-mcp#716: Westfall and Redridge in one call, the first zone's quests first, each zone counted, pages disjoint.
+    """Westfall and Redridge in one call, the first zone's quests first, each zone counted, pages disjoint.
     A quest in both counts once, under the zone asked first."""
     one = tools.call(ctx, "quests", {"zone": "Westfall", "limit": 1})["total"]
     two = tools.call(ctx, "quests", {"zone": "Redridge", "limit": 1})["total"]

@@ -115,7 +115,7 @@ def test_the_query_range_and_limit_are_kept(tmp_path):
     "-char:*", "char:in(A-B) -feed:wow-prices -feed:=wow-y", "-feed:=wow-x kind:=xp", 'item_key:in("7", "8")',
     "kind:=xp level:=3"])
 def test_filters_on_fields_are_answered_in_sqlite_exactly_as_in_python(tmp_path, where):
-    """sam-dumont/wow-mcp#752: the top-level field terms are kept or refused in SQLite, unparsed;
+    """The top-level field terms are kept or refused in SQLite, unparsed;
     the rows that remain are the ones the whole filter keeps, nothing missed
     (a missing field reads "", numbers and booleans are stored as text)."""
     from wow_forever_coach import logsql
@@ -168,7 +168,7 @@ def test_the_admin_page_checks_the_store_in_use(tmp_path):
 
 
 def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#752: a stats read is kept with its rows' groups; the same read again
+    """A stats read is kept with its rows' groups; the same read again
     parses nothing, an upload's rows (older ones too) are the only ones
     parsed after it, and every answer is the one a whole pass gives."""
     from wow_forever_coach import logsql
@@ -212,7 +212,7 @@ def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, m
 
 
 def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
-    """sam-dumont/wow-mcp#752: the house's prices read past the event cache once made every
+    """The house's prices read past the event cache once made every
     answer reading them stale on any upload; a read is scoped by its own
     filter (stores.read_scope)."""
     from wow_forever_coach import answerdeps
@@ -235,7 +235,7 @@ def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
 
 
 def test_kept_stats_answers_are_read_back_after_a_restart(tmp_path, monkeypatch):
-    """sam-dumont/wow-mcp#752: after a restart the account's first answers folded the whole
+    """After a restart the account's first answers folded the whole
     store again. The folds are saved beside the events file and read back:
     the same answers, only an upload's rows parsed; a delete drops them."""
     from wow_forever_coach import logsql

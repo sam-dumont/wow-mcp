@@ -328,7 +328,7 @@ def test_a_newer_weekly_summary_of_higher_authority_takes_over(monkeypatch):
 
 
 def test_a_newer_one_line_guide_summary_never_replaces_the_curated_paragraph(monkeypatch):
-    """sam-dumont/wow-mcp#875: a weekly guide row of one sentence, newer and even rated higher,
+    """A weekly guide row of one sentence, newer and even rated higher,
     took the place of Shadow's curated three sentences on the page."""
     cur = _curated("MAGE", "Frost")
     one = {**SRC, "id": "w:10", "class": "Mage", "aspect": "summary", "spec": "Frost", "date": "2026-11-26",

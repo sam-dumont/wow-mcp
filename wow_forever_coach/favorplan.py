@@ -609,7 +609,7 @@ def brief(p: dict | None) -> dict | None:
         return None
     gold = p["routes"]["gold"]
     w = p.get("writs") or {}
-    # The model in one line, the gold of each part (sam-dumont/wow-mcp#708: a player read the numbers without it).
+    # The model in one line, the gold of each part (a player read the numbers without it).
     ah = (w or {}).get("ah") or {}
     rep_part = (p["writs_text"].split(" (")[0]
                 + (f", the cheapest {ah['writs']} listed ~{price_text(ah['copper'])}" if ah else "")

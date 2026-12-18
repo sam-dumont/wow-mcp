@@ -291,7 +291,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # planner, in the same mode as gear without options.
         from .plantools import t_gear_options
 
-        # The answer without options, joined in per slot (standing, BiS, best items; sam-dumont/wow-mcp#709) with what
+        # The answer without options, joined in per slot (standing, BiS, best items) with what
         # is on
         # sale ("which upgrade is on sale" asked with options found none: MCP eval ah_upgrade, 2026-11-24).
         base = {k: v for k, v in args.items() if k not in ("options", "export", "setup", "slot", "item")}

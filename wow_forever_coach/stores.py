@@ -405,7 +405,7 @@ def taxi_time(rows: list[dict], sessions: list[tuple[float, float]] | None = Non
 
     Worked out here, never from the taxi's duration_s: the shipper set that
     only when the land record came in the same run, so a flight across a
-    chunk roll read in two runs had none (pipeline invariants, sam-dumont/wow-mcp#86)."""
+    chunk roll read in two runs had none (pipeline invariants)."""
     whole = sessions is not None
 
     recs = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in dedupe(rows)
@@ -446,7 +446,7 @@ def _flights(recs, sessions):
     # The take-offs whose landing is stored (before the next take-off, in
     # the same session): those end at it, whatever came in between (a quest
     # a party member shares in the air is an accept). Only a lost landing
-    # ends at a grounded record (review of sam-dumont/wow-mcp#409, E1).
+    # Ends at a grounded record (a review, E1).
     landed: set[int] = set()
     up: tuple[int, float | None] | None = None
     for i, r in enumerate(recs):
@@ -853,7 +853,7 @@ def read_scope(query: str) -> tuple[tuple[str, ...], ...]:
     of every character, ("*",) for any row. A read the subset can't parse is
     ("*",). Every read past the event cache said ("*",), so the house's
     prices and the characters' list made 111 of 156 answers stale on any
-    upload, a session's recorder rows included (sam-dumont/wow-mcp#752)."""
+    upload, a session's recorder rows included."""
     from .eventcache import norm_char
     from .logsql import Term, Unsupported, parse, top_terms
 
@@ -927,7 +927,7 @@ def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, de
     # pages' groups as it merged the halves. Halving re-read the dense
     # recent days at every depth: the house's 30-day prices (200,000 groups
     # over 20,000-row answers) were 1.8 million rows for 0.3 million, 7
-    # reads of the same scans each (sam-dumont/wow-mcp#752).
+    # Reads of the same scans each.
     stats_ = len(parts) == 2 and parts[1].startswith("stats ")
     if depth == 0 and (rows_ or stats_):
         page = VL_PAGE if rows_ else limit
@@ -1029,7 +1029,7 @@ class Store:
 
         if eventstore.get(base).kind == "sqlite":
             # The SQLite store works the whole answer out in one pass whatever
-            # the limit: pages only read it again, each a pass of its own (sam-dumont/wow-mcp#752).
+            # The limit: pages only read it again, each a pass of its own.
             return self.vl_raw(base, query, start, end, sys.maxsize)
         return paged_read(lambda q, a, b, n: self.vl_raw(base, q, a, b, n), query, start, end, limit)
 
@@ -1286,7 +1286,7 @@ class Store:
     def bnet_last_read(self, name: str) -> float | None:
         """The last read bnet_read_at saw while vm-wow answered, for an
         answer made while it doesn't: a failed read is stale or an error,
-        never "Battle.net hasn't read this character" (sam-dumont/wow-mcp#92). None when this
+        never "Battle.net hasn't read this character". None when this
         process never saw one (or it is 30 days old: Blizzard's cap)."""
         at = getattr(self, "_bnet_seen", {}).get(name)
         return at if at is not None and time.time() - at < BNET_KEEP_S else None

@@ -140,8 +140,8 @@ def test_no_pattern_the_parser_runs_can_backtrack():
 
 
 @pytest.mark.parametrize("pattern", [
-    r"\d+\d+\d+x",  # cubic: 3.85 s on 200,000 digits (review of sam-dumont/wow-mcp#477)
-    r"(\d+)+x$",    # exponential: a repeat of a repeat (review of sam-dumont/wow-mcp#477)
+    r"\d+\d+\d+x",  # cubic: 3.85 s on 200,000 digits (a review)
+    r"(\d+)+x$",    # exponential: a repeat of a repeat (a review)
     r"\s+ ?\s+",    # an optional character between does not separate them
     r"(?:a|\d)+\d+",
 ])

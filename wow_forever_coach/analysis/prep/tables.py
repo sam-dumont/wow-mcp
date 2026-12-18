@@ -32,7 +32,7 @@ TRAVEL = re.compile(r"^(fly|boat|tram|zeppelin|portal|to|back to|hearth|take the
 def _sessions(db: sqlite3.Connection) -> None:
     # Each session's lookups by an index on it, for this step only: without
     # one each walked the records in time order to the session, sessions x
-    # records (sam-dumont/wow-mcp#752). Dropped after, so the copy's schema is unchanged.
+    # Records. Dropped after, so the copy's schema is unchanged.
     db.execute("CREATE INDEX sessions_records ON records (session_id, t)")
     db.execute("CREATE INDEX sessions_positions ON positions (session_id)")
     db.execute("CREATE INDEX sessions_xp ON xp (session_id)")
@@ -548,7 +548,7 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
     # The dungeon a quest belongs to, and the trip its hand-in counted toward.
     # Each quest's two lookups by an index for the update only: without one
     # each scanned every record, quests x records (2.9 s of 41 for a first
-    # character_summary on the owner's history, sam-dumont/wow-mcp#752). Dropped after, so the
+    # Character_summary on the owner's history). Dropped after, so the
     # copy's schema is unchanged.
     db.execute("CREATE INDEX quests_lookup ON records (quest_id, kind, t)")
     db.execute("UPDATE quests SET dungeon_id = (SELECT MAX(r.dungeon_quest) FROM records r WHERE r.quest_id = "

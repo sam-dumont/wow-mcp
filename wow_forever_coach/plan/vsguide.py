@@ -14,7 +14,7 @@ early but ideal around 20"):
   door is open (Uldaman: Group Finder 41, a run at 39);
 - `door`: the level the door lets a character in from, ForeverDB's "Enter
   from level N" (the knowledge base's dungeon.door_levels, by the instance
-  Map id): Zul'Farrak's door is 39, its Group Finder 44 (sam-dumont/wow-mcp#663). None for a
+  Map id): Zul'Farrak's door is 39, its Group Finder 44. None for a
   dungeon no source gives one for;
 - `levels`: the recommended range, the knowledge base's one for Forever's
   new dungeons (labelled from its own sources: official or client data),
@@ -100,7 +100,7 @@ def door(area: dict) -> int | None:
 def kb_range_label(name: str | None) -> dict:
     """Where a KB range comes from, from its own sources (wow_forever_coach.kb.facts): the label for that
     dungeon when a source covers only some of them (the client's Group Finder for three, the announcement
-    for six), else the record's. {from, label}: `from` official only when the label says so (sam-dumont/wow-mcp#578)."""
+    for six), else the record's. {from, label}: `from` official only when the label says so."""
     r = kbrules.static_rule(KB_RANGES) or {}
     label = (r.get("labels") or {}).get(name or "") or r.get("label")
     if not label:

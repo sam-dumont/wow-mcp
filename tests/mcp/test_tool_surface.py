@@ -67,7 +67,7 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
 
 
 def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
-    """sam-dumont/wow-mcp#709: every slot with its standing, BiS and ways, bounded; a slot asked gets all its ways. sam-dumont/wow-mcp#712: dungeons
+    """Every slot with its standing, BiS and ways, bounded; a slot asked gets all its ways.: dungeons
     ranked by the gear they hold for the character, one asked by name with all its loot."""
     ctx, _ = lab
     plain = tools.call(ctx, "gear", {"char": CHAR})

@@ -246,7 +246,7 @@ def main(argv: list[str]) -> int:
                 proc.kill()
                 proc.wait()
     if a.keep:
-        # Still up: its own peak so far (stack.py writes it while it runs, sam-dumont/wow-mcp#670).
+        # Still up: its own peak so far (stack.py writes it while it runs).
         try:
             peak_mb = json.loads((stack / "peak.json").read_text(encoding="utf-8"))["peak_rss_mb"]
         except (OSError, ValueError, KeyError):

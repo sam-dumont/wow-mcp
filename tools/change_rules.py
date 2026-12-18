@@ -55,7 +55,7 @@ RULES: list[tuple[str, list[str]]] = [
     (r"^shipper/", ["tests/test_shipper*.py", "tests/test_recorder_install.py", "tests/test_windows_e2e.py"]),
     # The modules that register MCP tools: the registry's checks (description
     # length, schemas) import only tools.py, so a long description in
-    # analysistools passed locally and failed CI (PR sam-dumont/wow-mcp#40).
+    # Analysistools passed locally and failed CI.
     (r"^wow_forever_coach/mcp/(analysis|class|plan)tools\.py$", [OWN, "tests/mcp/test_tools.py"]),
     # Package code: the module's own tests plus every test importing it.
     (r"^wow_forever_coach/.*\.py$", [OWN]),
@@ -69,7 +69,7 @@ RULES: list[tuple[str, list[str]]] = [
     (r"^tools/", ["tests/test_audit_deps.py", "tests/test_release.py", "tests/test_release_kb.py",
                   "tests/test_workflow_guard.py"]),
     # The install steps are app data too: /start, /help/ and the shipper's
-    # preflight read them (a docs-only rule missed test_tenancy, PR sam-dumont/wow-mcp#14).
+    # Preflight read them (a docs-only rule missed test_tenancy).
     (r"^docs/videos/steps\.json$", ["tests/test_tenancy.py", "tests/test_addon_lists.py", "tests/test_missing.py",
                                      "tests/test_preflight.py", "tests/test_links.py", "tests/test_manual.py",
                                      "tests/test_start_browser.py"]),

@@ -1156,7 +1156,7 @@ def test_the_site_goes_between_two_builds(tmp_path):
 
 
 def test_a_restarted_static_pod_gets_the_stored_build_without_a_rebuild(tmp_path):
-    """sam-dumont/wow-mcp#686: a static pod back from a reboot is empty (404 on /) and says
+    """A static pod back from a reboot is empty (404 on /) and says
     so on /readyz; the publisher sends its stored build again, before any
     build and between passes, and never a removed person's."""
     import urllib.error

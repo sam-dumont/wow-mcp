@@ -85,7 +85,7 @@ def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypa
         views.gear_inputs("Bram-Normal")
     assert worked == [CHAR, "Bram-Normal"]
     assert all(g is got[0] for g in got)
-    # A request after the build (the MCP's `gear` with a spec, sam-dumont/wow-mcp#615) starts
+    # A request after the build (the MCP's `gear` with a spec) starts
     # from the build's, until an upload moves the events.
     assert views.gear_inputs(CHAR) is got[0]
     assert worked == [CHAR, "Bram-Normal"]
@@ -148,7 +148,7 @@ def test_a_row_reads_like_the_dict_it_replaces():
 def test_every_whole_house_reader_shares_one_read_per_window_in_a_build(views, monkeypatch):
     """The price list, the plan's prices, the analysis' and the MCP's `prices`
     read the same scans: inside a build each window is read once, and each
-    reader gets what its own narrower read gave (sam-dumont/wow-mcp#752)."""
+    reader gets what its own narrower read gave."""
     loc, store = "", views.store
     start30 = datetime.now(UTC) - timedelta(days=30)
     plan_cols = ("price_copper", "item_name", "item_id", "t")

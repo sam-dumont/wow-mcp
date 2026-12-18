@@ -37,7 +37,7 @@ from .store import parse_t
 def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:
     """The character's Overview, once for next_moves and sanity_check: each
     worked the whole Overview out again (the page's data, gear, deaths, the
-    Dungeons panel), 20 to 30 s each on a real account's first call (sam-dumont/wow-mcp#752).
+    Dungeons panel), 20 to 30 s each on a real account's first call.
     Kept like the missing list (_cached: a minute, never past an upload or a
     moved input), with the events it read replayed (as_of)."""
     from .plantools import _inputs

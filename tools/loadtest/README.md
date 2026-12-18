@@ -85,7 +85,7 @@ peak, throttling, OOM or I/O readings, answers without `as_of`.
 
 ## Budgets
 
-Set before the staging run ([sam-dumont/wow-mcp#825](https://github.com/sam-dumont/wow-mcp/issues/825)) in `report.BUDGETS`, not moved after it:
+Set before the staging run in `report.BUDGETS`, not moved after it:
 
 | Workload | p95 | p99 | max | other |
 |---|---|---|---|---|
@@ -412,7 +412,7 @@ the 1,152 MiB replay, leaving 11 of 53 answers. Increasing the Arrow batch
 from 2,000 to 32,000 saved about 0.2 s and added 187 MiB of peak process
 RSS in the isolated conversion. The service keeps the smaller batches.
 
-### A live question, then the dashboard ([sam-dumont/wow-mcp#822](https://github.com/sam-dumont/wow-mcp/issues/822))
+### A live question, then the dashboard
 
 The handoff above only worked when the dashboard build was already running.
 With a live question first and the dashboard after it, each did the whole
@@ -508,7 +508,7 @@ trials: median 0.039 s, p95 0.244 s, max 0.798 s, none failed and none
 showed account 1's character. The server cgroup peaked at 1,196-1,288 MiB
 and used 624-686 CPU seconds per 10-minute run, with no OOM kill.
 
-## The slowest calls at five callers ([sam-dumont/wow-mcp#823](https://github.com/sam-dumont/wow-mcp/issues/823))
+## The slowest calls at five callers
 
 `run_local --accounts 5 --alts 0 --roster-offset 4 --levels 2,3,5
 --duration 30` on a GitHub runner (2 CPUs for the server), 3 runs per
@@ -568,7 +568,7 @@ The 1.5 GiB mixed replay (`live_perf --histories 15 --rounds 1
 --overlap`, swap off) gave the same 82 dashboard hashes at both revisions
 and the same four live responses as main.
 
-### A rebuild after one upload ([sam-dumont/wow-mcp#765](https://github.com/sam-dumont/wow-mcp/issues/765))
+### A rebuild after one upload
 
 `rebuild_perf answers` builds the dashboard with the MCP's answers over
 15 histories (703,150 events), then makes one write of each kind
@@ -579,7 +579,7 @@ walks taken and mirrors started from the last one. It ends with a forced
 full rebuild in a fresh App and lists the answers that differ from it,
 each with the first JSON paths where it differs and both values.
 
-Before [sam-dumont/wow-mcp#765](https://github.com/sam-dumont/wow-mcp/issues/765) the character's analysis copy was a third of every rebuild
+Before a PR the character's analysis copy was a third of every rebuild
 after one save, and almost all of it was the same work again: the prep
 walked every Recorder record (about 10 s) and DuckDB loaded every table
 (about 10 s), where only the last session had new rows. Now:
@@ -634,7 +634,7 @@ workspace prep.
 
 `rebuild_perf answers --account N` seeds the load test's account N instead
 of the demo character: its main and one alt of the demo roster, renamed,
-as [sam-dumont/wow-mcp#825](https://github.com/sam-dumont/wow-mcp/issues/825)'s typical accounts (`accounts.account_lines`). Account 5's main has
+as an earlier change's typical accounts (`accounts.account_lines`). Account 5's main has
 the median history of the nine (23,818 events with its alt). A kind of
 write the account has no row of stops the run (the roster's alts carry no
 `wow-fight` rows: use `position,gear`).

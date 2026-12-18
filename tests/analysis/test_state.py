@@ -4,7 +4,7 @@ the demo (tests/degraded.py) and its degraded scenarios.
 - The design's example questions (state-history design C5), as play_sql a
   small model would send, run against the demo, the required addons alone
   and a history with no state at all, and fail on a missing column (the PR
-  sam-dumont/wow-mcp#382 lesson: a column the dictionary named but no table had).
+  A PR lesson: a column the dictionary named but no table had).
 - Every scenario builds; whatever optional source is missing, what the
   Recorder knows stays (spells learned to the second, skills, group, level,
   bind) and state_sources says which sources sent nothing, agreeing with the

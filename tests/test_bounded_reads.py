@@ -96,7 +96,7 @@ def test_one_full_page_load_reads_the_store_a_bounded_number_of_times(fake_vl, r
     page = [f"/api/char?name={CHAR}", "/api/prices", f"/api/gear?name={CHAR}", f"/api/loot?name={CHAR}",
             f"/api/plan?char={CHAR}", f"/api/overview?name={CHAR}", f"/api/people?name={CHAR}",
             f"/api/journal?name={CHAR}", f"/api/timeline?name={CHAR}",
-            # The Dungeons panel: the planner's gather (sam-dumont/wow-mcp#9's one-per-character
+            # The Dungeons panel: the planner's gather (an earlier change's one-per-character
             # lock) reads the same cached events, not VictoriaLogs again.
             f"/api/dungeons?name={CHAR}"]
     with concurrent.futures.ThreadPoolExecutor(len(page)) as pool:
@@ -251,7 +251,7 @@ def test_a_full_answer_is_read_again_in_pages_not_halves():
 def test_a_full_stats_answer_is_read_again_in_pages_of_its_events_not_halves():
     """The house's prices: a group per item and day, more groups than a page,
     the scans all in the last days. Halving read those days again at every
-    depth (sam-dumont/wow-mcp#752); pages of at most `limit` events never fill."""
+    depth; pages of at most `limit` events never fill."""
     now = datetime.now(UTC)
     rows = [{"_time": stores.iso_us(now - timedelta(days=d % 20, minutes=i % 50)), "item_key": str(i % 3000),
              "scan_day": str(d % 20), "price": str(i)} for i, d in enumerate(range(9000))]

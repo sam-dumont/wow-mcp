@@ -57,7 +57,7 @@ sys.path.insert(0, str(ROOT))
 
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -229,7 +229,7 @@ def client_ranks(by_class: dict, build: str) -> list[str]:
     """Each spell's rank as the client names it (Spell.NameSubtext_lang,
     "Rank 3"), over the trainer lists' Classic numbering: Forever shifted
     some (Ferocious Bite 22827 is Rank 3 in the client, Rank 2 in the
-    sniffed list, sam-dumont/wow-mcp#666). Returns what moved."""
+    sniffed list). Returns what moved."""
     sub = {r["ID"]: (r.get("NameSubtext_lang") or "").strip() for r in wago_rows("Spell", build)}
     moved = []
     for cls, lv in by_class.items():

@@ -271,7 +271,7 @@ def _best_summary(sums: list[dict], spec: str | None) -> dict:
     kbfacts.AUTHORITY), then the curated class-meta lane's over a weekly
     pass's, then the most complete (sentences, then words). Only among equals
     does the newer win (`sums` comes newest first). A newer one-line guide
-    summary so never replaces a curated paragraph (sam-dumont/wow-mcp#875 turned Shadow's three
+    summary so never replaces a curated paragraph (a PR turned Shadow's three
     sentences into "Shadow Priests provide passive healing...")."""
     curated = {s.get("id") for s in lanes()["meta"].get("statements") or [] if s.get("id")}
 
@@ -332,7 +332,7 @@ def dps_ranking(cls: str) -> dict | None:
     """The class's damage specs in the KB's level-60 DPS ranking (ForeverDB's
     simulator on the client's data, dated): each spec's place of all ranked,
     its DPS and share of the top spec, and the top spec, with the source
-    (sam-dumont/wow-mcp#667: class_meta served prose only)."""
+    (class_meta served prose only)."""
     r = kbrules.static_rule(DPS_RANKING) or {}
     rows = [x for x in r.get("value") or [] if isinstance(x, dict)]
     mine = [x for x in rows if x.get("class") == cls]

@@ -1,4 +1,4 @@
-"""Craftsman's Writs for the Merchant's Favor camp's standing, in one answer (sam-dumont/wow-mcp#708: "which writs to
+"""Craftsman's Writs for the Merchant's Favor camp's standing, in one answer ("which writs to
 reach
 Friendly" took an agent ~40 calls and one price call per writ item).
 

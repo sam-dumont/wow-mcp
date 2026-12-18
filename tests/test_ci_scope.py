@@ -78,7 +78,7 @@ def test_a_test_file_name_that_is_not_a_plain_path_runs_everything():
     assert run("tests/test_$(x).py")["full"]
 
 
-# The review of sam-dumont/wow-mcp#473 at 0ce7643f: each case a check the scope left out.
+# A review at 0ce7643f: each case a check the scope left out.
 
 @pytest.mark.parametrize("path", ["wow_forever_coach/dataversions.py", "wow_forever_coach/notice.py", "tests/degraded.py",
                                   "web/app.js", "docs/install.md"])
@@ -170,7 +170,7 @@ def test_package_code_runs_its_tests_not_the_demo_or_the_image():
 
 @pytest.mark.parametrize("path", ["wow_forever_coach/buildproc.py", "web/app.js", "shipper/wow_stats.py", "README.md"])
 def test_a_push_to_main_that_changes_what_the_image_carries_builds_and_smoke_tests_it(path):
-    """0.16.14: sam-dumont/wow-mcp#883's builder processes couldn't start on the image's
+    """0.16.14: an earlier change's builder processes couldn't start on the image's
     read-only root, and main's merge had skipped the image job."""
     assert run(path, event="push")["image"]
     assert not run("tests/test_gear.py", event="push")["image"]
@@ -187,8 +187,8 @@ def test_every_path_the_image_carries_builds_it_on_main():
 
 
 def test_a_gear_rule_change_alone_runs_the_demo_check():
-    """sam-dumont/wow-mcp#476 changed the badge rules in wow_forever_coach/gear/ and the demo check's
-    failures showed only on a later push (sam-dumont/wow-mcp#483)."""
+    """A PR changed the badge rules in wow_forever_coach/gear/ and the demo check's
+    failures showed only on a later push."""
     found = run("wow_forever_coach/gear/bis.py")
     assert found["demo"] and not found["full"] and "tests/test_gear.py" in files(found)
     assert not ({"image", "compose"} & ran(found))
@@ -209,7 +209,7 @@ def test_the_model_code_runs_the_demo_the_kit_and_the_image(path):
 @pytest.mark.parametrize("path", ["wow_forever_coach/ui.py", "wow_forever_coach/prebuilt.py", "wow_forever_coach/answerdeps.py",
                                   "wow_forever_coach/upstream.py"])
 def test_what_keeps_or_drops_a_served_answer_runs_the_kit_on_a_pull_request(path):
-    """sam-dumont/wow-mcp#965 moved the data mark in wow_forever_coach/ui.py and upstream.py; its pull request skipped the kit, and the
+    """A PR moved the data mark in wow_forever_coach/ui.py and upstream.py; its pull request skipped the kit, and the
     release's nine-model check got 500s for "chars"."""
     assert {"compose", "image"} <= ran(run(path))
 
@@ -354,7 +354,7 @@ def pages_jobs() -> dict:
 
 
 def test_pages_deploys_only_once_every_demo_check_passed():
-    """sam-dumont/wow-mcp#724 split the one `build` job into the demo's build, its checks and
+    """A PR split the one `build` job into the demo's build, its checks and
     the site: the deploy still waits for the checks, and its `if:` holds no
     status function, so a failed or skipped check skips it."""
     jobs = pages_jobs()
@@ -380,7 +380,7 @@ def test_pages_checks_split_by_measured_load():
 
 
 def test_only_mains_pages_demo_job_saves_the_browser_packages():
-    """sam-dumont/wow-mcp#727: one writer of the browser-debs cache, pages.yml's demo job on
+    """One writer of the browser-debs cache, pages.yml's demo job on
     main; every other job only restores."""
     savers = []
     for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -558,7 +558,7 @@ def test_a_served_folder_with_no_reader_would_run_everything(monkeypatch):
 
 def test_the_gate_needs_and_reads_every_test_job():
     """Every ci.yml job that runs tests and isn't a required check of its own
-    is in the `test` gate's needs, its result checked by a step: sam-dumont/wow-mcp#770 merged
+    is in the `test` gate's needs, its result checked by a step: a PR merged
     with `browser (3/3)` red because the gate didn't need the browser parts."""
     jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
     required = {line.strip() for line in (ROOT / ".github" / "required-checks.txt").read_text().splitlines()
@@ -573,7 +573,7 @@ def test_the_gate_needs_and_reads_every_test_job():
     assert not unread, f"the gate must check these results: {unread}"
 
 
-# ------------------------------------------------------- a release commit (sam-dumont/wow-mcp#751)
+# ------------------------------------------------------- a release commit
 
 
 @pytest.fixture

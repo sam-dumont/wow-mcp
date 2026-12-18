@@ -1,7 +1,7 @@
 """tools/test_changed.py picks the tests a change can break.
 
 A snapshot test imports `ui` and runs `dev/seed.py`, and reaches the analysis
-modules only through them: a change there (PRs sam-dumont/wow-mcp#110 to sam-dumont/wow-mcp#112) skipped
+modules only through them: a change there skipped
 tests/test_layer_pages.py and CI caught the stale snapshot. The selection
 follows the import graph, so a module's tests are every test that reaches it.
 """

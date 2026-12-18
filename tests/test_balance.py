@@ -2,7 +2,7 @@
 dated fact row, every advice answer carries the ones that are its character's own, the weekly
 passes add them only when the source states the numbers, and the weights'
 ruleset can't disagree with them (D-369). PvP for every ruleset
-(wow_forever_coach.pvpguide). Records here are fixtures: no KB value is pinned (sam-dumont/wow-mcp#547)."""
+(wow_forever_coach.pvpguide). Records here are fixtures: no KB value is pinned."""
 
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ def test_the_same_change_from_two_pages_is_one_record():
 
 
 def test_a_hotfix_line_is_its_class_change_whatever_its_topic_says():
-    """The review run of 7 Dec 2026 (sam-dumont/wow-mcp#638): hotfix lines under the topic "classes:hunter" went in as everyone's
+    """The review run of 7 Dec 2026: hotfix lines under the topic "classes:hunter" went in as everyone's
     (`classes` []), so a druid's brief carried Arcane Shot, and the hand hunter rows were written again. The
     class comes from the topic's parts, else the class of the spells its facts are about (the class reference,
     from the client's SkillLineAbility); a class spell the text only mentions doesn't count."""

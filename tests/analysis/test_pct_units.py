@@ -3,7 +3,7 @@ value's size. External review of 0.11.0: upgrade_gain_share_pct (unit
 percent) was 1.5 for Lorekeeper's Ring, the judge accepted the finding, and
 the renderer, which took anything up to 1.5 for a 0..1 share, wrote
 "Lorekeeper's Ring adds 150% to the worn gear score." The unit checks of
-sam-dumont/wow-mcp#175 and sam-dumont/wow-mcp#197 only refused pct on a column that isn't a percent or a share;
+PRs only refused pct on a column that isn't a percent or a share;
 they never reached the renderer. The expected strings here are written by
 hand, not computed with the code under test."""
 

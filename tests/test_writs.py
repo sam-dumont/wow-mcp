@@ -1,4 +1,4 @@
-"""The Craftsman's Writs view (wow_forever_coach.writs, sam-dumont/wow-mcp#708) over the real writ data (forever-reference `writs`) and turn-in
+"""The Craftsman's Writs view (wow_forever_coach.writs) over the real writ data (forever-reference `writs`) and turn-in
 places (route-reference `places.npc`), with a made-up house."""
 from wow_forever_coach import craftdata, quests, writs
 
@@ -15,7 +15,7 @@ def test_a_writ_names_its_item_its_turn_in_and_where_that_npc_stands():
     w = writs.table()[BOMB_QUEST]
     # forever-db's objectives and ender; the 75 rep is Polestar's Merchant's Favor guide's.
     assert (w["writ"], w["item"], w["count"], w["ends"], w["rep"]) == (BOMB_WRIT, BOMB, 1, [RAZZERIC], 75)
-    # The two NPCs sam-dumont/wow-mcp#708 found with no place: a continent frame (Swamp of Sorrows) and two overlapping zone
+    # The two NPCs a PR found with no place: a continent frame (Swamp of Sorrows) and two overlapping zone
     # rectangles (Thousand Needles, Tanaris) left them out; the client's map overlays place them.
     rizzle, bullets = writs.turn_in(4720), writs.turn_in(262379)
     assert (rizzle["zone"], rizzle["continent"]) == ("Thousand Needles", "Kalimdor")

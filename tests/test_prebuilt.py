@@ -154,7 +154,7 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
             tools.call(replace(ctx, bnet=True), "levels", {})
         assert not page_store.reads
         app.prebuilt.changed()
-        # sam-dumont/wow-mcp#689: while the person's rebuild is due, the answer it replaces,
+        # While the person's rebuild is due, the answer it replaces,
         # marked, never a wait.
         stale = tools.call(ctx, "levels", {})
         assert stale["refreshing"] is True and stale["built_at"]

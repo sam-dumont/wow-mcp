@@ -2,7 +2,7 @@
 seen to sell is worth one per cooldown, a skill-up route doesn't lean on a cooldown craft, each cooldown craft's
 next ready time, every money pick with its cash up front, a route past the cap says where it stops, quest ranks,
 the tools a recipe needs (an Enchanting rod) and the vendor of every vendor recipe. Recipes, tools and vendors
-come from the bundled data, found by their shape, never named or pinned (sam-dumont/wow-mcp#547). Seconds, no store."""
+come from the bundled data, found by their shape, never named or pinned. Seconds, no store."""
 
 from __future__ import annotations
 

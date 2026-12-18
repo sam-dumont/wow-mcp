@@ -87,7 +87,7 @@ def check_file(doc: dict, allow: dict, strict_type: bool = True) -> list[str]:
 def class_guide_shape(rec: dict, key: str) -> list[str]:
     """What the class guide (wow_forever_coach.classguide, data/kb/research/classes.json)
     needs of a record: its class; a statement also its topic and level range.
-    A model statement that replaced one without them (2026-11-22, sam-dumont/wow-mcp#99) dropped
+    A model statement that replaced one without them (2026-11-22) dropped
     the class's 10-19 talent order from the guide."""
     errs = []
     if rec.get("class") not in classguide.CLASSES:

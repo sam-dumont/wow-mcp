@@ -114,7 +114,7 @@ def t_class_guide(ctx: C.Ctx, args: dict) -> dict:
     except ValueError as e:
         raise C.ToolError(str(e)) from None
     if to_level is not None:
-        # The talent path over a range (sam-dumont/wow-mcp#715): the path and what says why, not the brackets' advice
+        # The talent path over a range: the path and what says why, not the brackets' advice
         # (one a
         # level, as class_guide without to_level gives it), so the whole path stays under the cap.
         g = {k: g[k] for k in PATH_KEEP if k in g}
@@ -357,7 +357,7 @@ def t_talent_changes(ctx: C.Ctx, args: dict) -> dict:
     h = views.talent_history(char, who.get("class"), live=bool(R.bnet_vm_url(ctx)))
     fights = {**views.fight_builds(char, h), "keepable": False}
     changes = h["changes"]
-    # Each build beside class_meta's target at its level (sam-dumont/wow-mcp#718), the changes and fight builds copied,
+    # Each build beside class_meta's target at its level, the changes and fight builds copied,
     # never the
     # kept answers changed.
     if meta := _vs_meta(who, changes, fights.get("builds") or []):
@@ -416,7 +416,7 @@ def _meta_trees(cls: str, trees: list[dict], spec: str | None) -> dict | None:
 
 
 def _vs_meta(who: dict, changes: list[dict], builds: list[dict]) -> dict | None:
-    """talent_changes beside class_meta (sam-dumont/wow-mcp#718): the current build scored as class_meta scores it, and
+    """Talent_changes beside class_meta: the current build scored as class_meta scores it, and
     each
     change and fight build against the meta at its level (new rows: `changes`, `builds`). None for a class with
     no meta path."""

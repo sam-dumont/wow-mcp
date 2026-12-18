@@ -120,7 +120,7 @@ def test_churn_caps_what_one_run_removes(monkeypatch):
 
 
 def test_a_supersede_counts_as_churn_once():
-    """sam-dumont/wow-mcp#105: a refresh that replaces 6 statements removes 6, which the cap allows."""
+    """A refresh that replaces 6 statements removes 6, which the cap allows."""
     many = [stmt(f"s{i}", f"fact {i}") for i in range(60)]
     new = [stmt(f"r{i}", f"new fact {i}", supersedes=f"s{i}") for i in range(6)]
     base = {"research/game-rules.json": lane("game-rules", many)}
@@ -195,7 +195,7 @@ def test_the_instructions_gate_runs_in_the_job(tmp_path, monkeypatch):
 
 
 def test_sweep_json_is_held_to_its_shape_not_its_bytes(tmp_path):
-    """sam-dumont/wow-mcp#489: the sweep's 947 URLs (167,820 bytes) were refused against a cap
+    """The sweep's 947 URLs (167,820 bytes) were refused against a cap
     made from 805 URLs plus 10%. Any number of entries passes; anything the
     sweep does not write is refused."""
     h = "a" * 64
@@ -217,7 +217,7 @@ def test_sweep_json_is_held_to_its_shape_not_its_bytes(tmp_path):
 @pytest.mark.parametrize("pytest_status", [0, 1])
 def test_the_suite_runs_as_ci_runs_it_without_the_jobs_variables(monkeypatch, capsys, pytest_status):
     """2026-11-22: the job's KB_ISSUES_OUT reached the suite, every issue test
-    got "deferred", and the gates refused every watch PR (sam-dumont/wow-mcp#99) for tests CI
+    got "deferred", and the gates refused every watch PR for tests CI
     passes. The suite now runs with CI's flags and without the job's own
     variables and file commands."""
     for k, v in {"KB_ISSUES_OUT": "/x", "KB_SOURCES": "/y", "WHY": "/z", "GH_TOKEN": "t", "GITHUB_OUTPUT": "/o",
@@ -371,7 +371,7 @@ NOTICE_OLD = ("Polestar recordings\n-------------------\nRevision: 737cdd4a253f2
     (NOTICE_OLD.replace("737cdd4a253f21d6", "6d7e0731b046937b").replace(
         "542 NPCs", "543 NPCs").replace("1 quest objective.", "5 quest objectives."), False),
     # Owner, 2026-12-11 (the project is GPL-3.0): only a change GPL-3.0 can't carry stops. A move between
-    # GPL-compatible licences, a year, a removed credit or a new credit line lands (Polestar v0.4.5, sam-dumont/wow-mcp#759).
+    # GPL-compatible licences, a year, a removed credit or a new credit line lands (Polestar v0.4.5).
     (NOTICE_OLD.replace("License: MIT", "License: GPL-3.0"), False),
     (NOTICE_OLD.replace("2017-2021", "2017-2026"), False),
     (NOTICE_OLD.replace("pfQuest\n", ""), False),
@@ -557,7 +557,7 @@ def test_invisible_characters_read_as_instructions():
 
 
 def test_the_behaviour_gate_refuses_a_move_that_went_away(monkeypatch):
-    """sam-dumont/wow-mcp#189: a digest's sparse re-mention took the Onyxia attunement from
+    """A digest's sparse re-mention took the Onyxia attunement from
     every level 60 and every gate passed. The behaviour gate serves the
     golden characters (tests/slices/golden.py) and refuses a key of the
     committed snapshot that no longer comes out."""
@@ -590,7 +590,7 @@ def test_the_behaviour_gate_runs_in_the_job(monkeypatch):
 
 
 def test_a_row_only_closed_into_its_history_isnt_checked_again():
-    # 8 Dec 2026, sam-dumont/wow-mcp#703: the official pass read the 7 Dec hotfixes at worldofwarcraft.blizzard.com; a row it
+    # 8 Dec 2026: the official pass read the 7 Dec hotfixes at worldofwarcraft.blizzard.com; a row it
     # superseded cites the same article at news.blizzard.com, and the gates refused the whole PR because that
     # closed row's quote "can't be checked, the page wasn't read in this run".
     allow = kbschema.load_allow()
@@ -608,7 +608,7 @@ def test_a_row_only_closed_into_its_history_isnt_checked_again():
 
 def test_only_a_licence_change_gpl3_cant_carry_stops():
     """Owner, 2026-12-11: the project is GPL-3.0; a licence change stops only when bundling becomes
-    incompatible with it, quoted for the owner. sam-dumont/wow-mcp#775: ForeverDB.net's NOTICE.txt gained a credit."""
+    incompatible with it, quoted for the owner.: ForeverDB.net's NOTICE.txt gained a credit."""
     import licence
 
     notice = (ROOT / "data" / "foreverdb" / "NOTICE.txt").read_text(encoding="utf-8")
@@ -633,8 +633,8 @@ def test_only_a_licence_change_gpl3_cant_carry_stops():
 
 
 def test_a_quote_already_on_base_isnt_checked_again_when_its_row_changes_elsewhere():
-    # sam-dumont/wow-mcp#896 (15 Dec 2026): the source hunt added client `sources` to 8 notes citing forum posts 2360696/6 and /9,
-    # pages it couldn't read that day; their unchanged quotes refused the whole run. sam-dumont/wow-mcp#875: `also_from` on a fact.
+    # A PR (15 Dec 2026): the source hunt added client `sources` to 8 notes citing forum posts 2360696/6 and /9,
+    # Pages it couldn't read that day; their unchanged quotes refused the whole run.: `also_from` on a fact.
     allow = kbschema.load_allow()
     note = {"id": "game-rules:x:n1", "subject": "talent:18459", "aspect": "meta", "text": "Incineration has 5 ranks.",
             "source_url": "https://us.forums.blizzard.com/en/wow/t/2360696/9", "source_type": "official",

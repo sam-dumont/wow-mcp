@@ -156,9 +156,9 @@ def test_a_catalog_holder_is_one_entry(monkeypatch):
 
 def test_every_cache_the_line_reports_is_read_without_error(monkeypatch):
     """Each holder the caches block names exists, and an open analysis copy
-    is sized: on 0.16.11 a copy's sizing read an attribute sam-dumont/wow-mcp#819 had removed,
+    is sized: on 0.16.11 a copy's sizing read an attribute a PR had removed,
     and every report said `"error":"AttributeError"` in place of its caches
-    (sam-dumont/wow-mcp#825)."""
+   ."""
     import importlib
 
     from wow_forever_coach.analysis import copies, drive  # noqa: F401 - the workspaces part reads it when loaded

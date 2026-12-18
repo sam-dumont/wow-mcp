@@ -47,7 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -85,7 +85,7 @@ AURA_DODGED_PARRIED = 593
 AURA_VERSUS_CREATURE = (102, 131)
 NOT_SCORED = {4: "a scripted effect", 42: "a proc", 107: "a spell modifier", 108: "a spell modifier",
               22: "resistance", 23: "a periodic effect", 109: "a proc", 112: "a spell modifier"}
-# (set, piece, the share it must carry): the two of issue sam-dumont/wow-mcp#677, one ForeverDB already had right.
+# (set, piece, the share it must carry): the two of an issue, one ForeverDB already had right.
 CHECKS = {
     ("124", "14624"): {"defense": 0.6, "expertise": 4.0},  # Deathbone Chestplate: +3 defense, 2% expertise (hotfix)
     # Shoulders of Glory: 1% attack and casting speed / 6, and since 1.60.1.71346's hotfix cache (ItemSetSpell

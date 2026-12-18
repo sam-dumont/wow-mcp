@@ -485,7 +485,7 @@ def t_price_options(ctx: C.Ctx, args: dict) -> dict:
     return {**out, "coverage": cov} if cov is not None else out
 
 
-# What the plain gear answer says of a slot, joined onto its options (sam-dumont/wow-mcp#709): one call for "what are my
+# What the plain gear answer says of a slot, joined onto its options: one call for "what are my
 # upgrades and how do I get each".
 SLOT_FROM_GEAR = ("worn", "worn_type", "worn_standing", "worn_tier", "left_out", "negligible", "negligible_why",
                   "bis", "pick", "best_now", "next_within_3_levels")
@@ -684,7 +684,7 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
-    # A dungeon asked by name: its whole loot and quest rewards (sam-dumont/wow-mcp#712).
+    # A dungeon asked by name: its whole loot and quest rewards.
     dl = E.dungeons(inp, p, m, all_loot=bool(asked))
     if asked:
         dl = [d for d in dl if asked in str(d.get("name") or "").lower()]

@@ -1,4 +1,4 @@
-"""A copy build starts from the character's last one (sam-dumont/wow-mcp#765).
+"""A copy build starts from the character's last one.
 
 A rebuild after one upload walked the whole history again and loaded every
 table into DuckDB again: 33 s of a 65 s rebuild on 703,150 events, where

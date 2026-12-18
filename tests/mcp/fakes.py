@@ -125,7 +125,7 @@ PRICE_DAYS = [{"item_key": "2589", "scan_day": "2026-11-10", "realm": "Fixture",
                "price_high_copper": "40", "item_name": "Linen Cloth", "item_id": "2589", "t": _t(17, 12)},
               {"item_key": "2770", "scan_day": "2026-11-17", "realm": "Fixture", "faction": "", "price_copper": "90",
                "price_high_copper": "", "item_name": "Copper Ore", "item_id": "2770", "t": _t(17, 12)}]
-# PRICES as a search's index reads them: one row per item and house (sam-dumont/wow-mcp#680).
+# PRICES as a search's index reads them: one row per item and house.
 PRICE_KEYS = [{"item_key": "2589", "realm": "Fixture", "faction": "", "item_name": "Linen Cloth", "item_id": "2589"},
               {"item_key": "2770", "realm": "Fixture", "faction": "", "item_name": "Copper Ore", "item_id": "2770"}]
 

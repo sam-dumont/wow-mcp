@@ -1,5 +1,5 @@
 """Set bonuses from the client's own tables (tools/game_items/sets.py,
-data/item-sets.json, sam-dumont/wow-mcp#677): ItemSet, ItemSetSpell and SpellEffect with the
+data/item-sets.json): ItemSet, ItemSetSpell and SpellEffect with the
 hotfix cache's rows over them, ForeverDB only for an item the client has no
 row for."""
 

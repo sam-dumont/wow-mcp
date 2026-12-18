@@ -2,7 +2,7 @@
 page draws account.addons(), the printable one from the same list), the
 docs and the installers' preflight show exactly steps.json's addons, each
 with what it unlocks and its one step, and an addon dropped from the list
-(sam-dumont/wow-mcp#121) shows nowhere a player reads."""
+ shows nowhere a player reads."""
 
 from __future__ import annotations
 

@@ -59,7 +59,7 @@ def test_no_workers_when_set_off(monkeypatch):
 
 
 def test_cpus_is_the_pod_s_quota_not_the_host_s(tmp_path, monkeypatch):
-    """A 2-CPU pod on a bigger node: cpu.max says 2, the host has more (sam-dumont/wow-mcp#752)."""
+    """A 2-CPU pod on a bigger node: cpu.max says 2, the host has more."""
     from wow_forever_coach import prebuilt
 
     cap = tmp_path / "cpu.max"

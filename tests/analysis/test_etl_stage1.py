@@ -79,7 +79,7 @@ def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
 
 
 def test_a_flight_whose_landing_is_stored_ends_at_it_whatever_came_between():
-    """E1 (review of sam-dumont/wow-mcp#409): the lost landing's rule ended every flight at the
+    """E1 (a review): the lost landing's rule ended every flight at the
     first record that can't happen in the air. A quest a party member shares
     in the air is an accept: the flight was cut at it and the game's own
     seconds dropped. A stored landing wins; the rule is for a lost one."""

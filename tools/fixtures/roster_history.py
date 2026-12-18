@@ -62,7 +62,7 @@ LOOT = {
 # Hand-ins outside the dungeon are recorded after the party leaves.
 REWARDS = {("HUNTER", "Gnomeregan"): (2929, 9624), ("PALADIN", "Sunken Temple"): (3528, 10749),
            ("PALADIN", "Zul'Farrak"): (2768, 9533), ("WARLOCK", "Blackfathom Deeps"): (1740, 15109)}
-# The zone changes a character flies (sam-dumont/wow-mcp#669: the demo's pace counts flights): (from zone, to zone,
+# The zone changes a character flies (the demo's pace counts flights): (from zone, to zone,
 # side) ->
 # (flight master, from node, to node, copper). Nodes, the direct path and its cost from the client tables
 # (TaxiNodes, TaxiPath: data/travel-reference.json); the masters' names from the client's creature table.

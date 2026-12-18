@@ -111,7 +111,7 @@ def minutes_span(rec: list[dict], level_at, session_of: list[int], flight_end, t
                  start: int, stop: int, state: tuple[bool, float] = (False, 0.0)) -> tuple[list, tuple[bool, float]]:
     """minutes for rec[start:stop], from the AFK flag and the flight end the
     records before `start` left (`state`), and the state it leaves: the
-    prep's walk resumes after its finished sessions (sam-dumont/wow-mcp#765). `start` and
+    prep's walk resumes after its finished sessions. `start` and
     `stop` fall where a session begins, so no minute holds records of both
     sides (sessions end at silences longer than a minute)."""
     out: list[tuple[float, int, int | None, str]] = []

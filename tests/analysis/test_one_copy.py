@@ -214,7 +214,7 @@ def test_no_limit_keeps_the_old_defaults_but_the_most_copies():
 
 @pytest.mark.parametrize("file_backed", [False, True])
 def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch, file_backed):
-    """sam-dumont/wow-mcp#752: a restart built every character's copy again (34 s to the owner's
+    """A restart built every character's copy again (34 s to the owner's
     first answer). The copy is written to the state folder, named by its
     events, and read back: the same tables and rows, no prep run. New
     events: built again, and the older file goes."""
@@ -269,7 +269,7 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
 
 def test_a_copy_answers_a_repeated_question_once(monkeypatch):
     """A character's copy keeps each query's answer (duck.ReadOnlyDuck.memo): a repeat runs no query, a query on
-    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart (sam-dumont/wow-mcp#752)."""
+    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart."""
     import duckdb
 
     from wow_forever_coach.analysis import copies, duck

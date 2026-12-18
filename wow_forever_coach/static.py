@@ -115,7 +115,7 @@ class Site:
 
     def ready(self) -> bool:
         """A build is live: the one site's, or (several people) any site's.
-        Without one every page is a 404 (sam-dumont/wow-mcp#686)."""
+        Without one every page is a 404."""
         if not self.multi:
             return (self.dir / "current").is_dir()
         try:

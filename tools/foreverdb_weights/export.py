@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:

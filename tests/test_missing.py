@@ -284,7 +284,7 @@ def test_mcp_answers_stand_when_the_store_cant_say(ctx):
 
 def test_first_name_rows_of_an_older_shipper_are_no_character_of_their_own():
     """A shipper up to 0.13.5 filed the combat log's rows (wow-combatlog, wow-player) under the first name
-    alone (sam-dumont/wow-mcp#393). The store keeps them; the account's list read them as one more character, without a realm,
+    alone. The store keeps them; the account's list read them as one more character, without a realm,
     missing everything else. They are the one character of that first name."""
     q = store({HERO: [*EVERYTHING, "wow-combatlog"], "Hero": ["wow-combatlog", "wow-player"],
                "Other-Realm": ["wow-level", "wow-recorder"]},

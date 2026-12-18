@@ -203,7 +203,7 @@ def test_reextract_restores_from_the_archive_alone(played, shipper):
 
 def test_reextract_leaves_the_normal_checkpoint_alone(played, shipper, tmp_path):
     """Play nobody has shipped yet, then --reextract: the recovery reads and
-    sends with its own checkpoint only (sam-dumont/wow-mcp#77). state.json stays byte for
+    sends with its own checkpoint only. state.json stays byte for
     byte as it was, so the next background run still extracts that play
     with the normal checkpoint. It used to end with a normal run that
     advanced state.json (recovery drill, 2026-11-22)."""

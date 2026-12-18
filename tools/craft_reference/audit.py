@@ -1,6 +1,6 @@
 """Compare gear recipe gates to a local ForeverLevelingBiS Data/Tables.lua.
 
-Run on the release checkout to repeat the sam-dumont/wow-mcp#283 comparison. Each differing
+Run on the release checkout to repeat the a PR comparison. Each differing
 spell gets a row with the acquisition method and the two independent gates
 our advice can substantiate. The addon's data stays on the machine.
 """

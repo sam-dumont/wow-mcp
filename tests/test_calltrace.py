@@ -1,4 +1,4 @@
-"""Where an MCP call's time went (wow_forever_coach.calltrace, sam-dumont/wow-mcp#823)."""
+"""Where an MCP call's time went (wow_forever_coach.calltrace)."""
 
 import threading
 

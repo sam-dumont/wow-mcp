@@ -135,7 +135,7 @@ def card_title(cls, spec: dict | None) -> str | None:
 _BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_build", default=None)
 # The same build's gear_inputs shared between Views instances whose inputs are
 # equal (Views.inputs_key): the page's and the MCP's are two instances over
-# the same events, and each worked them out (sam-dumont/wow-mcp#752).
+# The same events, and each worked them out.
 _SHARED_GEAR: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_shared_gear", default=None)
 
 
@@ -550,7 +550,7 @@ class Views:
         """The spellings `char`'s rows carry (Name-Realm, Name Realm, the
         first name an older shipper wrote), from the characters' list: an
         answer reading through them (char_filter) depends on them, not on
-        every character's count (answerdeps.note_value, sam-dumont/wow-mcp#752)."""
+        every character's count (answerdeps.note_value)."""
         gen = answerdeps.value_mark(self.store)
         with answerdeps.apart():
             self.chars()
@@ -639,7 +639,7 @@ class Views:
         """The character's page data (_char), worked out once a minute per
         character while its reads hold (_minute): the char tab, loot, people,
         the snapshots' inputs and class_meta each worked it out again over the
-        whole history, 5 times a build (sam-dumont/wow-mcp#752). Kept while the events' write
+        whole history, 5 times a build. Kept while the events' write
         generation holds too; a copy each time: callers may change what they
         get."""
         gen = generation_of(self.store)
@@ -816,7 +816,7 @@ class Views:
         """Battle.net's talents (stores.character_talents, from vm-wow), the
         only source of talents since 2026-11-20. None when vm-wow is absent
         or the API doesn't know the character; {"error": True} when vm-wow
-        didn't answer, so the card says so rather than "not read yet" (sam-dumont/wow-mcp#92)."""
+        didn't answer, so the card says so rather than "not read yet"."""
         try:
             return self.store.character_talents(char)
         except Exception:  # noqa: BLE001
@@ -1175,7 +1175,7 @@ class Views:
     def bnet_achievements(self) -> dict | None:
         """The account's completed achievements on Battle.net (the Legacy
         points); None when vm-wow is absent, {"error": True} when it didn't
-        answer (talents.legacy says so, sam-dumont/wow-mcp#92)."""
+        answer (talents.legacy says so)."""
         try:
             return self.store.account_achievements()
         except Exception:  # noqa: BLE001
@@ -1312,7 +1312,7 @@ class Views:
         with a spec or a mode), the last build's, while no upload moved the
         events since; the saved weights and PvP toggle read now. Before, each
         such read worked them out again: 10 to 12 s on a real account's
-        first call after a build, the scans and the copy read cold (sam-dumont/wow-mcp#615)."""
+        first call after a build, the scans and the copy read cold."""
         hold = self._hold()
         if hold is None:
             built = self._built_gear

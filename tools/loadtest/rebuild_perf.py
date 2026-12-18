@@ -5,7 +5,7 @@ of four one-position uploads. Prices time the planner starting from an
 already-read auction house (5,000 items x 30 days). Run each case in a fresh
 process per revision. Dungeons adds 14 older copies of the Recorder and
 fight history and times the cold panel under the normal DuckDB budget.
-Compare the output hashes as well as the wall times. Answers (sam-dumont/wow-mcp#821) builds
+Compare the output hashes as well as the wall times. Answers builds
 the dashboard with the MCP's answers too, then makes one write of each
 kind (a position, a fight, a gear change, a late position, a delete, a
 write whose rows aren't known) and says, per answer, whether the build
@@ -176,7 +176,7 @@ def moved_inputs(pb, key: str) -> list[str]:
 
 def work_done() -> dict:
     """The process's walks and mirrors so far: the copy builds that started
-    from the last one (sam-dumont/wow-mcp#765) next to all of them."""
+    from the last one next to all of them."""
     from wow_forever_coach.analysis import duck, prep
 
     return {"copy_builds": copies.STATS["builds"], "walks_taken": prep.STATS.get("walk_taken"),
@@ -222,7 +222,7 @@ def build_report(app, label: str, before: dict | None, why: dict | None = None,
 
 def account_fixture(i: int) -> tuple[list[dict], str, datetime]:
     """Load-test account i (tools/loadtest/accounts.py): its main and one alt
-    of the demo roster, renamed, as sam-dumont/wow-mcp#825's typical accounts are. Returns the
+    of the demo roster, renamed, as an earlier change's typical accounts are. Returns the
     rows, the main's name and "now", an hour after the newest row."""
     from tools.loadtest import accounts
 
@@ -572,7 +572,7 @@ if __name__ == "__main__":
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
     parser.add_argument("--account", type=int,
                         help="answers: seed load-test account N (its main and one alt of the demo roster, as "
-                             "sam-dumont/wow-mcp#825's typical accounts) instead of the demo character; 5 is the "
+                             "the 2026-12 capacity sessions' typical accounts) instead of the demo character; 5 is the "
                              "median main")
     parser.add_argument("--tools", default="character_summary",
                         help="first_ask: the MCP answers asked after each write, comma-separated")

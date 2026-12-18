@@ -1066,8 +1066,8 @@ def test_the_cap_cuts_marked_findings_before_current_ones():
 
 
 def legacy(env, drive, base=finding, **kw):
-    """A finding kept by 0.6: no manifest, no support mark (sam-dumont/wow-mcp#49 came later),
-    no semantic_reads, and, after sam-dumont/wow-mcp#78's first recheck, maybe already marked
+    """A finding kept by 0.6: no manifest, no support mark (a PR came later),
+    no semantic_reads, and, after an earlier change's first recheck, maybe already marked
     to revalidate."""
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, base())["stored"]
@@ -1097,7 +1097,7 @@ def test_a_finding_kept_before_manifests_is_carried_over_once_when_it_holds(driv
     assert f["manifest"] == info["manifest"] and f["manifest"] in out["manifests"]
     assert f["carried_over"]["from"] == "0.6" and f["carried_over"]["to"] == __version__ and f["carried_over"]["held"]
     assert "revalidate" not in f and f["last_checked"] == info["at"]
-    # Checked, with no weight gained for the carry-over itself (sam-dumont/wow-mcp#49).
+    # Checked, with no weight gained for the carry-over itself.
     assert info["carried_over"] == 1 and info["confirmed"] == 0 and info["still"] == 0 and info["revalidate"] == 0
     assert f["weight"] == before["weight"] and f["confirmations"] == before["confirmations"]
     a = served.answer(env, CHAR)

@@ -1,4 +1,4 @@
-"""Units listed (sam-dumont/wow-mcp#545): the shipper sends `available` on every wow-prices
+"""Units listed: the shipper sends `available` on every wow-prices
 event, the shared copy keeps it, the scans read it as `av` (ahshared
 PRICE_AGG) and the profession pricing caps auction sales with it. Checked
 on 2026-12-06 against a dry-run of the shipper: every one of 214,671 price

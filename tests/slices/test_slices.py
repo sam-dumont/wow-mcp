@@ -16,7 +16,7 @@ surfaces, never one module's internals:
   it comes from;
 - the plan, the moves, the raid prep and the class effects keep every key
   of the committed snapshot (tests/slices/golden.py): a knowledge-base or
-  data change that drops one fails here, as sam-dumont/wow-mcp#189 dropped every level 60's
+  data change that drops one fails here, as a PR dropped every level 60's
   Onyxia attunement and only the release's browser suite saw it;
 - `not_possible_yet` never names something a registered MCP tool computes.
 
@@ -324,7 +324,7 @@ def test_no_move_prep_or_effect_of_the_snapshot_went_away(served):
 
 
 def test_the_snapshot_holds_raid_prep_for_the_level_60():
-    # What sam-dumont/wow-mcp#189 took away: the Onyxia attunement for every level 60.
+    # What a PR took away: the Onyxia attunement for every level 60.
     prep = golden.stored()["gorvak"]["prep"]
     assert "raids-open-2026-12|quest Dragonkin Menace" in prep, prep
 

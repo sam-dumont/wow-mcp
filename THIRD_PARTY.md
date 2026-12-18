@@ -69,7 +69,7 @@ reads the artwork from the maintainer's installed Forever client through the
 shipper's CASC reader. The project licence covers its own code. Blizzard
 retains the rights to the artwork. The Pages build checks a separate archive
 against the SHA-256 in `site/demo3d-roster.sha256` before it copies the required
-files into the demo. [Demo artwork archive](https://github.com/sam-dumont/wow-mcp/releases/tag/demo-3d-12).
+files into the demo. [Demo artwork archive](https://github.com/sam-dumont/wow-forever-coach-mcp/releases/tag/demo-3d-13).
 The source repository, Python wheel and shipper installer contain the scripts
 and no extracted game models. [Blizzard's fansite policy](https://www.blizzard.com/en-us/legal/28d5ebbf-c245-4408-8ba9-043dd5f056bf/legal-faq).
 
@@ -242,7 +242,7 @@ The learning evidence (the knowledge base's `professions/learning` document; `py
 
 Four trainer sightings, additional pattern drops and the Alliance Merchant's Favor price come from ForeverDB's GPL-3.0 addon data. The evidence file retains the notice line, snapshot version, full SHA-256 and URL for each input. See the [shipped notice](data/foreverdb/NOTICE.txt). [Data from ForeverDB.net](https://foreverdb.net)
 
-Polestar's guide supplies other trainer ranks. The original Black Slippers report and the reported Boulderfist Magus drop for the Twisted Nether Wand formula remain linked from their records. [Black Slippers report](https://github.com/sam-dumont/wow-mcp/issues/283) · [Wand formula report](https://github.com/sam-dumont/wow-mcp/issues/281)
+Polestar's guide supplies other trainer ranks. The Black Slippers row and the Boulderfist Magus drop for the Twisted Nether Wand formula came from player reports and keep that as their source.
 
 ## wow.export
 

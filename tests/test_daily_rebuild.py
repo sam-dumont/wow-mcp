@@ -93,7 +93,7 @@ def test_the_lane_runs_the_list_not_its_own():
 def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_commit():
     # The run job (official, review, refresh, sweep) writes KB text, and the watch's exports move the data files
     # the index reads: both store the KB's vectors (tools/kb/embed.py, into the KB) before the commit that writes
-    # the run's changes file (2026-12-08: review PR sam-dumont/wow-mcp#636 failed route-reference.yml's check without them).
+    # The run's changes file (2026-12-08: a review PR failed route-reference.yml's check without them).
     yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]["run"]["steps"]
     names = [s.get("name") for s in steps]
@@ -133,7 +133,7 @@ def test_the_docs_table_is_the_list():
 def test_select_reads_the_inputs():
     names = {e.name for e in rebuild.select(["forever-db"])}
     assert {"forever-reference", "dungeon-quests", "kb-reference", "dungeon-wings"} <= names
-    # Polestar's planner and rules run on the forever-db its addon carries (sam-dumont/wow-mcp#266);
+    # Polestar's planner and rules run on the forever-db its addon carries;
     # the route trips still follow the forever reference and the wings (`reads`).
     assert not names & {"gear-reference", "route-reference"}
     route = next(e for e in rebuild.EXPORTS if e.name == "route-reference")
@@ -374,7 +374,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert re.fullmatch(r"v\d+(\.\d+)+", v["polestar"])
     assert set(v["client_build"]) == {"zones", "spells", "items", "crafting"}
     # Said exactly when a hotfix-cache table waits for a person's rerun: tests/test_client_builds.py holds the
-    # daily ones at the watched build, and the watch lands while those three lag (sam-dumont/wow-mcp#761).
+    # Daily ones at the watched build, and the watch lands while those three lag.
     assert ("client_build_mixed" in v) == bool(dataversions.lagging(ROOT / "data"))
     craft = json.loads((ROOT / "data/craft-reference.json").read_text())
     assert v["client_build"]["crafting"] == craft["source"]["client_tables"]["build"]
@@ -394,7 +394,7 @@ def test_the_server_says_what_its_data_was_built_from():
     classes = json.loads((ROOT / "data/class-reference.json").read_text())["source"]
     weights = json.loads((ROOT / "data/foreverdb-weights.json").read_text())["source"]
     # The hotfix pin is written only at the build it was read for (tools/class_reference/export.py): a newer
-    # client build drops it, and the server then says none (2026-12-05, sam-dumont/wow-mcp#533 at build 71309).
+    # Client build drops it, and the server then says none (2026-12-05, a PR at build 71309).
     assert v.get("spell_hotfix_push") == (classes["client"].get("hotfix") or {}).get("push")
     assert v["foreverdb"]["weights_fetched"] == weights["fetched"]
     for name, group in (("news", "digests"), ("community", "weeks")):

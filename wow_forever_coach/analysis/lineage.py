@@ -1,7 +1,7 @@
 """The unit of each column a query returns, from the query's structure.
 
 The judge refuses a `{n:pct}` or `{n:dur}` placeholder on a value whose unit
-doesn't fit (sam-dumont/wow-mcp#175). It used to look the unit up by the output column's name,
+doesn't fit. It used to look the unit up by the output column's name,
 so an alias lost it: `SELECT played_s AS n FROM levels` with `{n:pct}` was
 kept as "Level 34 took 7100%" (pre-release check, 2026-11-23). Here DuckDB's
 own parser (`json_serialize_sql`) gives the expression behind each output

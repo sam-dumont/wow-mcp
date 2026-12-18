@@ -1,6 +1,6 @@
 """Coaching step 5 (docs/design/coaching.md, section 5): the tools carry
 what the knowledge base has, and facts that disagree are resolved by source
-authority. Fixtures only, no value of the shipped data pinned (sam-dumont/wow-mcp#547): each
+authority. Fixtures only, no value of the shipped data pinned: each
 test plants its own fact and checks it reaches the tool's answer."""
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Every record in the research files reaches the search index (a KB row search can't find is a defect: the
 holy priest raid build sat in class-meta `builds`, a collection the index builder never read). Counted from the
-files, never pinned (sam-dumont/wow-mcp#547). Deliberate exclusions, named: a statement retired by a refresh (superseded or
+files, never pinned. Deliberate exclusions, named: a statement retired by a refresh (superseded or
 expired, kbschema.retired_ids) and a record the schema refuses (listed in meta rules_refused)."""
 
 from __future__ import annotations

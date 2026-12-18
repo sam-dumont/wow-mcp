@@ -111,7 +111,7 @@ EXPORTS: tuple[Export, ...] = (
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
     # The same wago.tools tables at the build class-reference read: daily, so a client build that moves
-    # class-reference moves it in the same PR (2026-12-05: sam-dumont/wow-mcp#533 took build 71309 without it, and its
+    # Class-reference moves it in the same PR (2026-12-05: a PR took build 71309 without it, and its
     # --check, in the tests, refused the PR).
     Export("spell-cooldowns", (*PY, "tools/class_reference/cooldowns.py"), ("data/spell-cooldowns.json",),
            ("client-build",), "docs/kb.md", reads=("data/class-reference.json",)),
@@ -127,7 +127,7 @@ EXPORTS: tuple[Export, ...] = (
            ("data/trainers-reference.json",), ("polestar",), "docs/kb.md", needs=("notes",)),
     # Polestar's profession guides and the client tables at the watched build, the hotfix cache's rows over
     # them (data/client-hotfixes.json): it moves with Polestar and with the client build. It read
-    # data/game-items.json's build (sam-dumont/wow-mcp#267), a manual export, and stayed at 71139 while the watch took
+    # Data/game-items.json's build, a manual export, and stayed at 71139 while the watch took
     # 71346
     # with the 8 December reagent cuts (2026-12-10).
     Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",

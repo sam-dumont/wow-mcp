@@ -1,4 +1,4 @@
-"""The level slider's finished levels, worked out once and kept (sam-dumont/wow-mcp#752).
+"""The level slider's finished levels, worked out once and kept.
 
 A finished level's snapshot (Views.snapshot: its gear then and the best
 upgrades then, its time, zones, quests and deaths) reads nothing that

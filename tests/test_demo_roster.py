@@ -132,7 +132,7 @@ def test_eight_played_histories_complement_the_priest():
 
 
 def test_some_alts_fly_so_the_pace_counts_a_flight():
-    """sam-dumont/wow-mcp#669: a few leveling zone changes are flights (client nodes and paths), landed, and the pace's split
+    """A few leveling zone changes are flights (client nodes and paths), landed, and the pace's split
     shows them: the demo's "pace counts flights" is a number, not only a sentence."""
     from roster_history import FLIGHTS
 

@@ -100,7 +100,7 @@ def test_an_unplaced_sighting_keeps_a_world_drop_out_of_the_dungeon_loot(tmp_pat
 def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
     """A creature and a chest picked from the data, not by id: each upstream release moves
     single sightings (the update to Polestar 0.4.4.2 drops one once ForeverDB has measured its item's drops),
-    and a pinned pair blocked the knowledge base's update (sam-dumont/wow-mcp#486). The creature is one the
+    and a pinned pair blocked the knowledge base's update. The creature is one the
     reference places in a zone, and the answer names that zone."""
     ref = gearrefdata.reference()
     who = gearsources.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
@@ -431,7 +431,7 @@ def test_encounter_area_is_one_instance_or_none():
 
 
 def test_call_to_arms_weekends_come_from_the_clients_holidays_table(monkeypatch):
-    """sam-dumont/wow-mcp#593: the battleground weekends are the client's looping Holidays
+    """The battleground weekends are the client's looping Holidays
     rows (7 days on, 14 off), decoded from the packed date and served as the
     week running today or the next one per battleground."""
     from tools.forever_reference.export import holidays, packed_date

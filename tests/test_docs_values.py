@@ -42,7 +42,7 @@ def public_pages() -> dict[str, str]:
 
 PAGES = public_pages()
 # "Polestar 0.4.2.2", "Polestar v0.4.2.2", a clone line's `--branch v0.4.2.2 .../polestar`. Not "since Polestar
-# v0.5.0": the release a feature came in never moves (sam-dumont/wow-mcp#893 took v0.5.0.1 and docs/contract.md's Lite Mode line,
+# V0.5.0": the release a feature came in never moves (a PR took v0.5.0.1 and docs/contract.md's Lite Mode line,
 # "since Polestar v0.5.0", turned the suite red).
 POLESTAR = re.compile(r"(?<!\bsince )\bPolestar\s+v?(\d+(?:\.\d+){2,3})\b|--branch\s+v?(\d+(?:\.\d+){2,3})\s+\S*fitzforge/polestar")
 # A route to 60 in hours: the totals sit between 60 and 150 h, nothing else the pages say does.

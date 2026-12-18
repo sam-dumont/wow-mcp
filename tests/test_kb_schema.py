@@ -68,7 +68,7 @@ def test_the_loader_refuses_nothing_shipped():
     assert k.meta["rules_refused"] == []
     # A superseded or expired statement is left out by design until the weekly
     # job removes it (2026-11-20: a refresh's 6 `supersedes` failed this count
-    # and the run died before its PR, sam-dumont/wow-mcp#105).
+    # And the run died before its PR).
     docs = [lane(name) for name in RESEARCH]
     today = datetime.now(UTC).date()
     for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):
@@ -196,7 +196,7 @@ def test_a_relay_and_what_it_relays_are_one_origin(allow):
 
 def test_the_raid_tier_statements_left_with_their_only_source():
     # The JudgeHype seeding pass (2026-11-20) read Wowhead's lists alone, JudgeHype's French copy beside them.
-    # No Wowhead data (sam-dumont/wow-mcp#596): the conversion to fact rows (2026-12-07) retired them, each with why.
+    # No Wowhead data: the conversion to fact rows (2026-12-07) retired them, each with why.
     doc = lane("class-meta")
     assert not [g for g in doc["groups"] if g.endswith(":raid-tier")]
     gone = api.document("research-history.json")["retired"]
@@ -205,7 +205,7 @@ def test_the_raid_tier_statements_left_with_their_only_source():
 
 
 def test_a_class_guide_record_keeps_its_class_topic_and_levels(allow):
-    """2026-11-22 (sam-dumont/wow-mcp#99): the model pass superseded two shaman class-guide
+    """2026-11-22: the model pass superseded two shaman class-guide
     records with flat ones (no class, topic "shaman", no levels); the schema
     passed them and only tests/test_classguide.py caught it, after the PR was
     open. The classes lane's shape is now the schema's, so the job's check

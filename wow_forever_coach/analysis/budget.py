@@ -64,7 +64,7 @@ QUERY_MIN, QUERY_MAX = 128 * MiB, 512 * MiB
 # Without a limit: what the code did before it read one, except the copies:
 # the split's own most (any limit from 4 GiB up). Four made five people's
 # characters take turns closing each other's copy: a third of plan_session's
-# calls at five callers built one again, its slowest 4.7 to 9.6 s (sam-dumont/wow-mcp#823).
+# Calls at five callers built one again, its slowest 4.7 to 9.6 s.
 UNLIMITED = {"copies": COPIES_MAX, "copy_limit": COPY_LIMIT_MAX, "threads": 2, "workspaces": 6, "query": QUERY_MAX}
 
 def own_cgroup(proc: str = "/proc/self/cgroup", fs: str = "/sys/fs/cgroup") -> str:
@@ -226,7 +226,7 @@ def cap_arenas(n: int = 2) -> bool:
     MALLOC_ARENA_MAX does), before its threads start. glibc gives each thread
     that meets a locked arena a new one, up to 8 per core of the host (not
     of the container's CPU limit), and each keeps what was freed in it: on
-    `ui`, MALLOC_ARENA_MAX=2 took idle memory from 3.9 to 2.9 GiB (sam-dumont/wow-mcp#538).
+    `ui`, MALLOC_ARENA_MAX=2 took idle memory from 3.9 to 2.9 GiB.
     MALLOC_ARENA_MAX in the environment wins. True when set; a no-op
     elsewhere (macOS)."""
     import os

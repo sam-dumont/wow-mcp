@@ -205,7 +205,7 @@ def review_calibration(reviewed: list[dict]) -> dict:
     given uncalibrated: the review's ratio times the factor the plan was
     made with. A calibrated plan's ratio is only the error left after its
     factor; taking that leftover for the whole factor pulled a player
-    steadily 1.5x slower back to 1.23 over ten plans (review of sam-dumont/wow-mcp#395).
+    steadily 1.5x slower back to 1.23 over ten plans (a review).
     Clamped; 1.0 with n=0 before any was reviewed. An older plan is still
     reviewed, but its ratio measures the older estimator's error (backtest
     2026-11-28); a plan saved without its factor (this version, before the

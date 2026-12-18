@@ -505,7 +505,7 @@ def test_a_dungeon_item_line_says_the_wear_level_it_waits_for(priest):
 
 def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypatch, tmp_path):
     """The pages pass Battle.net's worn ids ([] without it), the MCP None
-    without its Battle.net: both are gathered once (sam-dumont/wow-mcp#752)."""
+    without its Battle.net: both are gathered once."""
     from wow_forever_coach.plan import facts, planner
 
     calls = []

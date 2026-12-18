@@ -2,7 +2,7 @@
 
 The MCP built its Views with an empty Settings, so `weights` stayed empty
 there: once the planner scored from the doll's inputs (Views.gear_inputs,
-sam-dumont/wow-mcp#64), the MCP's gear_options, dungeon_options and next_step scored the gear
+A PR), the MCP's gear_options, dungeon_options and next_step scored the gear
 for the add-on's spec while the page scored it for WEIGHTS. And the planner's
 cache didn't key on the spec, so whichever caller filled it first decided
 what the other one got. The demo priest here, with WEIGHTS asking for a spec

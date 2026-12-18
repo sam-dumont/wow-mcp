@@ -422,7 +422,7 @@ TEXTILES_CRATE = 248684  # the empty crate: an item of its own on the house (or 
 
 
 def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
-    """sam-dumont/wow-mcp#653, sam-dumont/wow-mcp#654 as the demo has them: a house that prices a crate's materials but none of the offers' results,
+    """A PR as the demo has them: a house that prices a crate's materials but none of the offers' results,
     no standing recorded, no recipe list. The offers are served with what has no price named, Favor's gold
     price stays, and both the offer block and the pattern's plan give the climb from 0 reputation."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None, held={"bags": {}, "bank": {}},
@@ -449,7 +449,7 @@ def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
 
 
 def test_a_favor_pattern_takes_its_standing_from_its_price_tier_beside_yours():
-    """sam-dumont/wow-mcp#622: no source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
+    """No source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)},
             held={"bags": {2318: 20}, "bank": {}}, ids={2318})
     p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
@@ -504,7 +504,7 @@ def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
 
 
 def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
-    """sam-dumont/wow-mcp#622: no source gives the camps' reputation per writ or crate, so it is the character's own: a
+    """No source gives the camps' reputation per writ or crate, so it is the character's own: a
     reading before and after exactly one hand-in. A hand-in with no reading before it, two hand-ins between
     two readings, or a reading long after, measure nothing."""
     def rep(t, pts, gained=None):
@@ -567,7 +567,7 @@ def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
 
 
 def test_a_learn_step_with_trainers_is_a_trainer_recipe_even_when_it_names_an_item():
-    """sam-dumont/wow-mcp#665: Polestar's Enchanting step 27 learns Enchant Boots - Minor Stamina
+    """Polestar's Enchanting step 27 learns Enchant Boots - Minor Stamina
     (7863) from six trainers and also names the formula item (6376): taught
     by a trainer, priced as one, never "a formula you do not hold"."""
     w = who(ranks={333: 1}, caps={333: 300}, known={333: set()})

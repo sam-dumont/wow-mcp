@@ -307,7 +307,7 @@ def forever(rosters: Path) -> tuple[dict, dict]:
 
 # Measured on one character (anonymised: level, party size, kill XP inside
 # and time inside). Kill XP is the XP bar's gain inside minus hand-ins inside
-# (sam-dumont/wow-mcp#182), rested bonus taken out through the rested pool's drain; the
+#, rested bonus taken out through the rested pool's drain; the
 # sleeping bag (+3%) is left in, as the player had it.
 REFERENCE = {
     "The Stockade": {"what": "full_clear", "runs": [

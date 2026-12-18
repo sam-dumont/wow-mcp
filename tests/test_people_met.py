@@ -10,7 +10,7 @@ players a day. Now the log counts.
 
 What a shipper up to 0.13.5 stored of the log does not: it cut every name
 at its first hyphen and filed the rows under the character's first name
-(sam-dumont/wow-mcp#393 reads them as the character's). On Forever a first name is shared, so
+(a PR reads them as the character's). On Forever a first name is shared, so
 those rows are nobody's day. Read as "the one surnamed player with that
 first name", 11 of 37 on the owner's data were somebody else, and they made
 11 of 30 regulars. A session's own list (the journal) keeps to the people

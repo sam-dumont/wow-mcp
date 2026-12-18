@@ -1048,7 +1048,7 @@ def gear_sheet(p: Player) -> None:
     # The chest is his own tailoring, Lesser Wizard's Robe (spell 6690, a
     # trainer's recipe): live by its client recipe whatever ForeverDB lists.
     # Greater Adept's Robe (6264) had only ForeverDB's craft list, which
-    # dropped it on 2026-12-13 (KB watch sam-dumont/wow-mcp#816).
+    # Dropped it on 2026-12-13 (KB watch).
     base = {2: 273457, 3: 4315, 5: 5766, 6: 7000, 9: 3647, 11: 6463, 12: 1156, 13: 273298, 15: 4311}
     worn = {**base, **p.worn}
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
@@ -1124,7 +1124,7 @@ def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
     inp = facts.extract(db, knowledge, route.reference(), advice=advice, scans=scans, state={}, now=now, loot=loot,
                         bags=gearsheets.newest_bags(mine), cards=synthetic_card)
     inp["who"]["char"] = inp["who"].get("char") or char
-    # As recorded before quests.completed's inference (sam-dumont/wow-mcp#43): the hand-ins the
+    # As recorded before quests.completed's inference: the hand-ins the
     # Recorder saw, nothing inferred, and no instance-entry rule yet. The
     # tests that add the inference and the rule start from here.
     inp["quests_done"] = sorted({int(r["quest_id"]) for r in mine if r.get("kind") == "turnin"})
@@ -1274,7 +1274,7 @@ DALARAN_MOBS = [247003, 247001, 246600]  # Starving Arcane's three kinds
 DALARAN_BOSSES = [245999, 247126, 246003, 246008, 246016]
 RFK_MOBS = [4435, 4436, 4437, 4438]
 RFK_BOSSES = [4424, 4428, 4420, 4422, 4421]
-# What the auction house lists (sam-dumont/wow-mcp#656): real Auctionator scans of Forever's
+# What the auction house lists: real Auctionator scans of Forever's
 # market, cloth, herbs, enchanting materials and tailored gear around his
 # level, the upgrade among them (tools/fixtures/demo-ah-prices.json, rebuilt
 # by demo_prices.py). One scan per faction house: Horde characters read

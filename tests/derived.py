@@ -13,7 +13,7 @@ and the Python version), and every later run with the same inputs reads it.
     load("plan-inputs.json.gz")   # the parsed JSON (tests: the `derived` fixture)
 
 With pytest-xdist the first worker to ask builds and the others wait for it:
-a lock directory (mkdir is atomic, as tests/test_eval_mcp.py's sam-dumont/wow-mcp#258) names
+a lock directory (mkdir is atomic, as tests/test_eval_mcp.py's) names
 its owner's pid, so a lock left by a run that was killed is taken over. The
 cache lives in .cache/test-fixtures/ (git-ignored; WOW_FIXTURE_CACHE moves
 it; CI keeps it between runs with actions/cache) and holds the newest KEEP

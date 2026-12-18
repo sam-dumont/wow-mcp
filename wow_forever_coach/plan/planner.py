@@ -76,16 +76,16 @@ def _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key)
     # location, so two stores of one process (the tests' demo stand-ins, a
     # degraded copy beside the full one) each hold a generation 1, and a
     # character of the same name was answered from the other store's inputs
-    # for CACHE_S (sam-dumont/wow-mcp#461's CI shard 1: the Dungeons panel with no rested XP).
+    # For CACHE_S (an earlier change's CI shard 1: the Dungeons panel with no rested XP).
     where = getattr(store, "vl_url", None) if store is not None else events_location(env)
     # No worn item from Battle.net reads as none asked (quests._found): the
-    # pages' [] and the MCP's None are one entry (sam-dumont/wow-mcp#752: the plan's inputs were
+    # Pages' [] and the MCP's None are one entry (the plan's inputs were
     # gathered twice a rebuild, 2 to 4 s each on a long history).
     key = (where, tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
            bn or None, gear_inputs is not None, gear_key,
            scoring, mode, pvp,
            # The person's state folder: their plans and kept analysis are read
-           # in here, never another folder's on the same store (sam-dumont/wow-mcp#689).
+           # In here, never another folder's on the same store.
            (env.get("ANALYSIS_STATE_DIR") or "").strip())
     with _LOCK:
         lock = _KEY_LOCKS[hash(key) % len(_KEY_LOCKS)]

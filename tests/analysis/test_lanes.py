@@ -138,7 +138,7 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     assert got["stored"], got
     row = f["rows"][0]
     text = got["finding"]["text"]
-    # The caveat in the player's words, once though two rows are cited (review of sam-dumont/wow-mcp#460): no internal mix line.
+    # The caveat in the player's words, once though two rows are cited (a review): no internal mix line.
     assert text.startswith(f"At level {row['level']}: ") and text.count(row["caveat"]) == 1
     assert f["rows"][1]["caveat"] == row["caveat"] or f["rows"][1]["caveat"] not in text
     assert "mix: " not in text and ("like for like" in text or "no like-for-like comparison" in text)
@@ -509,7 +509,7 @@ def test_a_finding_to_revalidate_is_held_in_the_players_words(demo):
 
 
 def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
-    """Review of sam-dumont/wow-mcp#460, the owner's live case: a 30 Nov run sat after 3 of its
+    """A review, the owner's live case: a 30 Nov run sat after 3 of its
     31 per-table lanes. A run file of the old passes is never resumed: the
     progress reads no run, the brief opens a new one, and the first lanes
     run retires the findings that run had kept."""
@@ -540,7 +540,7 @@ def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
 
 
 def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
-    """Review of sam-dumont/wow-mcp#460: a metric query on fight_seconds_per_kill was kept with
+    """Review of: a metric query on fight_seconds_per_kill was kept with
     no mix and no index. A seconds-a-kill column read with metric_query or
     sql is refused, with the facts to cite instead."""
     env, call = demo()
@@ -552,7 +552,7 @@ def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
             "relevance": 2, "action": None}})
         assert not got["stored"] and got["why"].startswith(f"{name} is a kill speed with no mix of fights")
         assert got["why"].endswith("cite kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
-    # Review of sam-dumont/wow-mcp#460, B3b: the same speed under an alias, in SQL. And a metric queried but not cited.
+    # A review, B3b: the same speed under an alias, in SQL. And a metric queried but not cited.
     aliased = {"key": "ks-alias", "title": "Kill pace", "claim": "Each kill takes you {pace} seconds.",
                "sql": "SELECT level, round(sum(dur_s)/sum(kills),1) AS pace FROM fights WHERE kills>0 "
                       "GROUP BY level ORDER BY level DESC LIMIT 1", "relevance": 2, "action": None}
@@ -571,7 +571,7 @@ def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
 
 
 def test_the_talents_lane_shows_talent_changes():
-    """Review of sam-dumont/wow-mcp#460: the lane asked for change kinds "talents", the layer
+    """Review of: the lane asked for change kinds "talents", the layer
     names them "talent" and "talent_spec": only spells came through."""
     db = prep.build(D.rows_for("full", short=True), D.CHAR, prep_reference())
     ch = lanes.facts_of(lanes.pack(db))["talents.changes"]
@@ -633,7 +633,7 @@ def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
 
 
 def test_a_finding_handed_in_with_the_synthesis_can_cite_one_fact(demo):
-    """Review of sam-dumont/wow-mcp#460, B5: a synthesis finding with `fact` was refused
+    """A review, B5: a synthesis finding with `fact` was refused
     "empty query": it went to the judge without the fact path."""
     env, call = demo()
     _to_synthesis(call)
@@ -891,7 +891,7 @@ def test_a_lane_call_that_cannot_go_in_is_refused_and_names_the_lane(demo):
 
 
 def test_a_lane_s_query_holds_no_other_lane_and_no_progress(demo):
-    """Review of sam-dumont/wow-mcp#481: the query ran under the run's lock, so ten lanes'
+    """Review of: the query ran under the run's lock, so ten lanes'
     queries went one after another and analysis_progress waited behind
     them. Now only the run file's count is under the lock: while one lane's
     query is still inside the store, another lane's query and progress

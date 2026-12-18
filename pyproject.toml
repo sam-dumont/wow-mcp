@@ -15,7 +15,7 @@ requires-python = ">=3.11"
 # compiled, no ibis backend, so no pandas:
 # docs/reference/semantic-layer.md) are core. PyArrow (Apache-2.0) loads the
 # prep's tables into DuckDB in one call per part: the copy's 7.5 M cells took
-# 2.4 s as list parameters and 0.35-0.8 s as an Arrow table (sam-dumont/wow-mcp#752), for 28 MB
+# 2.4 s as list parameters and 0.35-0.8 s as an Arrow table, for 28 MB
 # more resident on import. The shipper is a standalone
 # script on the standard library (shipper/wow_stats.py) and never installs
 # this package; the renderer image leaves the two out (Dockerfile). Other

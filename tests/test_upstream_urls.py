@@ -1,5 +1,5 @@
 """What a request or an upstream answer can put in an outbound URL (CodeQL
-sam-dumont/wow-mcp#42, py/partial-ssrf). An icon name comes from the request path, a build from
+py/partial-ssrf). An icon name comes from the request path, a build from
 wago.tools' own JSON: each is checked against a strict shape before it is
 quoted into a URL, and fetch() reaches only the allowed origins."""
 

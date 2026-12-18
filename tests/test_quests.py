@@ -390,7 +390,7 @@ def _bags(t: str) -> dict:
 
 @pytest.fixture
 def sash_sold(tmp_path, monkeypatch):
-    """Power Overwhelming handed in with the Recorder off (sam-dumont/wow-mcp#33): its accept
+    """Power Overwhelming handed in with the Recorder off: its accept
     recorded, Violet Sash worn on the 10th, gone from the sheet and the bags
     on the 12th (sold or replaced). Served by the VictoriaLogs stand-in."""
     from tests import degraded as D
