@@ -746,7 +746,7 @@ def prepare(con, tz: str | None = None, views: dict[str, str] | None = None) -> 
     (they read the model views only, so the timezone doesn't change them):
     a query process (duckproc) takes its parent's rather than compiling them
     again, a second each."""
-    zone = (tz or prep.TZ_NAME).replace("'", "''")
+    zone = (tz or prep.base.TZ_NAME).replace("'", "''")
     _guide_intervals(con)
     for name, body in VIEWS.items():
         # Keep the canonical definitions and evidence dependencies on timeline.

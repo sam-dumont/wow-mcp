@@ -207,8 +207,8 @@ def test_page_and_mcp_agree(demo_vl, tmp_path, monkeypatch, config):
         from zoneinfo import ZoneInfo
 
         monkeypatch.setenv("WOW_TIMEZONE", tz)
-        monkeypatch.setattr(prep, "TZ", ZoneInfo(tz))
-        monkeypatch.setattr(prep, "TZ_NAME", tz)
+        monkeypatch.setattr(prep.base, "TZ", ZoneInfo(tz))
+        monkeypatch.setattr(prep.base, "TZ_NAME", tz)
         extra = {**extra, "WOW_TIMEZONE": tz}
     _fresh()
     app, call = _single(demo_vl.url, tmp_path, extra)

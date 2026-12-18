@@ -22,13 +22,12 @@ from __future__ import annotations
 
 import json
 
+import wowstats.mcp.common as C
+import wowstats.mcp.reads as R
+import wowstats.mcp.tools as T
 from wowstats import kbrows
 from wowstats.analysis import drive, kb, routing, semantic
 from wowstats.analysis.lanes import LANE_IDS
-
-from . import common as C
-from . import reads as R
-from . import tools as T
 
 CHAR = C.CHAR
 

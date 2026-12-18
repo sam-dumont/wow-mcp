@@ -8,6 +8,8 @@ from __future__ import annotations
 import copy
 import json
 
+import wowstats.mcp.geartools as GT
+import wowstats.mcp.reads as R
 from wowstats import (
     analysis,
     coverage,
@@ -18,8 +20,6 @@ from wowstats import (
 )
 from wowstats.analysis import routeadvice
 from wowstats.gear import gear_args
-from wowstats.mcp import geartools as GT
-from wowstats.mcp import reads as R
 from wowstats.mcp.common import Ctx
 from wowstats.mcp.reads import (
     _cached,

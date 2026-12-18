@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+import wowstats.mcp.common as C
+import wowstats.mcp.reads as R
 from wowstats import (
     dataversions,
     insights,
@@ -19,8 +21,6 @@ from wowstats.analysis import pages, playstyle, prep
 from wowstats.analysis.semantic import Metrics
 from wowstats.coverage import attach
 from wowstats.durations import dur
-from wowstats.mcp import common as C
-from wowstats.mcp import reads as R
 from wowstats.mcp.common import (
     GROUPED,
     Ctx,
@@ -507,7 +507,7 @@ def recent_pace(sessions: list[dict], n: int = RECENT_PACE_N) -> dict | None:
 def local_range(start: datetime | None, end: datetime | None) -> dict:
     """A tool's UTC range as the layer's since/until (local time, the
     `time` dimension's clock)."""
-    return {k: v.astimezone(prep.TZ).replace(tzinfo=None).isoformat(timespec="seconds")
+    return {k: v.astimezone(prep.base.TZ).replace(tzinfo=None).isoformat(timespec="seconds")
             for k, v in (("since", start), ("until", end)) if v is not None}
 
 
@@ -602,7 +602,7 @@ def t_guide_steps(ctx: Ctx, args: dict) -> dict:
     if cp is None:
         return out
     # The tool's UTC range as the layer's local times (its `time` is local).
-    span = {k: t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") for k, t in (("since", start), ("until", end))
+    span = {k: t.astimezone(prep.base.TZ).strftime("%Y-%m-%dT%H:%M:%S") for k, t in (("since", start), ("until", end))
             if t is not None}
 
     def ask(**q) -> list[dict]:
@@ -670,7 +670,7 @@ def death_rows(ctx: Ctx, char: str, start: datetime | None, end: datetime | None
 
 def local_when(t: datetime | None) -> str | None:
     """A tool's since/until (UTC) as query_metric's: the player's local time."""
-    return t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") if t else None
+    return t.astimezone(prep.base.TZ).strftime("%Y-%m-%dT%H:%M:%S") if t else None
 
 
 def death_details(ask, rows: list[dict]) -> dict:

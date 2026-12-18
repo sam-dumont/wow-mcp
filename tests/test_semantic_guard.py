@@ -30,8 +30,16 @@ SQL_TEXT = re.compile(r"^\s*(SELECT|WITH|PRAGMA|INSERT|CREATE|UPDATE|DELETE|EXPL
 MODULES = {
     "wowstats/analysis/semantic.py": "the semantic compiler itself: its model views, the copy it compiles on, "
                                      "the store models' in-memory relation",
-    "wowstats/analysis/prep.py": "ingest: builds the prep tables from the events, and the schema text and "
-                                 "neutral profile the analysis brief describes them with",
+    "wowstats/analysis/prep/__init__.py": "ingest: the prep build, its walk over the records and the tables it writes",
+    "wowstats/analysis/prep/schema.py": "ingest: the prep tables' DDL, the aggregates and the schema text the "
+                                        "analysis brief describes them with",
+    "wowstats/analysis/prep/tables.py": "ingest: the character's tables (sessions, levels, route, gear, quests) the "
+                                        "build fills",
+    "wowstats/analysis/prep/gold.py": "ingest: the gold and auction tables the build fills",
+    "wowstats/analysis/prep/fields.py": "ingest: the tables the build fills from the records' extra fields",
+    "wowstats/analysis/prep/fights.py": "ingest: the fight tables the build fills",
+    "wowstats/analysis/prep/dungeons.py": "ingest: the lockout, attunement and dungeon trip tables the build fills",
+    "wowstats/analysis/prep/advice.py": "ingest: the gear advice tables the build fills",
     "wowstats/analysis/state.py": "ingest, called by prep.build: writes the state history's prep tables and "
                                   "reads prep's records, sessions and timeline to place each change",
     "wowstats/analysis/duck.py": "the DuckDB mirror of the prep and the read-only runner (play_sql and the "

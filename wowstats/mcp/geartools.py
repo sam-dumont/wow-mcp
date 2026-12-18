@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import contextlib
 
+import wowstats.mcp.reads as R
 from wowstats import (
     gearexport,
 )
 from wowstats.analysis import copies, prep, semantic
 from wowstats.gear import gear_args
-from wowstats.mcp import reads as R
 from wowstats.mcp.common import Ctx, ToolError, limit_arg, truthy
 from wowstats.mcp.reads import copy_of
 from wowstats.money import price_text

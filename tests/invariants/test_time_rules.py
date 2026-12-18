@@ -129,8 +129,8 @@ def _local(y, m, d, h=0, mi=0, s=0) -> float:
 
 @pytest.fixture
 def brussels(monkeypatch):
-    monkeypatch.setattr(prep, "TZ", BXL)
-    monkeypatch.setattr(prep, "TZ_NAME", "Europe/Brussels")
+    monkeypatch.setattr(prep.base, "TZ", BXL)
+    monkeypatch.setattr(prep.base, "TZ_NAME", "Europe/Brussels")
 
 
 @pytest.mark.parametrize("day", [(3, 29), (10, 25), (11, 3)], ids=["dst-spring", "dst-autumn", "plain"])

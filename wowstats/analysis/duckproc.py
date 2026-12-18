@@ -249,7 +249,7 @@ class Worker:
         # tables (semantic.prepare's answer): the child creates them as they
         # are instead of compiling them again at every start. None: it compiles.
         self.views = views
-        self.tz = prep.TZ_NAME
+        self.tz = prep.base.TZ_NAME
         self.lock = threading.Lock()
         self.starts = 0
         self._cell: list = [None]

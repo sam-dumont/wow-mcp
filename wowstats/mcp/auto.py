@@ -104,6 +104,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
+import wowstats.mcp.tools as T
 from wowstats import coverage, missing
 from wowstats.analysis import (
     drive,
@@ -120,7 +121,6 @@ from wowstats.analysis import (
     writing,
 )
 from wowstats.mcp import context
-from wowstats.mcp import tools as T
 from wowstats.mcp.analysistools import CLIENT_ONLY
 from wowstats.stores import SESSION_BUCKETS, SourceError, opt_num, parse_t, split_sessions
 

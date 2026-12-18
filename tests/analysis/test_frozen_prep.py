@@ -142,7 +142,7 @@ def test_rows_an_update_reaches_in_the_piece_are_compared(rows, monkeypatch):
         real(db)
         db.execute("UPDATE records SET xp_reward = COALESCE(xp_reward, 0) + 1 WHERE rec_id = (SELECT MIN(rec_id) FROM records)")
 
-    monkeypatch.setattr(prep, "_dungeon_quest_marks", marks)
+    monkeypatch.setattr(prep.dungeons, "_dungeon_quest_marks", marks)
     known = duck.STATS["mirrors_known"]
     got = built(rows)
     assert duck.STATS["mirrors_known"] == known + 1

@@ -25,10 +25,9 @@ import operator
 import re
 from dataclasses import replace
 
+import wowstats.mcp.common as C
+import wowstats.mcp.reads as R
 from wowstats.plan import store
-
-from . import common as C
-from . import reads as R
 
 SELF = "check_plan"
 # Unit conversions an operand may use without a source: minutes and seconds

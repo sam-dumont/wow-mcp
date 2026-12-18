@@ -1385,7 +1385,7 @@ SCHEDULE_FILE = "recheck.json"
 def due(env: dict, last_at: str | None, now: datetime | None = None) -> bool:
     """Nightly: once a local day, from ANALYSIS_HOUR on (local time, WOW_TIMEZONE);
     never run before: at once."""
-    from .prep import TZ
+    from .prep.base import TZ
 
     now = tb.local(now or datetime.now(UTC), TZ)
     if not last_at:
@@ -1403,7 +1403,7 @@ def refresh_policy(env: dict) -> dict:
     """How the kept findings stay current, for the page and play_analysis:
     when the deterministic recheck runs, what it does, and when it last ran
     for this person (their state folder's recheck.json)."""
-    from .prep import TZ
+    from .prep.base import TZ
 
     hour = int(env.get("ANALYSIS_HOUR", "4"))
     last = {}

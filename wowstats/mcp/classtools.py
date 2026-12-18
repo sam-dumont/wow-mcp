@@ -5,14 +5,14 @@ and Forever's own trainer and talent data, every statement with its source.
 
 from __future__ import annotations
 
+import wowstats.mcp.common as C
+import wowstats.mcp.reads as R
+import wowstats.mcp.tools as T
 from wowstats import balance, classguide, classmeta, news, wowsims
 from wowstats.stores import opt_num
 
 from .. import fightmix
 from ..stores import SNAPSHOT_SORT, newest, pick_sheet, sheet_rows
-from . import common as C
-from . import reads as R
-from . import tools as T
 from .store import parse_t
 
 CHAR = C.CHAR

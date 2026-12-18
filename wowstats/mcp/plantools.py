@@ -21,6 +21,12 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 
+import wowstats.mcp.coachtools as CO
+import wowstats.mcp.common as C
+import wowstats.mcp.geartools as GT
+import wowstats.mcp.markettools as MT
+import wowstats.mcp.reads as R
+import wowstats.mcp.tools as T
 from wowstats import analysis, balance, forever, holdings, news, options, plan, pvpguide, trainers
 from wowstats import gear as gearmod
 from wowstats.analysis import kb, routeadvice
@@ -33,12 +39,6 @@ from wowstats.plan import estimate as E
 from wowstats.plan import price, store, write
 from wowstats.stores import opt_num
 
-from . import coachtools as CO
-from . import common as C
-from . import geartools as GT
-from . import markettools as MT
-from . import reads as R
-from . import tools as T
 from .store import SourceError
 
 CHAR = C.CHAR

@@ -11,11 +11,10 @@ open quests and the quests it has done.
 
 from __future__ import annotations
 
+import wowstats.mcp.common as C
+import wowstats.mcp.reads as R
 from wowstats import forever
 from wowstats import questplaces as QP
-
-from . import common as C
-from . import reads as R
 
 MAX = 20
 

@@ -14,6 +14,10 @@ from __future__ import annotations
 
 import time
 
+import wowstats.mcp.coachtools as CO
+import wowstats.mcp.common as C
+import wowstats.mcp.geartools as GT
+import wowstats.mcp.reads as R
 from wowstats import (
     ahshared,
     ahsource,
@@ -35,10 +39,6 @@ from wowstats.gear import gear_args
 from wowstats.money import price_text
 from wowstats.plan.facts import card_lookup
 
-from . import coachtools as CO
-from . import common as C
-from . import geartools as GT
-from . import reads as R
 from .store import SourceError, lq
 
 MAX_GEAR = 8

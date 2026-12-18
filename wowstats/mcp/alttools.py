@@ -6,6 +6,7 @@ character's does (tools.call), and says what stays unknown."""
 
 from __future__ import annotations
 
+import wowstats.mcp.common as C
 from wowstats import alt as A
 from wowstats import crafting, farm, options, profcaps
 from wowstats import gear as G
@@ -15,8 +16,6 @@ from wowstats.options import horizon
 from wowstats.plan import dungeonview as D
 from wowstats.plan import vsguide as V
 from wowstats.stores import opt_num
-
-from . import common as C
 
 TOOLS = frozenset({"character_summary", "professions", "plan_session", "gear"})
 

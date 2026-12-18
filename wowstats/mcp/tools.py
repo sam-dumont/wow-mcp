@@ -25,6 +25,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
+import wowstats.mcp.reads as R
 from wowstats import (
     answerdeps,
     balance,
@@ -39,7 +40,6 @@ from wowstats import (
 from wowstats.analysis import copies, drive
 from wowstats.analysis.drive import lane_rules
 from wowstats.analysis.semantic import Metrics
-from wowstats.mcp import reads as R
 from wowstats.mcp.chartools import (
     SHORT_SESSION_WHY,
     SUMMARY_ROW,
