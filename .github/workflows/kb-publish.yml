@@ -1,7 +1,7 @@
 # The knowledge base file on GHCR (docs/kb.md, "Where the KB lives"). The KB is one SQLite file
 # (wowstats/kb), not in git: data/kb.lock pins its base and data/kb-changes/*.jsonl are the changes landed
 # since (one per KB pull request). When either moves on main, this builds the file they give
-# (`python -m wowstats.kb materialize`) and pushes it to ghcr.io/sam-dumont/wow-mcp-kb as a one-layer OCI
+# (`python -m wowstats.kb materialize`) and pushes it to the KB package (wowstats/project.py) as a one-layer OCI
 # artifact, tagged by its content hash (content-<16 hex>) and the day. The weekly fold (kb-refresh's export
 # mode, `python -m wowstats.kb compact`) then pins that file by its manifest digest and drops the change
 # files. The same content is pushed once: a tag already there is left as it is.
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -49,7 +49,7 @@ jobs:
           set -eu
           content=$(python3 -m wowstats.kb hash)
           tag="content-${content:0:16}"
-          have=$(python3 -c "import sys; from wowstats.kb import publish; print(publish.resolve('ghcr.io/sam-dumont/wow-mcp-kb', sys.argv[1]) or '')" "$tag")
+          have=$(python3 -m wowstats.kb resolve --tag "$tag")
           if [ -n "$have" ]; then
             echo "::notice title=kb-publish::$tag is there already ($have)"
             exit 0

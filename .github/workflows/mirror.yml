@@ -1,23 +1,25 @@
-# Mirror main to the private CI repository, sam-dumont/wow-mcp-ci, where the
-# jobs that hold credentials run (docs/development.md, "The CI mirror"):
-# the knowledge base's refresh with its Anthropic federation (kb-refresh.yaml),
-# started on time by the owner's scheduler. Their output comes back here as
-# pull requests, opened by the CI GitHub App so they pass the same checks as
-# any other.
+# Mirror main to the repository the KB jobs run in (repository variable
+# KB_JOBS_REPOSITORY, owner/name), where the jobs that hold credentials run
+# (docs/development.md): the knowledge base's refresh with its Anthropic
+# federation (kb-refresh.yaml), dispatched on time from outside. Their output
+# comes back here as pull requests, opened by the CI GitHub App so they pass
+# the same checks as any other.
 #
 # Triggers: a push to main, or a dispatch for a branch. NEVER pull_request:
-# a fork's code must never reach the mirror's credentials.
+# a fork's code must never reach that repository's credentials.
 #
-# The force-push overwrites the mirror's main: nothing is ever committed
-# there, private or not. Secrets live in the mirror's settings; real data in
-# the owner's stores. The App's key, here and there, is in the environment
-# main-only, which only main can deploy to: a branch pushed to the mirror
-# carries its own workflow files, and they must not reach the key.
+# The force-push overwrites its main: nothing is ever committed there,
+# private or not. Secrets live in its settings; real data in the owner's
+# stores. The App's key, here and there, is in the environment main-only,
+# which only main can deploy to: a pushed branch carries its own workflow
+# files, and they must not reach the key.
 #
-# Every other workflow's jobs carry `github.repository_id == '1464458020'`
+# Every other workflow's jobs carry `github.repository == vars.PUBLIC_REPOSITORY`
 # (this repository), so the push brings them along without running them
-# there; kb-refresh.yaml's job carries the mirror's id, 1465633168, so it runs
-# nowhere else. tests/test_workflow_guard.py fails on an unguarded job.
+# there; kb-refresh.yaml's jobs carry `github.repository ==
+# vars.KB_JOBS_REPOSITORY`, so they run nowhere else. A fork has neither
+# variable set to its own name, so it runs neither.
+# tests/test_workflow_guard.py fails on an unguarded job.
 name: mirror
 
 on:
@@ -41,7 +43,7 @@ concurrency:
 
 jobs:
   mirror:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     environment: main-only
     timeout-minutes: 10
@@ -72,6 +74,17 @@ jobs:
           git fetch -q origin "refs/heads/$BRANCH"
           echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+      - name: The KB jobs' repository
+        id: dest
+        env:
+          DEST: ${{ vars.KB_JOBS_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          case "$DEST" in
+            "$GITHUB_REPOSITORY_OWNER"/?*) ;;
+            *) echo "::error::KB_JOBS_REPOSITORY must be owner/name under $GITHUB_REPOSITORY_OWNER"; exit 1 ;;
+          esac
+          echo "name=${DEST#*/}" >> "$GITHUB_OUTPUT"
       - name: Mint a token for the mirror
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -79,7 +92,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp-ci
+          repositories: ${{ steps.dest.outputs.name }}
           # workflows: the push carries workflow files; pull-requests: the
           # mirror's bot PRs, closed below.
           permission-contents: write
@@ -90,9 +103,10 @@ jobs:
           TOKEN: ${{ steps.token.outputs.token }}
           BRANCH: ${{ steps.target.outputs.branch }}
           SHA: ${{ steps.target.outputs.sha }}
+          DEST: ${{ vars.KB_JOBS_REPOSITORY }}
         run: |
           set -euo pipefail
-          mirror=https://github.com/sam-dumont/wow-mcp-ci.git
+          mirror="https://github.com/$DEST.git"
           git remote add mirror "$mirror"
           # A header scoped to the mirror's URL keeps the token out of the
           # remote URL, and so out of the logs.
@@ -111,9 +125,10 @@ jobs:
       - name: Close the mirror's bot PRs
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          DEST: ${{ vars.KB_JOBS_REPOSITORY }}
         run: |
-          for n in $(gh api "repos/sam-dumont/wow-mcp-ci/pulls?state=open&per_page=100" \
+          for n in $(gh api "repos/$DEST/pulls?state=open&per_page=100" \
                        --jq '.[] | select(.user.login == "dependabot[bot]") | .number'); do
-            gh pr close "$n" -R sam-dumont/wow-mcp-ci \
-              -c "CI mirror: main is force-pushed from sam-dumont/wow-mcp, where dependency updates land."
+            gh pr close "$n" -R "$DEST" \
+              -c "main is force-pushed from $GITHUB_REPOSITORY, where dependency updates land."
           done

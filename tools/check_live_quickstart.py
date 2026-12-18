@@ -33,7 +33,7 @@ REAL = re.compile(r"ghcr\.io/[a-z0-9_.-]+/wow-mcp:[^@\s]+@sha256:[0-9a-f]{64}")
 
 
 def site_url() -> str:
-    """https://<owner>.github.io/<repo>/, from wowstats.SOURCE_URL."""
+    """https://<owner>.github.io/<repo>/, from wowstats/project.py's REPO."""
     owner, repo = docs_values._repo(docs_values.ROOT).split("/")
     return f"https://{owner.lower()}.github.io/{repo}/"
 

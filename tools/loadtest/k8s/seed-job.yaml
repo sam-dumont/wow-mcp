@@ -14,7 +14,7 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
-      nodeSelector: {topology.kubernetes.io/region: dedibox}
+      nodeSelector: {"__POOL_KEY__": "__POOL_VALUE__"}  # POOL (launch.sh)
       affinity:  # off the server's node: its memory is the run's
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -34,7 +34,7 @@ spec:
             - |
               import io, os, tarfile, urllib.request
               ref = os.environ["REF"]
-              data = urllib.request.urlopen(f"https://codeload.github.com/sam-dumont/wow-mcp/tar.gz/{ref}", timeout=120).read()
+              data = urllib.request.urlopen(f"https://codeload.github.com/__REPO__/tar.gz/{ref}", timeout=120).read()
               with tarfile.open(fileobj=io.BytesIO(data)) as t:
                   members = []
                   for m in t.getmembers():

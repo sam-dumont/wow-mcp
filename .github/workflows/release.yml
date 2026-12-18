@@ -83,9 +83,9 @@
 # auto-merge went through before ci.yml's real `test` finished (PR #202,
 # 2026-11-23). Hence `ci`, not `test`, for the ci.yml call below.
 #
-# Every job carries `github.repository_id == '1464458020'` (this
-# repository): mirror.yml force-pushes main to the private CI mirror, and
-# nothing here may run there (tests/test_workflow_guard.py).
+# Every job carries `github.repository == vars.PUBLIC_REPOSITORY` (this
+# repository): mirror.yml force-pushes main to the KB jobs' repository, and
+# nothing here may run there or in a fork (tests/test_workflow_guard.py).
 name: release
 on:
   workflow_dispatch:
@@ -116,6 +116,7 @@ on:
       - tools/release/**
 
 env:
+  # The names after the registry namespace: wowstats/project.py's IMAGE and RENDER_IMAGE say the same.
   IMAGE_NAME: wow-mcp
   RENDER_IMAGE_NAME: wow-mcp-render
   PUBLIC: ${{ github.event.repository.visibility == 'public' }}
@@ -135,7 +136,7 @@ concurrency:
 
 jobs:
   plan:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -228,7 +229,7 @@ jobs:
   # (tools/release/ci_reuse.py): green=true skips it; a full run that failed
   # stops the release here.
   reuse:
-    if: github.repository_id == '1464458020' && github.event_name == 'workflow_dispatch'
+    if: github.repository == vars.PUBLIC_REPOSITORY && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     # A full run takes about 15 minutes; ci_reuse waits up to 40 for one.
     timeout-minutes: 45
@@ -253,7 +254,7 @@ jobs:
 
   ci:
     needs: reuse
-    if: github.repository_id == '1464458020' && github.event_name != 'pull_request' && needs.reuse.outputs.green != 'true'
+    if: github.repository == vars.PUBLIC_REPOSITORY && github.event_name != 'pull_request' && needs.reuse.outputs.green != 'true'
     uses: ./.github/workflows/ci.yml
     # ci.yml's image job logs in to dhi.io with these, and needs no other.
     secrets:
@@ -268,7 +269,7 @@ jobs:
   # timeout, and the job a hard one.
   browser:
     needs: plan
-    if: github.repository_id == '1464458020' && github.event_name != 'pull_request'
+    if: github.repository == vars.PUBLIC_REPOSITORY && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -349,7 +350,7 @@ jobs:
   sign:
     needs: [plan, reuse, ci, browser]
     # ci skipped counts only when reuse found ci.yml green in full on this commit.
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.plan.result == 'success' && needs.browser.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.reuse.outputs.green == 'true')) && needs.plan.outputs.mode == 'prepare' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.plan.result == 'success' && needs.browser.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.reuse.outputs.green == 'true')) && needs.plan.outputs.mode == 'prepare' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: shipper-signing
@@ -390,7 +391,7 @@ jobs:
   # from it while land waits for the merge.
   prepare:
     needs: [plan, ci, browser, sign]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.sign.result == 'success' }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: main-only
     timeout-minutes: 10
@@ -470,7 +471,7 @@ jobs:
   # release commit itself, the tree this run checked and build built.
   land:
     needs: [plan, prepare]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.prepare.result == 'success' }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     # The PR's checks take about 5 minutes (CodeQL, the gate's lint).
     timeout-minutes: 60
@@ -525,7 +526,7 @@ jobs:
     # already carries its version). A fork's pull request can't read the
     # dhi.io credentials the main image's base needs (ci.yml's image-fork job
     # says so on that run): no dry run there.
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.plan.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && (github.event_name == 'pull_request' || needs.reuse.outputs.green == 'true'))) && (needs.browser.result == 'success' || github.event_name == 'pull_request') && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.plan.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && (github.event_name == 'pull_request' || needs.reuse.outputs.green == 'true'))) && (needs.browser.result == 'success' || github.event_name == 'pull_request') && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     name: build (${{ matrix.target }}, ${{ matrix.arch }})
     strategy:
       fail-fast: true
@@ -648,7 +649,7 @@ jobs:
   # tree that already carries its version).
   merge:
     needs: [plan, prepare, land, build]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.build.result == 'success' && (needs.land.result == 'success' || (needs.prepare.result == 'skipped' && (needs.plan.outputs.mode == 'tag' || github.event_name != 'workflow_dispatch' || inputs.dry_run))) }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.build.result == 'success' && (needs.land.result == 'success' || (needs.prepare.result == 'skipped' && (needs.plan.outputs.mode == 'tag' || github.event_name != 'workflow_dispatch' || inputs.dry_run))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -848,7 +849,7 @@ jobs:
   # The point of no return, once both images are pushed, checked and signed.
   publish:
     needs: [plan, land, merge]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.merge.result == 'success' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.merge.result == 'success' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
     runs-on: ubuntu-24.04
     # The tag is made with the CI App's token: the `release tags` ruleset
     # lets only that App create a v* tag (docs/development.md, "Releasing").
@@ -932,7 +933,7 @@ jobs:
   # the same reason: GITHUB_TOKEN's release event starts no workflow).
   pages:
     needs: [plan, publish]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.publish.result == 'success' }}
+    if: ${{ github.repository == vars.PUBLIC_REPOSITORY && !cancelled() && needs.publish.result == 'success' }}
     uses: ./.github/workflows/pages.yml
     with:
       ref: ${{ needs.plan.outputs.tag }}

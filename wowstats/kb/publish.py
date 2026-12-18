@@ -3,13 +3,12 @@ published files on GHCR.
 
 data/kb.lock names the base, the way an image is pinned:
 
-- {"oci": "ghcr.io/sam-dumont/wow-mcp-kb", "tag": ..., "digest": "sha256:...", "content": ...}: a file
+- {"oci": "<registry>/wow-mcp-kb" (wowstats/project.py), "tag": ..., "digest": "sha256:...", "content": ...}: a file
   published by .github/workflows/kb-publish.yml, pulled by its manifest digest (anonymous: the package is
   public), its layer checked against the manifest and its content against `content` (store.content_hash);
-- {"file": "<path>", "content": ...}: a KB file on disk (offline work, a fork's own base);
-- {"git": "<commit>", "content": ...}: the migration's starting point, the last commit whose data/kb was
-  still JSON files (with data/kb-embeddings.bin), read with `git show`, until the first published file is
-  pinned.
+- {"file": "<path>", "content": ...}: a KB file on disk (offline work, a fork's own base).
+
+Neither needs the repository's history: a clone of one commit builds the same file.
 
 Then every data/kb-changes/*.jsonl is applied in name order: a KB pull request adds one (its rows put and
 deleted, readable in review), the weekly export folds them into a new pinned base and removes them
@@ -32,6 +31,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from wowstats import project
 from wowstats.filelock import lock_fd
 
 from . import store
@@ -39,8 +39,7 @@ from . import store
 ROOT = Path(__file__).resolve().parents[2]
 LOCK = ROOT / "data" / "kb.lock"
 CHANGES = ROOT / "data" / "kb-changes"
-REGISTRY = "ghcr.io"
-REPOSITORY = "sam-dumont/wow-mcp-kb"
+REGISTRY, _, REPOSITORY = project.KB_PACKAGE.partition("/")  # ghcr.io, owner/wow-mcp-kb
 MEDIA = "application/vnd.wow-mcp.kb.sqlite.v1"
 CONFIG = "application/vnd.wow-mcp.kb.config.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
@@ -114,8 +113,7 @@ def _materialize(out: Path, lock_path: Path, changes_dir: Path, force: bool) -> 
         shutil.copy(base["file"], tmp)
         db = store.connect(tmp)
     else:
-        db = store.connect(tmp)
-        from_git(db, base["git"], base.get("kb", "data/kb"), base.get("vectors", "data/kb-embeddings.bin"))
+        raise ValueError(f"data/kb.lock: the base names neither an OCI digest nor a file: {sorted(base)}")
     got = store.content_hash(db)
     if lk.get("content") and got != lk["content"]:
         db.close()
@@ -221,29 +219,6 @@ class _quiet_connect:
     def __exit__(self, *a):
         if self.db is not None:
             self.db.close()
-
-
-def from_git(db, commit: str, kb_dir: str, vectors: str) -> None:
-    """The migration's base: data/kb and data/kb-embeddings.bin as they were at `commit`."""
-    with _held(Path(__file__).resolve().parent / ".kb.sqlite.fetch.lock"):  # one fetch per checkout at a time
-        if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{commit}^{{commit}}"],
-                          capture_output=True).returncode != 0:
-            subprocess.run(["git", "-C", str(ROOT), "fetch", "--quiet", "--depth", "1", "origin", commit],
-                           check=True)
-    with tempfile.TemporaryDirectory() as t:
-        tree = Path(t)
-        files = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", commit, kb_dir],
-                               check=True, capture_output=True, text=True).stdout.split()
-        for f in files:
-            p = tree / Path(f).relative_to(kb_dir)
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{f}"], check=True,
-                                         capture_output=True).stdout)
-        store.from_tree(db, tree)
-        raw = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{vectors}"], check=True,
-                             capture_output=True).stdout
-    store.put_vectors(db, read_vector_file(raw))
-    db.commit()
 
 
 def read_vector_file(raw: bytes) -> dict[str, bytes]:
@@ -355,7 +330,7 @@ def push(ref: str, tags: list[str], db_path: Path, content: str, secret: str) ->
         "config": {"mediaType": CONFIG, "digest": blob(config), "size": len(config)},
         "layers": [{"mediaType": MEDIA, "digest": blob(data), "size": len(data),
                     "annotations": {"org.opencontainers.image.title": "kb.sqlite"}}],
-        "annotations": {"org.opencontainers.image.source": "https://github.com/sam-dumont/wow-mcp",
+        "annotations": {"org.opencontainers.image.source": project.SOURCE_URL,
                         "org.opencontainers.image.licenses": "GPL-3.0-only",
                         "org.opencontainers.image.description": f"wow-mcp knowledge base, content {content}"},
     }).encode()
@@ -369,20 +344,12 @@ def push(ref: str, tags: list[str], db_path: Path, content: str, secret: str) ->
 
 
 def compact(db_path: Path, ref: str, tag: str, digest: str, content: str, lock_path: Path = LOCK,
-            changes_dir: Path = CHANGES, export: Path | None = None) -> dict:
-    """The weekly fold: the lock pins the published file holding every pending change, the change files go, and
-    the readable export (one snapshot) is rewritten from that file."""
+            changes_dir: Path = CHANGES) -> dict:
+    """The weekly fold: the lock pins the published file holding every pending change, and the change files go."""
     db = store.connect(db_path, readonly=True)
     try:
         if store.content_hash(db) != content:
             raise ValueError(f"{db_path} doesn't hold content {content}")
-        if export is not None:
-            readme = (export / "README.md").read_bytes() if (export / "README.md").is_file() else None
-            if export.exists():
-                shutil.rmtree(export)
-            store.to_tree(db, export)
-            if readme is not None:
-                (export / "README.md").write_bytes(readme)
     finally:
         db.close()
     lk = lock(lock_path)

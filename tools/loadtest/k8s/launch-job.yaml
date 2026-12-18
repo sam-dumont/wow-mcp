@@ -2,7 +2,7 @@
 # Job, so its pod has a controller and can be rescheduled like the test's
 # other pods. It fetches k8s/launch.sh at REF and runs it as the `launcher`
 # serviceaccount (admin in the namespace). Its settings come from the
-# wow-loadtest-launch ConfigMap: IMAGE and NODE (required), REF, ACCOUNTS,
+# wow-loadtest-launch ConfigMap: IMAGE and NODE (required), REF, REPO, POOL, ACCOUNTS,
 # LEVELS, DURATION, WORKLOADS, REPEATS, LARGE, EXCLUDE, END_DAY, DEADLINE
 # (launch.sh says what each does). Its log ends with the driver's report.
 apiVersion: batch/v1
@@ -31,7 +31,7 @@ spec:
           command: ["sh", "-c"]
           args:
             - >-
-              wget -qO /tmp/launch.sh "https://raw.githubusercontent.com/sam-dumont/wow-mcp/${REF:-main}/tools/loadtest/k8s/launch.sh"
+              wget -qO /tmp/launch.sh "https://raw.githubusercontent.com/${REPO:-sam-dumont/wow-mcp}/${REF:-main}/tools/loadtest/k8s/launch.sh"
               && exec sh /tmp/launch.sh
           env: [{name: HOME, value: /tmp}]
           envFrom: [{configMapRef: {name: wow-loadtest-launch}}]

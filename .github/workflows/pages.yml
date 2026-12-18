@@ -89,7 +89,7 @@ jobs:
   # Whether the repository is public. A scheduled run's event carries no
   # repository, so github.event.repository.private can't answer there.
   visibility:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -111,7 +111,7 @@ jobs:
   # build). Without the demo the site is built for its own checks and not
   # published: the live site keeps the demo it has.
   changes:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -160,7 +160,7 @@ jobs:
     needs: [visibility, changes]
     # A private repository builds on pushes and pull requests (the preview),
     # not every day.
-    if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
+    if: github.repository == vars.PUBLIC_REPOSITORY && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -226,7 +226,7 @@ jobs:
   # (Chromium's and WebKit's), where one job ran all 84 in about 12 minutes.
   demo-check:
     needs: [changes, demo]
-    if: github.repository_id == '1464458020' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
+    if: github.repository == vars.PUBLIC_REPOSITORY && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -292,7 +292,7 @@ jobs:
   # exercises the full Compose kit.
   local-demo-check:
     needs: [visibility, changes]
-    if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
+    if: github.repository == vars.PUBLIC_REPOSITORY && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -357,7 +357,7 @@ jobs:
     # A private repository builds on pushes and pull requests (the preview),
     # not every day. The demo job is skipped when the change doesn't reach
     # the demo: the site is built without it.
-    if: ${{ !cancelled() && github.repository_id == '1464458020' && needs.visibility.result == 'success' && needs.changes.result == 'success' && (needs.demo.result == 'success' || needs.demo.result == 'skipped') && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') }}
+    if: ${{ !cancelled() && github.repository == vars.PUBLIC_REPOSITORY && needs.visibility.result == 'success' && needs.changes.result == 'success' && (needs.demo.result == 'success' || needs.demo.result == 'skipped') && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -457,7 +457,7 @@ jobs:
     needs: [visibility, build, demo-check, local-demo-check]
     # Public repositories only (see the top). Pushes and manual runs read the
     # event's own flag; a scheduled run, which has none, the visibility job's.
-    if: github.repository_id == '1464458020' && needs.build.outputs.publish == 'true'
+    if: github.repository == vars.PUBLIC_REPOSITORY && needs.build.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -481,7 +481,7 @@ jobs:
   # Pages caches a page up to 10 minutes, so it retries for 15.
   live-check:
     needs: [build, deploy]
-    if: github.repository_id == '1464458020' && needs.build.outputs.publish == 'true'
+    if: github.repository == vars.PUBLIC_REPOSITORY && needs.build.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

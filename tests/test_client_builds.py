@@ -124,8 +124,8 @@ def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
 
 def test_every_file_naming_a_build_is_classified():
     """A new file with client tables joins CLIENT (or OTHER, with its reason): none slips past the check."""
-    named = {str(p.relative_to(DATA)) for p in DATA.rglob("*.json") if p.relative_to(DATA).parts[0] != "kb-export"
-             and re.search(r'"wowf"|\b1\.60\.1\.\d{5}\b', p.read_text(encoding="utf-8", errors="replace"))}
+    named = {str(p.relative_to(DATA)) for p in DATA.rglob("*.json")
+             if re.search(r'"wowf"|\b1\.60\.1\.\d{5}\b', p.read_text(encoding="utf-8", errors="replace"))}
     assert named - DAILY.keys() - CACHE - OTHER.keys() == set()
 
 

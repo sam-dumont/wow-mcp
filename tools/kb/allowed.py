@@ -28,8 +28,8 @@ job runs writes only into it. Two kinds of entry:
   - forum-staff.json: new post numbers only, verified directly against
     the numbered post on the Blizzard forum.
   Only the weekly `export` mode folds the changes into a new pin: it may
-  change data/kb.lock, delete change files and rewrite the readable export
-  (data/kb-export/); tools/kb/apply.py checks that the fold changes nothing.
+  change data/kb.lock and delete change files; tools/kb/apply.py checks
+  that the fold changes nothing.
 - LINES: files that are code, docs or pins, where the job only moves a
   version. Each changed line must match the file's pattern before and
   after, and differ only in the pattern's version group(s); a line added,
@@ -147,7 +147,6 @@ KB_CHANGES = "data/kb-changes/"
 # A run's own changes file: data/kb-changes/<day>-<mode>-<run id>.jsonl (wowstats.kb.publish.run_changes_path).
 KB_CHANGES_FILE = re.compile(r"data/kb-changes/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.jsonl")
 KB_LOCK = "data/kb.lock"
-KB_EXPORT = "data/kb-export/"  # the readable snapshot the weekly export rewrites (nothing reads it)
 EXPORT_MODE = "export"
 CHANGES_CAP = 16 << 20  # bytes of one changes file (tools/kb/apply.py FILE_CAP)
 VECTOR_KEY = re.compile(r"[0-9a-f]{40}")  # wowstats.analysis.embed.key_of: the SHA-1 of the text embedded
@@ -172,8 +171,8 @@ def is_changes(path: str) -> bool:
 
 
 def is_export(path: str) -> bool:
-    """What only the weekly export mode writes: the pin, and the readable snapshot."""
-    return path == KB_LOCK or (path.startswith(KB_EXPORT) and ".." not in path.split("/"))
+    """What only the weekly export mode writes: the pin."""
+    return path == KB_LOCK
 
 
 def kb_document(name: str) -> bool:

@@ -25,9 +25,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from wowstats import project  # noqa: E402 - stdlib only, like this file
 from wowstats.text import invisible  # noqa: E402 - stdlib only, like this file
 
-UA = "wow-stats-kb-watch (+https://github.com/sam-dumont/wow-mcp)"
+UA = f"wow-stats-kb-watch (+{project.SOURCE_URL})"
 TIMEOUT = 30
 
 
@@ -207,7 +208,7 @@ def remembered(path: str | None) -> dict[str, str]:
 
 def repo() -> str | None:
     """The repository the job's branch, PRs and issues go to: KB_REPO when the
-    job runs in the CI mirror (.github/workflows/kb-refresh.yaml), else the
+    job runs in the KB jobs' repository (.github/workflows/kb-refresh.yaml), else the
     one it runs in."""
     return os.environ.get("KB_REPO") or os.environ.get("GITHUB_REPOSITORY")
 

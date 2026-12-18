@@ -1,6 +1,6 @@
 # The knowledge base's refresh job (docs/kb.md, "The refresh job"). It runs
-# in the private CI mirror, sam-dumont/wow-mcp-ci (mirror.yml), never in the
-# public repository: the job's `if:` carries the mirror's repository id.
+# in the repository mirror.yml pushes to (variable KB_JOBS_REPOSITORY), never
+# in the public one (variable PUBLIC_REPOSITORY): each job's `if:` names it.
 # Everything it writes (the branch, the PR, the issues) goes to the public
 # repository, KB_REPO below, through the CI GitHub App's token (variable
 # CI_APP_CLIENT_ID, secret CI_APP_PRIVATE_KEY in the mirror's environment
@@ -89,8 +89,8 @@
 # - export (weekly, no model): the weekly fold. Main's KB is materialized,
 #   its content hash looked up among the files kb-publish.yml published
 #   (tag content-<hash16>); when it is there, `python -m wowstats.kb compact`
-#   pins it in data/kb.lock, removes the change files it holds and rewrites
-#   the readable export (data/kb-export/), and the PR lands like the others
+#   pins it in data/kb.lock and removes the change files it holds, and the
+#   PR lands like the others
 #   (tools/kb/apply.py checks that the new pin and the changes left give
 #   main's KB back). Not published yet: a notice, no PR.
 #
@@ -125,24 +125,23 @@
 # change that conflicts with a main that moved is made again by the next
 # watch run, never in `land`: making it again runs Polestar's code.
 # The run ends red unless its PR merged: a refusal, a failed required check,
-# a conflict, or no merge within 45 minutes. The
-# scheduler waits for the run and alerts on red,
-# so a stuck PR reaches the owner. A PR an earlier
+# a conflict, or no merge within 45 minutes. Whatever
+# dispatched the run waits for it and alerts on red,
+# so a stuck PR reaches a person. A PR an earlier
 # run left open never holds a run back: every run does its work from main,
 # closes the earlier PR of its mode (a comment names the new one) and opens
 # its own; a PR a person pushed to stays open for them and the run pushes to
 # a new branch next to it (tools/kb/land.py).
 #
 # Manual only: no `schedule:`, since GitHub's cron runs hours late or not at
-# all. The owner's scheduler dispatches it on time (watch daily, review
-# Mondays, sweep on the 2nd); a fork dispatches it from its own scheduler
-# (docs/kb.md).
+# all. It is dispatched on time from outside (watch daily, review
+# Mondays, sweep on the 2nd); a fork dispatches it its own way (docs/kb.md).
 #
 # The model pass has no API key: GitHub's OIDC token is exchanged for a
 # short-lived Anthropic token (Workload Identity Federation), and the
-# federation rule only accepts workflow_dispatch runs of the mirror on main
-# (subject repo:sam-dumont@6107797/wow-mcp-ci@1465633168:ref:refs/heads/main:
-# GitHub issues immutable subjects here).
+# federation rule only accepts workflow_dispatch runs of KB_JOBS_REPOSITORY
+# on main (the rule's subject lives in the federation settings, with the
+# ANTHROPIC_* variables).
 # Without the ANTHROPIC_* repository variables (a fork, say) the model passes
 # skip with a notice and their change kind keeps its issue; watch and sweep
 # need none of it. It runs here, never on the server or in the image (the
@@ -175,7 +174,7 @@ jobs:
   # What earlier runs left open, before this run's own work (header,
   # tools/kb/reconcile.py). Only main's code runs here: no lane, no export.
   reconcile:
-    if: github.repository_id == '1465633168' && (github.ref == 'refs/heads/main')
+    if: github.repository == vars.KB_JOBS_REPOSITORY && (github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     environment: main-only
     # Up to 45 minutes with the open PRs.
@@ -183,15 +182,15 @@ jobs:
     permissions:
       contents: read
     env:
-      KB_REPO: sam-dumont/wow-mcp
-      GH_REPO: sam-dumont/wow-mcp
+      KB_REPO: ${{ vars.PUBLIC_REPOSITORY }}
+      GH_REPO: ${{ vars.PUBLIC_REPOSITORY }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sam-dumont/wow-mcp
+          repository: ${{ vars.PUBLIC_REPOSITORY }}
           ref: main
           persist-credentials: false
           fetch-depth: 0
@@ -213,7 +212,7 @@ jobs:
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
+          owner: ${{ github.repository_owner }}
           repositories: wow-mcp
           permission-contents: write
           permission-issues: write
@@ -230,7 +229,7 @@ jobs:
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
+          owner: ${{ github.repository_owner }}
           repositories: wow-mcp
           permission-contents: write
           permission-issues: write
@@ -250,7 +249,7 @@ jobs:
   # Everything it hands over is one artifact that `land` checks as data.
   build:
     needs: reconcile
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'watch'
+    if: always() && github.repository == vars.KB_JOBS_REPOSITORY && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'watch'
     runs-on: ubuntu-24.04
     # A Polestar bump adds a 450 MB clone and the exports; the daily rebuild
     # took 13 minutes on 2026-11-26.
@@ -260,15 +259,15 @@ jobs:
     env:
       MODE: watch
       BRANCH: kb-watch
-      KB_REPO: sam-dumont/wow-mcp
-      GH_REPO: sam-dumont/wow-mcp
+      KB_REPO: ${{ vars.PUBLIC_REPOSITORY }}
+      GH_REPO: ${{ vars.PUBLIC_REPOSITORY }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sam-dumont/wow-mcp
+          repository: ${{ vars.PUBLIC_REPOSITORY }}
           ref: main
           persist-credentials: false
           fetch-depth: 0
@@ -361,7 +360,7 @@ jobs:
   run:
     needs: reconcile
     # After reconcile, red or not: what this run does is its own.
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode != 'export'
+    if: always() && github.repository == vars.KB_JOBS_REPOSITORY && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode != 'export'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -397,8 +396,8 @@ jobs:
       BRANCH: kb-${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
       # Where the branch, the PR and the issues go: gh reads GH_REPO, the
       # tools KB_REPO.
-      KB_REPO: sam-dumont/wow-mcp
-      GH_REPO: sam-dumont/wow-mcp
+      KB_REPO: ${{ vars.PUBLIC_REPOSITORY }}
+      GH_REPO: ${{ vars.PUBLIC_REPOSITORY }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
@@ -407,7 +406,7 @@ jobs:
       # lags it): a PR reconcile just merged is in the base, not made twice.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sam-dumont/wow-mcp
+          repository: ${{ vars.PUBLIC_REPOSITORY }}
           ref: main
           persist-credentials: false
           fetch-depth: 0
@@ -750,12 +749,12 @@ jobs:
 
   # The weekly fold (mode `export`, no model, no token, no upstream code): main's KB, materialized from its pin and
   # its change files, is pinned to the file kb-publish.yml published for the same content (tag content-<hash16>),
-  # the change files it holds are removed and the readable export (data/kb-export/) is written again from it.
+  # and the change files it holds are removed.
   # Not published yet: a notice, nothing handed over, no PR. `land` checks the fold as data like any candidate
   # (tools/kb/apply.py export_problems: the new pin and the changes left must give main's KB back).
   export:
     needs: reconcile
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'export'
+    if: always() && github.repository == vars.KB_JOBS_REPOSITORY && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'export'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -763,15 +762,15 @@ jobs:
     env:
       MODE: export
       BRANCH: kb-export
-      KB_REPO: sam-dumont/wow-mcp
-      GH_REPO: sam-dumont/wow-mcp
+      KB_REPO: ${{ vars.PUBLIC_REPOSITORY }}
+      GH_REPO: ${{ vars.PUBLIC_REPOSITORY }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sam-dumont/wow-mcp
+          repository: ${{ vars.PUBLIC_REPOSITORY }}
           ref: main
           persist-credentials: false
           fetch-depth: 0
@@ -803,7 +802,7 @@ jobs:
             exit 0
           fi
           { echo "found=1"; echo "tag=$tag"; echo "digest=$digest"; } >> "$GITHUB_OUTPUT"
-      - name: Fold the changes into the pin, the readable export again
+      - name: Fold the changes into the pin
         id: pr
         if: steps.published.outputs.found == '1'
         env:
@@ -813,11 +812,11 @@ jobs:
           set -eu
           uv run --frozen python -m wowstats.kb compact --tag "$TAG" --digest "$DIGEST"
           git add -A
-          git diff --cached --quiet || git commit -qm "KB export: pin $TAG, fold the pending changes, the readable export"
+          git diff --cached --quiet || git commit -qm "KB export: pin $TAG, fold the pending changes"
           echo "title=KB export $(date -u +%F): pin $TAG" >> "$GITHUB_OUTPUT"
           {
             echo "The weekly fold: data/kb.lock now pins the KB file published as \`$TAG\` ($DIGEST), which holds every"
-            echo "change file it removes; data/kb-export/ is written again from it (a readable snapshot, nothing reads it)."
+            echo "change file it removes."
           } > "$RUNNER_TEMP/pr-body.md"
       - name: Hand over to land
         if: steps.published.outputs.found == '1'
@@ -843,7 +842,7 @@ jobs:
   # upstream code, no model, no page, no cache.
   land:
     needs: [run, build, export]
-    if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped' || needs.export.result != 'skipped'))
+    if: github.repository == vars.KB_JOBS_REPOSITORY && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped' || needs.export.result != 'skipped'))
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -860,8 +859,8 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
       BRANCH: kb-${{ matrix.mode }}
-      KB_REPO: sam-dumont/wow-mcp
-      GH_REPO: sam-dumont/wow-mcp
+      KB_REPO: ${{ vars.PUBLIC_REPOSITORY }}
+      GH_REPO: ${{ vars.PUBLIC_REPOSITORY }}
       # The build job of this mode: `build` for watch, `export` for the weekly fold, `run` for the others.
       BUILT: ${{ matrix.mode == 'watch' && needs.build.result || matrix.mode == 'export' && needs.export.result || needs.run.result }}
     steps:
@@ -872,7 +871,7 @@ jobs:
       # main's own.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sam-dumont/wow-mcp
+          repository: ${{ vars.PUBLIC_REPOSITORY }}
           ref: main
           persist-credentials: false
           fetch-depth: 0
@@ -930,7 +929,7 @@ jobs:
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
+          owner: ${{ github.repository_owner }}
           repositories: wow-mcp
           permission-contents: write
           permission-issues: write
@@ -947,8 +946,8 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: uv run --frozen python tools/kb/web.py --replay-issues "$HANDOFF/kb-issues.jsonl"
-      # Red unless the PR merged (tools/kb/land.py): the scheduler
-      # reports a red run. The issues below run anyway. In watch mode a
+      # Red unless the PR merged (tools/kb/land.py): whatever dispatched
+      # the run reports a red run. The issues below run anyway. In watch mode a
       # conflict with a main that moved is outcome `moved`, red here; the next
       # watch run makes it again from main.
       - name: Rebased on main, the gates again (no token)
@@ -964,7 +963,7 @@ jobs:
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
+          owner: ${{ github.repository_owner }}
           repositories: wow-mcp
           permission-contents: write
           permission-issues: write
@@ -995,7 +994,7 @@ jobs:
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
+          owner: ${{ github.repository_owner }}
           repositories: wow-mcp
           permission-contents: write
           permission-issues: write
@@ -1023,7 +1022,7 @@ jobs:
       # Red when a kind's refusal repeats: an issue an earlier run opened that
       # this run still couldn't close (a refused Polestar bump, an addon whose
       # contract moved) waits for a person, and only a red run reaches the
-      # owner (the scheduler waits for it). 2026-11-22: Polestar v0.4.2.1
+      # owner (whatever dispatched it waits for it). 2026-11-22: Polestar v0.4.2.1
       # sat in an issue nobody read. A first refusal is green: the rest of the
       # mode landed, its issue says why and the next run tries again
       # (2026-12-06: one ForeverDB.net download that didn't match its manifest).

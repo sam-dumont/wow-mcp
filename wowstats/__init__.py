@@ -5,8 +5,8 @@ __version__ = "0.16.28"
 # Where this program's source lives (GPL-3.0-only). Binary recipients (the
 # images, the one-line shipper installers) are pointed at the tag that built
 # what they got: source_tag_url(). pyproject's [project.urls] Source matches
-# (tests/test_license.py).
-SOURCE_URL = "https://github.com/sam-dumont/wow-mcp"
+# (tests/test_license.py). The repository's name lives in wowstats/project.py.
+from wowstats.project import SOURCE_URL  # noqa: E402
 
 
 def source_tag_url(version: str = __version__) -> str:

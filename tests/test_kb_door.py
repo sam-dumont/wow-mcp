@@ -1,5 +1,5 @@
 """The KB has one door (wowstats/kb/api.py, owner 2026-12-12): no module outside wowstats/kb opens the KB's
-file, imports its storage, or reads the old JSON tree or the readable export."""
+file, imports its storage, or reads the old JSON tree."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# What only wowstats/kb may name: the storage module, the file, the old tree and vector file, the export.
+# What only wowstats/kb may name: the storage module, the file, the old tree and vector file.
 FORBIDDEN = [
     (re.compile(r"\bfrom wowstats\.kb import [^\n]*\b(store|publish)\b|\bwowstats\.kb\.(store|publish)\b"
                 r"|from \.kb import [^\n]*\b(store|publish)\b"), "imports the KB's storage, not its api"),
@@ -16,7 +16,6 @@ FORBIDDEN = [
                 r"""|["']data["'] */ *["']kb["']|\b(DATA|data|DATA_DIR|d) */ *["']kb["']"""),
      "reads the old data/kb tree"),
     (re.compile(r"kb-embeddings\.bin"), "reads the old vectors file"),
-    (re.compile(r"""["']data/kb-export|kb-export["']"""), "reads the readable export, which nothing reads"),
 ]
 # The KB's own package, and the tools that move the file itself (they call python -m wowstats.kb).
 OWN = ("wowstats/kb/",)
@@ -25,9 +24,7 @@ ALLOWED = {
     "tests/test_kb_door.py": "this test",
     "tests/kbtest.py": "builds the tests' KB files with the storage module",
     "tests/test_kb_api.py": "the storage module's own tests",
-    "tools/kb/allowed.py": "lists the readable export's path as one only the weekly export mode may write",
-    "tests/test_client_builds.py": "leaves the readable export out when it scans data/ for files naming a build",
-    "tests/test_kb_watch_stops.py": "names the old tree's and the export's paths to check a run may not write them",
+    "tests/test_kb_watch_stops.py": "names the old tree's path to check a run may not write it",
 }
 
 

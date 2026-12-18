@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   bench:
-    if: github.repository_id == '1464458020' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Perf-Bench:'))
+    if: github.repository == vars.PUBLIC_REPOSITORY && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Perf-Bench:'))
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     steps:

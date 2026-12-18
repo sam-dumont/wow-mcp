@@ -50,7 +50,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     # The release run: its tests (~25 min), the release PR's checks (~5),
     # the images (~5).

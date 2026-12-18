@@ -62,7 +62,7 @@ def values(root: Path = ROOT) -> dict[str, str]:
     tenancy = (root / "wowstats" / "tenancy.py").read_text()
     return {
         # A preview's stand-in; a published build replaces it (release_image) or fails.
-        "release_image": f"ghcr.io/{_repo(root).split('/')[0]}/wow-mcp:{version}"
+        "release_image": f"{_project(root, 'REGISTRY')}/wow-mcp:{version}"
                          "@sha256:<digest from the release notes>",
         "polestar_version": tag.removeprefix("v"),
         "polestar_tag": tag,
@@ -82,10 +82,14 @@ def values(root: Path = ROOT) -> dict[str, str]:
     }
 
 
+def _project(root: Path, name: str) -> str:
+    """A plain string constant of wowstats/project.py (REPO: owner/name, REGISTRY: the registry namespace)."""
+    return re.search(rf'^{name} = "([^"]+)"', (root / "wowstats" / "project.py").read_text(), re.M)[1]
+
+
 def _repo(root: Path) -> str:
-    """owner/name, from wowstats.SOURCE_URL."""
-    return re.search(r'^SOURCE_URL = "https://github\.com/([^"]+)"', (root / "wowstats" / "__init__.py").read_text(),
-                     re.M)[1]
+    """owner/name, from wowstats/project.py's REPO."""
+    return _project(root, "REPO")
 
 
 # The "### Images" line of a release's notes (release.yml's publish job).

@@ -4,7 +4,7 @@
     materialize --at REF --out P              the KB as it was at a git ref (the refresh gates' base)
     checkpoint [--db P]                      this run's changes as data/kb-changes/<KB_CHANGES_NAME>.jsonl
     build TREE --out P [--vectors BIN]       a file from a tree of documents (a fixture, the 10x check)
-    export --out DIR [--db P]                the documents as readable files (the weekly snapshot)
+    export --out DIR [--db P]                the documents as readable files
     diff BASE --out CHANGES.jsonl [--db P]   what the file changed against BASE, as a changeset
     apply CHANGES.jsonl [--db P]             a changeset onto the file
     hash [--db P]                            the content hash
@@ -20,6 +20,8 @@ import json
 import os
 import sys
 from pathlib import Path
+
+from wowstats import project
 
 from . import api, publish, store
 
@@ -54,7 +56,6 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--tag", required=True)
     c.add_argument("--digest", required=True)
     c.add_argument("--db", type=Path, default=api.default_path())
-    c.add_argument("--export", type=Path, default=publish.ROOT / "data" / "kb-export")
     rs = sub.add_parser("resolve")
     rs.add_argument("--tag", required=True)
     a = ap.parse_args(argv)
@@ -99,21 +100,18 @@ def main(argv: list[str] | None = None) -> int:
         if not secret:
             print("GHCR_TOKEN is not set (CI only)", file=sys.stderr)
             return 2
-        lk = publish.lock()
-        ref = lk.get("publish_to") or f"{publish.REGISTRY}/{publish.REPOSITORY}"
+        ref = project.KB_PACKAGE
         content = store.content_hash(db_of(a.db))
         digest = publish.push(ref, a.tag, a.db, content, secret)
         print(json.dumps({"ref": ref, "tags": a.tag, "digest": digest, "content": content}))
     elif a.cmd == "resolve":
-        lk = publish.lock()
-        print(publish.resolve(lk.get("publish_to") or f"{publish.REGISTRY}/{publish.REPOSITORY}", a.tag) or "")
+        print(publish.resolve(project.KB_PACKAGE, a.tag) or "")
     elif a.cmd == "compact":
-        lk = publish.lock()
-        ref = lk.get("publish_to") or f"{publish.REGISTRY}/{publish.REPOSITORY}"
+        ref = project.KB_PACKAGE
         db = db_of(a.db)
         content = store.content_hash(db)
         db.close()
-        print(json.dumps(publish.compact(a.db, ref, a.tag, a.digest, content, export=a.export)))
+        print(json.dumps(publish.compact(a.db, ref, a.tag, a.digest, content)))
     return 0
 
 
