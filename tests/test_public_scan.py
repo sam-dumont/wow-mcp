@@ -33,8 +33,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 # WOW_STATS_DENYLIST and ~/.config/wow-stats-public/: the names before 1.0.0, read while they are the ones set.
-_DENY_NEW = Path.home() / ".config/wow-forever-coach-public/denylist.txt"
-_DENY_OLD = Path.home() / ".config/wow-stats-public/denylist.txt"
+_DENY_NEW = Path(os.environ["WOW_TESTS_REAL_HOME"]) / ".config/wow-forever-coach-public/denylist.txt"
+_DENY_OLD = Path(os.environ["WOW_TESTS_REAL_HOME"]) / ".config/wow-stats-public/denylist.txt"
 DENYLIST = Path(os.environ.get("WOW_FOREVER_COACH_DENYLIST") or os.environ.get("WOW_STATS_DENYLIST")
                 or (_DENY_OLD if not _DENY_NEW.exists() and _DENY_OLD.exists() else _DENY_NEW))
 

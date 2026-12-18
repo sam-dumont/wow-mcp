@@ -61,7 +61,8 @@ case "$HERE/" in "$OLD_DIR"/*)
 esac
 # The config and the logs move first; the old agent and its folder go only
 # once the new agent runs (below), so a stop halfway leaves one that works,
-# and the next update check runs this again.
+# and the next update check runs this again. The old config place stays a
+# link to the new one meanwhile, so the old agent still reads it.
 moved=$("${prog[@]}" "$HERE/wow_stats.py" --migrate)
 [ -z "$moved" ] || say "$moved"
 
@@ -141,6 +142,10 @@ if [ -f "$OLD_PLIST" ]; then
   [ "$NO_LOAD" = 1 ] || launchctl bootout "gui/$(id -u)/$OLD_LABEL" 2>/dev/null || true
   rm -f "$OLD_PLIST"
   say "agent: the old one ($OLD_LABEL) is stopped and removed"
+fi
+# The link the config's move left for the old agent (migrate.py): it is gone.
+if [ -L "$HOME/.config/wow-stats" ] && [ ! -f "$OLD_PLIST" ]; then
+  rm -f "$HOME/.config/wow-stats"
 fi
 if [ -d "$OLD_DIR" ]; then
   if [ -f "$OLD_DIR/wow_stats.py.prev" ] && [ ! -f "$DEST_DIR/wow_stats.py.prev" ]; then

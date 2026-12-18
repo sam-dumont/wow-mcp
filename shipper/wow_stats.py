@@ -157,11 +157,10 @@ def config_path() -> Path:
     base = Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) if WINDOWS else HOME / ".config"
     given = env_value("WOW_FOREVER_COACH_CONFIG")
     p = Path(given).expanduser() if given else base / NEW_NAME / "config.toml"
-    try:
-        other = (base / NEW_NAME / p.relative_to(base / OLD_NAME) if p.is_relative_to(base / OLD_NAME)
-                 else base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None)
-    except ValueError:
-        other = None
+    if p.is_relative_to(base / OLD_NAME):  # the moved copy first: the old place may be the link to it
+        other = base / NEW_NAME / p.relative_to(base / OLD_NAME)
+        return other if other.exists() else p
+    other = base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None
     return other if other is not None and not p.exists() and other.exists() else p
 
 
@@ -358,6 +357,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 # Left in an old folder that could only be copied (a file in use on Windows):
 # the next runs leave that folder alone.
 MOVED_MARK = f"MOVED-TO-{NEW_NAME}.txt"
+# The installers move the config before the new agent runs, and stop the old
+# agent only once it does: meanwhile (or for good, when an installer stops
+# halfway) 0.16 keeps running and reads its config at the old place. A moved
+# config folder leaves a link there; the installers remove it with the old
+# agent.
 
 
 def _roots() -> tuple[Path, Path]:
@@ -421,6 +425,8 @@ def migrate_path(old: Path, new: Path) -> list[str]:
     stay; a file stays where it is. What happened, one line each."""
     if not os.path.lexists(old) or (old.is_dir() and (old / MOVED_MARK).exists()):
         return []
+    if old.is_symlink() and os.path.lexists(new) and old.resolve() == new.resolve():
+        return []  # the link a move left for 0.16 (link_old_config)
     if not os.path.lexists(new):
         new.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -480,16 +486,42 @@ def migrate_log(old: Path, new: Path) -> list[str]:
         return [f"moved {old}'s lines into {new}; the file stays until it is closed"] if data else []
 
 
+def link_old_config(old: Path, new: Path) -> list[str]:
+    """old, just renamed to new, becomes a link to it, so a 0.16 agent still
+    running reads its config. A Windows account without the right to make
+    links gets a junction."""
+    try:
+        os.symlink(new, old, target_is_directory=True)
+    except OSError as e:
+        if not WINDOWS:
+            return [f"could not link {old} to {new} ({e})"]
+        try:
+            import _winapi
+            _winapi.CreateJunction(str(new), str(old))
+        except OSError as e2:
+            return [f"could not link {old} to {new} ({e}; junction: {e2})"]
+    return [f"linked {old} to {new} until the old agent is gone"]
+
+
 def migrate_legacy(skip: tuple[Path, ...] = ()) -> list[str]:
     """Every legacy_moves() pair but those whose old path is in skip; the
     lines of what happened. Safe to run on every start: a done move is a
-    no-op."""
+    no-op. NO_REAL_WOW=1 (the test suite, an agent) moves nothing outside a
+    temp directory (2026-12-18: a test's run renamed the machine's own
+    config and stopped its 0.16 agent for hours)."""
+    moves = legacy_moves()
+    if SANDBOX and not all(in_temp(p) for pair in moves for p in pair):
+        return []
+    conf = moves[-2]
     out = []
-    for old, new in legacy_moves():
+    for old, new in moves:
         if old in skip:
             continue
         try:
-            out += migrate_log(old, new) if old.name.endswith((".log", ".log.1")) else migrate_path(old, new)
+            done = migrate_log(old, new) if old.name.endswith((".log", ".log.1")) else migrate_path(old, new)
+            if (old, new) == conf and done == [f"moved {old} to {new}"]:
+                done += link_old_config(old, new)
+            out += done
         except OSError as e:  # never stops a run: the old place is still read where it matters
             out.append(f"could not move {old} to {new} ({e})")
     return out

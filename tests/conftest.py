@@ -16,6 +16,39 @@ ROOT = Path(__file__).resolve().parent.parent
 # WoW folder outside a temp directory, never the real install of the machine
 # running the tests (2026-11-20).
 os.environ["NO_REAL_WOW"] = "1"
+
+
+def _fake_home() -> Path:
+    """HOME is a temp folder from here on, for this process and every
+    subprocess, before any shipper or app module reads it: a module or
+    session fixture runs before the per-test HOME patch below, and a run of
+    shipper.main() there renamed the machine's own ~/.config/wow-stats
+    (2026-12-18), its LOG default wrote the machine's log. The machine's
+    caches that tests use (uv, Playwright's browsers) keep their place, and
+    WOW_TESTS_REAL_HOME names the real one for the opt-in real_home tests."""
+    import atexit
+    import shutil
+    import tempfile
+
+    real = Path.home()
+    os.environ.setdefault("WOW_TESTS_REAL_HOME", str(real))
+    if os.name != "nt":
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or real / ".cache")
+        data = Path(os.environ.get("XDG_DATA_HOME") or real / ".local" / "share")
+        os.environ.setdefault("UV_CACHE_DIR", str(cache / "uv"))
+        os.environ.setdefault("UV_PYTHON_INSTALL_DIR", str(data / "uv" / "python"))
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(
+            real / "Library" / "Caches" / "ms-playwright" if sys.platform == "darwin" else cache / "ms-playwright"))
+    home = Path(tempfile.mkdtemp(prefix="wfc-test-home-")).resolve()
+    atexit.register(shutil.rmtree, home, ignore_errors=True)
+    os.environ["HOME"] = str(home)
+    for k, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_DATA_HOME", ".local/share"),
+                   ("XDG_STATE_HOME", ".local/state"), ("XDG_CACHE_HOME", ".cache")):
+        os.environ[k] = str(home / sub)
+    return home
+
+
+FAKE_HOME = _fake_home()
 # No build worker processes (wow_forever_coach.workers) unless a test asks: a spawned
 # worker doesn't see a test's monkeypatches. tests/test_workers.py runs them.
 os.environ.setdefault("WOW_BUILD_WORKERS", "0")
@@ -172,8 +205,8 @@ def shipper_never_reads_the_machines_client(request, monkeypatch, tmp_path_facto
     HOME is a temp dir for the shipper, and CLIENT starts and ends empty."""
     mod = sys.modules.get("wow_stats_shipper")
     if mod is not None:
-        if not request.node.get_closest_marker("real_home"):  # the opt-in real-data test reads it
-            monkeypatch.setattr(mod, "HOME", tmp_path_factory.mktemp("home"))
+        monkeypatch.setattr(mod, "HOME", Path(os.environ["WOW_TESTS_REAL_HOME"])  # the opt-in real-data test
+                            if request.node.get_closest_marker("real_home") else tmp_path_factory.mktemp("home"))
         mod.CLIENT.clear()
     yield
     if mod is not None:

@@ -84,11 +84,10 @@ def config_path() -> Path:
     base = Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) if WINDOWS else HOME / ".config"
     given = env_value("WOW_FOREVER_COACH_CONFIG")
     p = Path(given).expanduser() if given else base / NEW_NAME / "config.toml"
-    try:
-        other = (base / NEW_NAME / p.relative_to(base / OLD_NAME) if p.is_relative_to(base / OLD_NAME)
-                 else base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None)
-    except ValueError:
-        other = None
+    if p.is_relative_to(base / OLD_NAME):  # the moved copy first: the old place may be the link to it
+        other = base / NEW_NAME / p.relative_to(base / OLD_NAME)
+        return other if other.exists() else p
+    other = base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None
     return other if other is not None and not p.exists() and other.exists() else p
 
 

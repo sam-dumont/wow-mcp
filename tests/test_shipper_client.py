@@ -185,7 +185,7 @@ def test_ship_resumes_and_keeps_too_old(shipper, tmp_path, monkeypatch):
     assert ids == [f"n{i}" for i in range(12)]
 
 
-REPO = Path.home() / "WoWArchive" / "wtf"
+REPO = Path(os.environ["WOW_TESTS_REAL_HOME"]) / "WoWArchive" / "wtf"
 
 
 @pytest.mark.real_home

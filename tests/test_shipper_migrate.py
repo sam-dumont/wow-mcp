@@ -8,6 +8,7 @@ from __future__ import annotations
 import gzip
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -63,10 +64,71 @@ def test_an_old_install_moves_whole(shipper, home):
     assert (new / "config.toml").read_text().startswith("[ship]")
     assert (home / ".local" / "share" / "wow-forever-coach" / "LICENSE").read_text() == "GPL\n"
     assert (home / "Library" / "Logs" / "wow-forever-coach.log").read_text() == "old log\n"
-    assert not any(p.exists() for p in old.values())
-    assert len(lines) == 3 and all(ln.startswith("moved ") for ln in lines)
+    assert not old["prog"].exists() and not old["log"].exists()
+    assert old["conf"].is_symlink() and old["conf"].resolve() == new.resolve()  # for a 0.16 agent still running
+    assert len(lines) == 4 and all(ln.startswith(("moved ", "linked ")) for ln in lines)
     assert shipper.migrate_legacy() == []  # done once
     assert shipper.config_path() == new / "config.toml"
+
+
+def test_a_half_run_install_leaves_0_16_reading_its_config(shipper, home):
+    """The installer moves the config first and stops the old agent only once
+    the new one runs; an install that stops in between (set -e) left the 0.16
+    agent without its config (2026-12-18). Its old path reads the moved file,
+    and a later run, through the link, moves nothing twice."""
+    old = old_install(home)
+    assert shipper.migrate_legacy(skip=(shipper.legacy_install_dir(),))  # what --migrate does
+    assert (old["conf"] / "config.toml").read_text().startswith("[ship]")
+    (old["conf"] / "state.txt").write_text("written by 0.16\n")  # lands in the new folder
+    assert (home / ".config" / "wow-forever-coach" / "state.txt").exists()
+    assert shipper.migrate_legacy(skip=(shipper.legacy_install_dir(),)) == []
+    mac = (ROOT / "shipper" / "install-mac.sh").read_text()
+    assert mac.index('launchctl bootout "gui/$(id -u)/$OLD_LABEL"') < mac.index('rm -f "$HOME/.config/wow-stats"')
+    win = (ROOT / "shipper" / "install-windows.ps1").read_text()
+    assert win.index("Unregister-ScheduledTask -TaskName $OldTask") < win.index("[System.IO.Directory]::Delete(")
+
+
+def test_the_test_sandbox_never_moves_a_home_outside_temp(shipper, home, monkeypatch):
+    """NO_REAL_WOW=1 with a HOME outside every temp folder (what a module
+    fixture saw before conftest's HOME): nothing is even looked at."""
+    monkeypatch.setattr(shipper, "HOME", Path("/wow-forever-coach-not-a-temp-home"))
+    touched = []
+    monkeypatch.setattr(shipper.os.path, "lexists", lambda p: touched.append(p) or True)
+    monkeypatch.setattr(shipper.os, "rename", lambda a, b: touched.append((a, b)))
+    assert shipper.SANDBOX and shipper.migrate_legacy() == [] and touched == []
+
+
+@pytest.fixture(scope="module")
+def module_run(shipper):
+    """A module fixture runs before any per-test patch: what main() sees there."""
+    seen = {"home": Path.home(), "shipper_home": shipper.HOME, "log": shipper.LOG}
+    # Nothing written, nothing run, unless HOME is the sandbox's.
+    assert shipper.in_temp(seen["home"]) and shipper.in_temp(seen["shipper_home"]), seen
+    seen["conf"] = Path.home() / ".config" / "wow-stats"
+    seen["conf"].mkdir(parents=True, exist_ok=True)
+    (seen["conf"] / "config.toml").write_text("# 0.16\n")
+    argv = sys.argv
+    sys.argv = ["wow_stats.py", "--migrate"]
+    try:
+        seen["rc"] = shipper.main()
+    finally:
+        sys.argv = argv
+    yield seen
+    for d in (seen["conf"], seen["conf"].with_name("wow-forever-coach")):  # the session's HOME, for later tests
+        if d.is_symlink():
+            d.unlink()
+        elif d.is_dir():
+            shutil.rmtree(d)
+
+
+def test_a_module_fixture_running_main_stays_in_a_temp_home(shipper, module_run):
+    """2026-12-18: a module fixture's shipper.main() renamed the machine's own
+    ~/.config/wow-stats. HOME is a temp folder from conftest's import on."""
+    real = Path(os.environ["WOW_TESTS_REAL_HOME"])
+    assert module_run["rc"] == 0
+    for k in ("home", "shipper_home", "log"):
+        assert shipper.in_temp(module_run[k]) and not module_run[k].is_relative_to(real), (k, module_run[k])
+    assert (module_run["home"] / ".config" / "wow-forever-coach" / "config.toml").read_text() == "# 0.16\n"
 
 
 def test_both_present_keeps_the_new_and_takes_what_it_lacks(shipper, home):
@@ -175,7 +237,7 @@ def test_windows_folders_and_the_log_inside(shipper, home, monkeypatch, tmp_path
     shipper.migrate_legacy()
     assert (roaming / "wow-forever-coach" / "config.toml").read_text() == "x = 1\n"
     assert (local / "wow-forever-coach" / "wow-forever-coach.log").read_text() == "log\n"
-    assert not (roaming / "wow-stats").exists() and not (local / "wow-stats").exists()
+    assert (roaming / "wow-stats").is_symlink() and not (local / "wow-stats").exists()  # the link for 0.16
     assert shipper.legacy_install_dir() == local / "wow-stats"
 
 

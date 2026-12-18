@@ -845,7 +845,7 @@ def test_never_the_real_wow_folder(shipper, tmp_path):
     refuses anything else, and --talents-check needs a person at a terminal."""
     assert shipper.SANDBOX and all(shipper.in_temp(c) for c in shipper.WOW_CANDIDATES)
     # Outside every temp directory, and nothing there: the guards refuse before any read.
-    outside = Path.home() / "wow-forever-coach-test-no-such-folder" / "_forever_"
+    outside = Path(os.environ["WOW_TESTS_REAL_HOME"]) / "wow-forever-coach-test-no-such-folder" / "_forever_"
     assert not outside.exists() and not shipper.in_temp(outside)
     real = tmp_path / "c.toml"
     real.write_text(f'wow_dir = "{outside.as_posix()}"\n')

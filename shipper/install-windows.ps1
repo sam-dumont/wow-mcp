@@ -66,7 +66,8 @@ if ((Resolve-Path $Here).Path.StartsWith($OldDest + '\', [StringComparison]::Ord
 }
 # The config and the log move first; the old task and its folder go only
 # once the new task is registered (below), so a stop halfway leaves one that
-# works, and the next update check runs this again.
+# works, and the next update check runs this again. The old config place stays
+# a link to the new one meanwhile, so the old task still reads it.
 $ErrorActionPreference = 'Continue'
 $moved = & $python (Join-Path $Here 'wow_stats.py') --migrate
 $ErrorActionPreference = 'Stop'
@@ -120,6 +121,11 @@ Say "task: '$TaskName' registered and started; log in $(Join-Path $env:LOCALAPPD
 if (Get-ScheduledTask -TaskName $OldTask -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $OldTask -Confirm:$false
     Say "task: the old one ('$OldTask') is removed"
+}
+# The link the config's move left for the old task (migrate.py): it is gone.
+$oldConf = Get-Item (Join-Path $env:APPDATA 'wow-stats') -Force -ErrorAction SilentlyContinue
+if ($oldConf -and $oldConf.LinkType -and -not (Get-ScheduledTask -TaskName $OldTask -ErrorAction SilentlyContinue)) {
+    [System.IO.Directory]::Delete($oldConf.FullName)
 }
 if (Test-Path $OldDest) {
     $prev = Join-Path $OldDest 'wow_stats.py.prev'
