@@ -42,8 +42,9 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import gear, route
-from wowstats.analysis import definitions, prep, semantic
+from wowstats import route
+from wowstats.analysis import definitions, keeping, prep, semantic
+from wowstats.gear import refdata as gearrefdata
 from wowstats.kb import rules as kbrules
 
 
@@ -130,7 +131,7 @@ def reference_data() -> dict:
     chosen = route.reference_file()
     where = {n: kbrules.data_file(n) for n in POLESTAR_FILES}
     where["route-reference.json"] = chosen[0] if chosen else None
-    where["gear-reference.json"] = next((p for p in gear.reference_files() if p.is_file()), None)
+    where["gear-reference.json"] = next((p for p in gearrefdata.reference_files() if p.is_file()), None)
     d = polestar_digest({n: _digest_of(p, n) for n, p in where.items()})
     return {"polestar": d} if d else {}
 
@@ -161,9 +162,9 @@ def reference_versions(knowledge=None, route_ref=None) -> dict:
     if route_ref is not None:
         out["route"] = (getattr(route_ref, "polestar", {}) or {}).get("tag") if route_ref.available else None
     try:
-        from wowstats import gear
+        from wowstats.gear import refdata as gearrefdata
 
-        g = gear.reference()
+        g = gearrefdata.reference()
         out["gear"] = g.meta().get("tag") if g.available else None
     except Exception:  # noqa: BLE001 - a broken gear file is the gear advice's error to report
         out["gear"] = None
@@ -172,14 +173,12 @@ def reference_versions(knowledge=None, route_ref=None) -> dict:
 
 def build(db, rows: list, knowledge=None, route_ref=None, now: datetime | None = None,
           scoring: dict | None = None) -> dict:
-    from . import data_mark
-
     now = now or datetime.now(UTC)
     newest = (db.execute("SELECT value FROM meta WHERE key='last_record'").fetchone() or [None])[0]
     lag = None
     if newest:
         lag = max(0, round((now - datetime.fromisoformat(newest.replace("Z", "+00:00"))).total_seconds()))
-    m = {"input": {"newest_event": newest, "events": len(rows), "data_mark": data_mark(db)},
+    m = {"input": {"newest_event": newest, "events": len(rows), "data_mark": keeping.data_mark(db)},
          "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash(),
          "reference": reference_versions(knowledge, route_ref), "reference_data": reference_data(),
          "settings": {"timezone": prep.base.TZ_NAME, "session_gap_s": prep.OFFLINE_S, "trip_gap_s": prep.TRIP_GAP_S,
@@ -205,14 +204,14 @@ def serving(last: dict | None) -> dict | None:
     return {**last, "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash()}
 
 
-# The prep tables the gear scoring fills (from analysis.advice_for): prep's
+# The prep tables the gear scoring fills (from runner.advice_for): prep's
 # upgrade_candidates (and ah_upgrades, its items on the auction house), and
 # gear's score, bis_pct and fit for the scored spec.
 # A scoring change means something else only there. A query reads them
 # directly or through any view over them (sem_upgrades, sem_gear, per_slot,
 # a metric_query's compiled SQL): semantic.reads resolves which.
 SCORED_TABLES = ("upgrade_candidates", "gear", "ah_upgrades")
-# The scoring's parts a ForeverDB.net data refresh moves (analysis.scoring_for: its item sources and
+# The scoring's parts a ForeverDB.net data refresh moves (runner.scoring_for: its item sources and
 # set bonus versions). Kept in the manifest for the record, never a reason "to revalidate" (owner,
 # 2026-12-02): ForeverDB is an optional source, and the nightly recheck runs a finding on the refreshed data
 # anyway (a fact finding on that night's facts), so one whose numbers moved is rendered again or fades.

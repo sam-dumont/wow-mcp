@@ -9,7 +9,7 @@ statement only when its quote is the page's own words (refresh.quoted_in) of 15 
 
 lifecycle.py folds each statement into its lane (promote), deterministically, no model:
 
-- a group: what the guides read the statement by (kbrows.GROUP_KEYS: class, spec, topic, aspect,
+- a group: what the guides read the statement by (kbstatements.GROUP_KEYS: class, spec, topic, aspect,
   levels, title, slot...), under its id;
 - a note: its text, on the subject its class and spec give (else the lane's game system), the
   lane's aspect, its provenance and its quote;
@@ -27,6 +27,7 @@ KB-as-facts pilot's inferred closing made 7 of its 10 errors).
 from __future__ import annotations
 
 from wowstats import classmeta, kbrows
+from wowstats.kb import statements as kbstatements
 
 PROMPT = (" When the statement states values (a level, a cost, a cooldown, a drop chance, a reward, where "
           "something is, a number a change sets), fill `facts`: one per value, `subject_type` (one of "
@@ -77,7 +78,7 @@ def attach(rec: dict, proposal: dict, evidence: str) -> int:
 
 
 def group_of(s: dict) -> dict:
-    return {k: s[k] for k in kbrows.GROUP_KEYS if k in s and s[k] not in (None, "", [])}
+    return {k: s[k] for k in kbstatements.GROUP_KEYS if k in s and s[k] not in (None, "", [])}
 
 
 def _who(s: dict) -> tuple[str | None, str | None]:

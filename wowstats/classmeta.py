@@ -35,9 +35,10 @@ from wowstats import news
 from wowstats.insights import item_ref, source_ref
 from wowstats.kb import rules as kbrules
 from wowstats.kb import schema as kbschema
+from wowstats.kb import statements as kbstatements
 from wowstats.kb.facts import AUTHORITY
 
-from . import classguide, kbcache, kbrows
+from . import classguide, kbcache
 from .kb import api
 from .links import wowhead_url
 
@@ -92,7 +93,7 @@ def lanes() -> dict:
         if "lanes" not in _cache:
             meta = _read("research/class-meta.json")
             _cache["lanes"] = {
-                "meta": kbrows.with_statements(meta) if meta else {},
+                "meta": kbstatements.with_statements(meta) if meta else {},
                 "weekly": ([_read("news.json")] if api.exists("news.json") else [])
                 + [_read(n) for n in api.names("research/meta-") if n.endswith(".json")],
             }
@@ -530,9 +531,9 @@ def gear_part(g: dict | None, level: int) -> dict | None:
             rows.append((gain, sl, best))
     if top <= 0:
         return None
-    # The gear advice's order (wowstats.gear.bis_order): the slot furthest
+    # The gear advice's order (wowstats.gear.bis.bis_order): the slot furthest
     # from BiS first, then the bigger gain.
-    from .gear import bis_order
+    from wowstats.gear.bis import bis_order
 
     rows.sort(key=lambda x: (bis_order(x[2]), -x[0]))
     gaps = []

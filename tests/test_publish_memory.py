@@ -3,7 +3,7 @@ memory limit). A build of the bundles reads the auction scans once and works
 out each character's gear inputs once, like the server's rebuild
 (Views.build_scope, #544), however long it takes; and once the pass is done,
 the planner's inputs it gathered are let go, as the server's builder does
-(plan.prune). Made-up data only (tests.test_public_view's store)."""
+(planner.prune). Made-up data only (tests.test_public_view's store)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,9 @@ import json
 import time
 
 from tests.test_publish import _publish, own_planner_inputs  # noqa: F401 - the fixture, used by name
-from wowstats import ahshared, plan, publish
+from wowstats import ahshared, publish
 from wowstats.eventcache import FRESH_S
+from wowstats.plan import planner
 from wowstats.views import Views
 
 
@@ -52,16 +53,16 @@ def test_a_publish_reads_the_scans_once_and_each_characters_gear_inputs_once(tmp
 def test_a_pass_lets_go_of_the_planner_inputs_and_says_what_it_holds(tmp_path, monkeypatch, capsys):
     env, res, _, _ = _publish(tmp_path, monkeypatch, WOW_ITEMS="off")
     assert res["built"]
-    assert plan._CACHE, "the build gathered the planner's inputs (the Dungeons panel)"
+    assert planner._CACHE, "the build gathered the planner's inputs (the Dungeons panel)"
     capsys.readouterr()
     publish.after_pass()
-    assert plan._CACHE == {}
+    assert planner._CACHE == {}
     # One memory line, the server's own report (wowstats.memreport), after the prune.
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if '"event":"memory"' in x]
     assert len(lines) == 1 and lines[0]["level"] == "info"
     caches = lines[0]["caches"]
     assert caches["answers"] == [] and isinstance(caches["events"], list)
-    assert caches["plan._CACHE"]["entries"] == 0
+    assert caches["plan.planner._CACHE"]["entries"] == 0
     # Names only: nothing of the person in it.
     assert res["build"] not in json.dumps(lines[0]) and str(tmp_path) not in json.dumps(lines[0])
 

@@ -7,14 +7,14 @@ and the colour offsets; gather.skinning.required_skill: the skill a creature's
 level asks), each with its source; the scarce materials a node or a skin may
 also give (scarce.materials); the trainer ranks from the trainer table
 (wowstats.trainers); prices from the latest auction scan of the character's
-house (crafting.unit_price). Fishing has no gathering rule in the knowledge
+house (craftdata.unit_price). Fishing has no gathering rule in the knowledge
 base: its answer says so. Nothing here is a route: where the nodes grow is
 not in our data, and the answer says that too.
 """
 
 from __future__ import annotations
 
-from wowstats import crafting, forever
+from wowstats import craftdata, crafting, forever
 from wowstats.kb import rules as kbrules
 
 HERBALISM, MINING, FISHING, SKINNING = 182, 186, 356, 393
@@ -81,7 +81,7 @@ def colour(rank: int, need: int, offsets: dict) -> str:
 
 def _price(name: str | None, who) -> dict | None:
     i = item_id(name) if name else None
-    p = crafting.unit_price(i, who) if i and who is not None else None
+    p = craftdata.unit_price(i, who) if i and who is not None else None
     if not p or p.get("from") != "ah":
         return {"item_id": i} if i else None
     return {"item_id": i, "unit_copper": p["copper"], "price_seen": crafting.days_words(p.get("days_ago"))}

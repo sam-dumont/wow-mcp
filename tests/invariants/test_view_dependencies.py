@@ -23,8 +23,8 @@ import pytest
 
 from tests.analysis import test_analysis as A
 from tests.invariants import test_definitions as D
-from wowstats import analysis
-from wowstats.analysis import TABLES, manifest, semantic
+from wowstats.analysis import manifest, semantic, statefiles
+from wowstats.analysis.readable import TABLES
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, finding = A.CHAR, A.finding
@@ -87,7 +87,7 @@ def test_a_view_finding_is_revalidated_when_the_scoring_moves(driven, rows, know
     found = {k: judge.first_row(q) for k, q in (("slot", SLOT), ("mixed", MIXED), ("online", ONLINE))}
     for k, q in (("slot", SLOT), ("mixed", MIXED), ("online", ONLINE)):
         assert drive.propose(holy, CHAR, _count_finding(k, q, found[k]))["stored"], k
-    w0 = {k: f["weight"] for k, f in analysis.load_state(env, CHAR)["findings"].items()}
+    w0 = {k: f["weight"] for k, f in statefiles.load_state(env, CHAR)["findings"].items()}
     assert night(env, rows, knowledge, HOLY)["runs"][-1]["still"] == 3  # same play, same scoring
     for _ in range(2):
         out = night(env, rows, knowledge, SHADOW)
@@ -104,5 +104,5 @@ def test_a_view_finding_is_revalidated_when_the_scoring_moves(driven, rows, know
     row = drive.workspace(shadow, CHAR).judge.first_row(SLOT)
     assert row["gain"] != found["slot"]["gain"] and row["sessions"] == found["slot"]["sessions"]
     assert drive.propose(shadow, CHAR, _count_finding("slot", SLOT, row))["stored"]
-    f = analysis.load_state(env, CHAR)["findings"]["slot"]
+    f = statefiles.load_state(env, CHAR)["findings"]["slot"]
     assert "revalidate" not in f and f["weight"] == w0["slot"] and f["confirmations"] == 0

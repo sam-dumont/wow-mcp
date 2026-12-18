@@ -7,7 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import assets, character3d, classguide, gear, ingest, mounts, riding, talents, wowsims
+from wowstats import assets, character3d, classguide, ingest, mounts, riding, talents, wowsims
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 
@@ -28,7 +32,7 @@ def test_eight_played_histories_complement_the_priest():
     assert sorted([46, *(c.level for c in roster.CHARACTERS)]) == [10, 16, 23, 29, 34, 39, 46, 53, 60]
     assert {c.faction for c in roster.CHARACTERS} == {"Alliance", "Horde"}
     generate.in_forever(rows)
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     catalog = roster.bundled_talent_catalog()
     looks = {c.name: [{"optionId": i, "choiceId": 10 + i}] for i, c in enumerate(roster.CHARACTERS, 1)}
     metrics = roster.series(rows, NOW, looks)
@@ -38,7 +42,7 @@ def test_eight_played_histories_complement_the_priest():
         character = next(r for r in reversed(mine) if r["feed"] == "wow-character" and r.get("kind") != "played")
         assert character["level"] == str(c.level) and character["zone"] == c.zone
         assert sheet["spec"] == c.spec and any(r.get("kind") == "kill" for r in mine)
-        who = gear.Who(c.cls, c.level, 1 if c.faction == "Alliance" else 2, c.race_id, {}, set(), c.zone)
+        who = gearsources.Who(c.cls, c.level, 1 if c.faction == "Alliance" else 2, c.race_id, {}, set(), c.zone)
         worn = {it["slot"]: it for it in json.loads(sheet["items"])}
         splits = [r for r in mine if r["feed"] == "wow-level"]
         levels = [int(r["level"]) for r in splits]
@@ -79,11 +83,11 @@ def test_eight_played_histories_complement_the_priest():
             assert (1 in worn) == (c.level >= 20) and (3 in worn) == (c.level >= 20)
         for slot, item in worn.items():
             info = ref.item(item["item_id"])
-            usable, why, minimum = gear.usability(ref, info, c.cls, c.level, who)
+            usable, why, minimum = gearweights.usability(ref, info, c.cls, c.level, who)
             assert usable and minimum <= c.level, (c.name, item, why)
-            assert slot in gear.SLOTS_OF[info["inv"]]
+            assert slot in geartables.SLOTS_OF[info["inv"]]
         if 17 in worn:
-            assert gear.can_dual_wield(ref.gear["PROFICIENCY"][c.cls], c.level)
+            assert gearweights.can_dual_wield(ref.gear["PROFICIENCY"][c.cls], c.level)
             assert ref.item(worn[16]["item_id"])["inv"] != 17
         book_event = next(r for r in mine if r["feed"] == "wow-altoholic" and r["kind"] == "spells")
         book = dict(json.loads(book_event["spells"]))
@@ -133,8 +137,8 @@ def test_some_alts_fly_so_the_pace_counts_a_flight():
     from roster_history import FLIGHTS
 
     from tests.analysis.test_leveling_pace import facts, pages
-    from wowstats import analysis, route, travel
-    from wowstats.analysis import prep
+    from wowstats import route, travel
+    from wowstats.analysis import prep, runner
 
     rows = roster.sessions(NOW)
     paths = {(a, b) for a, b, _c in travel.reference()["taxi_paths"]}
@@ -146,7 +150,7 @@ def test_some_alts_fly_so_the_pace_counts_a_flight():
             flown[c.name] = (int(mine[0]["from_node"]), int(mine[0]["to_node"]))
     assert set(flown.values()) == {(f, t) for _n, f, t, _c in FLIGHTS.values()} and set(flown.values()) <= paths
     db = prep.build([dict(r) for r in rows], "Duskwick-Cinderbell", route.reference(),
-                    advice=analysis.advice_for(rows, "Duskwick-Cinderbell", {}))
+                    advice=runner.advice_for(rows, "Duskwick-Cinderbell", {}))
     assert pages.pace(facts.ask_on(db))["time_split"]["flight"] > 0
 
 

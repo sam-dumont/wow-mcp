@@ -22,9 +22,10 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled, show  # noqa: E402
-from wowstats import analysis, ui  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
+from wowstats import ui  # noqa: E402
+from wowstats.analysis import statefiles  # noqa: E402
 from wowstats.mcp import auto  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 from wowstats.stores import parse_t  # noqa: E402
 
 OFF = ("2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z")  # /psrec off for that day
@@ -34,7 +35,7 @@ FINDING = {"key": "f1", "title": "Stop levelling in Ashenvale", "text": "Ashenva
 
 
 def state(at: str) -> dict:
-    return {"schema": analysis.SCHEMA, "char": D.CHAR, "findings": {"f1": FINDING},
+    return {"schema": statefiles.SCHEMA, "char": D.CHAR, "findings": {"f1": FINDING},
             "runs": [{"at": at, "kind": "client", "by": "player"}]}
 
 
@@ -44,7 +45,7 @@ def sites(tmp_path_factory):
     mp.setenv("WOW_ITEMS", "off")
     mp.setenv("ANALYSIS_STALE_PLAYED_HOURS", "15")
     mp.setattr(auto, "_SERVICE", None)  # made again from this environment
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     out, close = {}, []
     # The full one with its MCP (the Ask links), the other without.
     for name, rows in (("full", D.rows_for("full")),
@@ -67,7 +68,7 @@ def sites(tmp_path_factory):
         srv.shutdown()
         srv.server_close()
         vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -103,7 +104,7 @@ def shot(pg, name: str) -> None:
 @pytest.mark.parametrize("width", [390, 1280])
 def test_17_hours_of_play_later_it_says_out_of_date_and_keeps_the_findings(sites, pw, engine, width):
     url, env = sites["full"]
-    analysis.save_state(env, D.CHAR, state("2026-11-10T12:00:00+00:00"))
+    statefiles.save_state(env, D.CHAR, state("2026-11-10T12:00:00+00:00"))
     b, pg, errors = open_page(pw, engine, url, width)
     try:
         text = pg.locator("#analysis .stale").inner_text()
@@ -125,7 +126,7 @@ def test_17_hours_of_play_later_it_says_out_of_date_and_keeps_the_findings(sites
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_a_fresh_analysis_has_no_mark(sites, pw, engine):
     url, env = sites["full"]
-    analysis.save_state(env, D.CHAR, state("2026-11-18T21:00:00+00:00"))
+    statefiles.save_state(env, D.CHAR, state("2026-11-18T21:00:00+00:00"))
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
         assert pg.locator("#analysis .stale").count() == 0
@@ -138,7 +139,7 @@ def test_a_fresh_analysis_has_no_mark(sites, pw, engine):
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_the_recorder_off_since_says_it_cant_be_counted(sites, pw, engine):
     url, env = sites["gap"]
-    analysis.save_state(env, D.CHAR, state("2026-11-10T12:00:00+00:00"))
+    statefiles.save_state(env, D.CHAR, state("2026-11-10T12:00:00+00:00"))
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
         text = pg.locator("#analysis .stale").inner_text()

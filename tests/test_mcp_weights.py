@@ -13,16 +13,18 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import gear as gearmod
-from wowstats import plan as planmod
 from wowstats import settings, ui
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import weights as gearweights
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+from wowstats.plan import planner
 
 
 def _addon_spec() -> str:
     """The spec the demo's add-on sheet scores for with no WEIGHTS."""
-    return gearmod.advise_rows(prep_rows(), None)["spec"]["key"]
+    return gearadvice.advise_rows(prep_rows(), None)["spec"]["key"]
 
 
 def prep_rows() -> list[dict]:
@@ -31,9 +33,9 @@ def prep_rows() -> list[dict]:
 
 def _other_spec() -> str:
     """A spec of the demo's class that isn't the add-on's pick."""
-    ref = gearmod.reference()
+    ref = gearrefdata.reference()
     picked = _addon_spec()
-    return next(s["key"] for s in gearmod.specs_of(ref, "PRIEST") if s["key"] != picked)
+    return next(s["key"] for s in gearweights.specs_of(ref, "PRIEST") if s["key"] != picked)
 
 
 @pytest.fixture(scope="module")
@@ -48,13 +50,13 @@ def setup(tmp_path_factory):
            "WOW_ITEMS": "off", "WEIGHTS": f"{D.CHAR}:{spec}"}
     yield env, spec
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._VIEWS.clear()
     mp.undo()
 
 
 def _fresh():
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._VIEWS.clear()
 
 
@@ -105,6 +107,6 @@ def test_planner_cache_keys_on_the_spec(setup):
     """Two callers that score for different specs never share an entry."""
     env, spec = setup
     _fresh()
-    a = planmod.inputs(env, D.CHAR)
-    b = planmod.inputs({**env, "WEIGHTS": ""}, D.CHAR)
+    a = planner.inputs(env, D.CHAR)
+    b = planner.inputs({**env, "WEIGHTS": ""}, D.CHAR)
     assert a["gear_spec"] != b["gear_spec"]

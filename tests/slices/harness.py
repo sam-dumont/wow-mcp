@@ -97,11 +97,11 @@ def ingest(base: str, rows: list[dict]) -> None:
 def serve(char: str, rows: list[dict], tmp: Path, backend: str = "vl") -> Served:
     """The app with an empty event store (D.BACKENDS: the VictoriaLogs
     stand-in or the SQLite files), the rows sent through /ingest, ready to read."""
-    from wowstats import plan as planmod
     from wowstats.analysis import drive
     from wowstats.mcp import tools as T
+    from wowstats.plan import planner
 
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._VIEWS.clear()
     T._MISSING.clear()
     drive._WS.clear()

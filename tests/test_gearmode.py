@@ -4,12 +4,13 @@ import json
 
 import pytest
 
-from wowstats import gear, gearmode
+from wowstats import gearmode
+from wowstats.gear import tables as geartables
 
 
 def test_saved_mode_per_character(tmp_path):
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
-    assert gearmode.saved(env, "Nibbet-Gearholt") == gear.DEFAULT_MODE
+    assert gearmode.saved(env, "Nibbet-Gearholt") == geartables.DEFAULT_MODE
     assert gearmode.save(env, "Nibbet-Gearholt", "PvP") == "pvp"
     assert gearmode.save(env, "Other Name-Gearholt", "raid") == "pve"
     assert gearmode.saved(env, "Nibbet-Gearholt") == "pvp"

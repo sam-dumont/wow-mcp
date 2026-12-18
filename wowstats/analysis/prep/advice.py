@@ -8,14 +8,13 @@ import os
 import re
 import sqlite3
 
-from wowstats import (
-    gear,
-    itemcard,
-    itemsuffix,
-)
+from wowstats import itemcard, itemsuffix
 from wowstats.analysis.duck import plain
 from wowstats.analysis.prep.base import _flt, _int, norm
 from wowstats.analysis.prep.schema import _schema
+from wowstats.gear import bis as gearbis
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 
 
 def _held_catalog():
@@ -62,8 +61,8 @@ def _upgrades(db, ups: list[dict]) -> None:
                                _flt(s.get("chance_pct")), _int(s.get("kills")), _int(s.get("quest_id")), s.get("name"),
                                _int(s.get("choices")), s.get("profession"), _int(s.get("skill")),
                                None if s.get("can_make") is None else int(bool(s.get("can_make"))))
-                       + badge + (gear.source_text(s, short=True), gear.source_link(s), _int(u.get("slot")),
-                                  gear.EFFORT[gear.source_effort(s)]))
+                       + badge + (gearbis.source_text(s, short=True), gearbis.source_link(s), _int(u.get("slot")),
+                                  geartables.EFFORT[gearsources.source_effort(s)]))
     db.executemany("INSERT INTO upgrade_candidates VALUES (" + ",".join("?" * 32) + ")", out)
 
 

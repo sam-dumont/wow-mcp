@@ -221,7 +221,7 @@ def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch
     monkeypatch.setattr(ui, "Store", lambda *a, **k: TalentStore())
     # The Dungeons panel reads through its own Store (facts.store_for): the
     # fake one, as in test_publish, or this passed only when an earlier test
-    # had left plan.inputs' two-minute cache warm.
+    # had left planner.inputs' two-minute cache warm.
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
            "PUBLISH_DIR": str(tmp_path / "site"), "ZOGZOG_KEY_FILE": str(tmp_path / "zogzog.key")}
@@ -382,33 +382,35 @@ def test_weights_setting_overrides_the_pick(loaded):
 
 
 def test_no_sanity_line_when_the_plan_holds(loaded):
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import weapons as gearweapons
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     pts = {"Discipline": 16, "Holy": 0, "Shadow": 7}
-    assert gear.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform")  # 7 + 8 < 31
+    assert gearweapons.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform")  # 7 + 8 < 31
     # 31 points by 40 is every point there is: any off-tree point means a
     # respec, whichever tree the weights name.
-    assert "16 points there now" in gear.capstone_check(ref, "PRIEST", "discipline", 32, pts)
-    assert gear.capstone_check(ref, "PRIEST", "shadow", 25, pts) is None  # too early to say
-    assert gear.capstone_check(ref, "PRIEST", "shadow", 40, pts) is None  # past it
-    assert gear.capstone_check(ref, "PRIEST", "shadow", 32, {"Discipline": 0, "Holy": 0, "Shadow": 23}) is None
+    assert "16 points there now" in gearweapons.capstone_check(ref, "PRIEST", "discipline", 32, pts)
+    assert gearweapons.capstone_check(ref, "PRIEST", "shadow", 25, pts) is None  # too early to say
+    assert gearweapons.capstone_check(ref, "PRIEST", "shadow", 40, pts) is None  # past it
+    assert gearweapons.capstone_check(ref, "PRIEST", "shadow", 32, {"Discipline": 0, "Holy": 0, "Shadow": 23}) is None
 
 
 def test_capstone_level_comes_from_the_kb(loaded, monkeypatch):
     """talents.points sets the check: first point at 10 and a 31-point
     capstone mean level 40; another rule moves it; no rule, no check."""
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import weapons as gearweapons
     from wowstats.kb import rules as kbrules
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     pts = {"Discipline": 16, "Holy": 0, "Shadow": 7}
-    assert gear.capstone_rule() == (40, 31)
+    assert gearweapons.capstone_rule() == (40, 31)
     monkeypatch.setattr(kbrules, "static_rule", lambda n: {"value": {"first_level": 5, "capstone_points": 31}})
-    assert gear.capstone_rule() == (35, 31)
-    assert "at 35 = full respec" in gear.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform")
+    assert gearweapons.capstone_rule() == (35, 31)
+    assert "at 35 = full respec" in gearweapons.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform")
     monkeypatch.setattr(kbrules, "static_rule", lambda n: None)
-    assert gear.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform") is None
+    assert gearweapons.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform") is None
 
 
 # Forever's priest frame, TraitTree 1114 of build 1.60.1.70959

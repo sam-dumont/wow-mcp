@@ -20,8 +20,8 @@ from tests import degraded as D  # noqa: E402
 from tests.test_bis_one_number import _talents  # noqa: E402
 from tests.test_browser import show, unfold  # noqa: E402
 from tests.test_demo_complete_browser import doll_badges  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +33,7 @@ def site(tmp_path_factory):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
            "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c")}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)
@@ -42,7 +42,7 @@ def site(tmp_path_factory):
     srv.shutdown()
     srv.server_close()
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -157,9 +157,9 @@ def test_phone_shows_the_handins_wing_progress_and_a_drops_measured_rate(site, p
         # A drop's line says ForeverDB's measured rate for its boss, read from the data (it moves with it). The
         # item is the first upgrade on the page with one: which upgrades show moves with the levelling weights
         # (the Bad Mojo Mask's two bosses are checked on the API, tests/test_item_line.py).
-        from wowstats import gear
+        from wowstats import itemdata
 
-        sd = gear.sources_data()["items"]
+        sd = itemdata.sources_data()["items"]
         drop = None
         for up in page.locator("#advice .srcgroup .cand[data-up]").evaluate_all("els => els.map(e => e.dataset.up)"):
             srcs = (sd.get(up.split("-", 1)[1]) or {}).get("sources", [])

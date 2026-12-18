@@ -194,7 +194,7 @@ def test_prebuilt_answers_are_the_routes_own(full, run_app, monkeypatch):
     assert live_app.prebuilt.answers is None
     # One instant for both reads, past the step: the kept answer is moved to
     # it, and the one worked out when asked, from the planner's inputs the
-    # build gathered 15 s before (kept 120 s, plan.CACHE_S), is too.
+    # build gathered 15 s before (kept 120 s, planner.CACHE_S), is too.
     # The live side's first read of each path is the one compared: a second
     # comes from its own cache, moved to the clock like a kept answer.
     with time_machine.travel(t + 15, tick=False):

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import analysis
 from wowstats.analysis import manifest as M
+from wowstats.analysis import statefiles
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ["gear", "kb_polestar", "route"]
@@ -129,12 +129,12 @@ def test_a_finding_marked_for_a_version_alone_is_the_rechecks_again():
     """A finding a version-only bump marked: on load (migrate) its reasons are said again against what the
     server serves; the data is the same, so it holds again and the next recheck runs it."""
     state, f = _state("v0.4.4.1", [f"{k} v0.4.4.1 -> v0.4.4.2" for k in KINDS])
-    analysis.migrate(state)
-    assert f["revalidate"]["why"] == [analysis.HOLDS_AGAIN] and not analysis.awaits_analysis(f)
+    statefiles.migrate(state)
+    assert f["revalidate"]["why"] == [statefiles.HOLDS_AGAIN] and not statefiles.awaits_analysis(f)
 
 
 def test_a_finding_marked_by_the_v0441_bump_still_waits_for_an_analysis():
     """0.4.4.1 moved the craft reference's prices: a finding judged under v0.4.4 keeps its mark."""
     state, f = _state("v0.4.4", [f"{k} v0.4.4 -> v0.4.4.1" for k in KINDS])
-    analysis.migrate(state)
-    assert analysis.awaits_analysis(f) and "route v0.4.4 -> v0.4.4.2" in f["revalidate"]["why"]
+    statefiles.migrate(state)
+    assert statefiles.awaits_analysis(f) and "route v0.4.4 -> v0.4.4.2" in f["revalidate"]["why"]

@@ -77,7 +77,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
 import watch  # noqa: E402
 import web  # noqa: E402
-from wowstats import classmeta, endgame, kbrows  # noqa: E402
+from wowstats import classmeta, endgame  # noqa: E402
+from wowstats.kb import statements as kbstatements
 from wowstats.analysis import verbatim  # noqa: E402
 from wowstats.kb import facts as kbfacts
 from wowstats.kb import schema as kbschema
@@ -604,7 +605,7 @@ def known_statements() -> list[dict]:
     for name in api.names("research/"):
         if not name.endswith(".json") or name.count("/") != 1:
             continue
-        for s in kbrows.statements(api.document(name)):  # the groups
+        for s in kbstatements.statements(api.document(name)):  # the groups
             out.append({"id": s["id"], "text": s["text"][:300], "source_url": s["source_url"]})
     for name, r in (api.document("rules.json") or {"rules": {}})["rules"].items():
         out.append({"id": f"rule:{name}", "text": str(r.get("statement") or "")[:300], "source_url": r["source_url"]})

@@ -43,7 +43,7 @@ def test_empty_slot():
 
 
 def test_ring_pair_says_the_slot_not_which_ring():
-    # gear.bis_badge measured it against the weaker worn ring.
+    # gearbis.bis_badge measured it against the weaker worn ring.
     assert words([{"slot_name": "Finger", "bis_pct": 67, "bis_pct_worn": 33, "delta_pct": 34, "gain": 4}]) \
         == [("33% → 67%", "33% → 67% on your finger")]
 

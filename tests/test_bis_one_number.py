@@ -20,9 +20,9 @@ import time
 import pytest
 
 from tests import degraded as D
-from wowstats import gear as gearmod
-from wowstats import plan as planmod
 from wowstats import ui
+from wowstats.gear import sheets as gearsheets
+from wowstats.plan import planner
 from wowstats.stores import parse_t
 
 
@@ -58,10 +58,10 @@ def app(tmp_path_factory):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
            "WOW_ITEMS": "off"}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     yield ui.App(env)
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -84,7 +84,7 @@ PAIRED = ("Finger", "Trinket")
 def _doll(app, worn: bool = False) -> dict[str, set]:
     """The doll's badge per slot name: {slot name: {pct, ...}} (both hands
     are one setup). Rings and trinkets: only the weaker worn one's, the one
-    a new piece replaces (gear.compare), so a line that starts from the
+    a new piece replaces (gearworn.compare), so a line that starts from the
     other ring's share is wrong even though the doll shows it too. worn:
     both, for the lines of the worn items themselves."""
     g = app.gear(D.CHAR, None)
@@ -98,7 +98,7 @@ def _doll(app, worn: bool = False) -> dict[str, set]:
         else:
             out.setdefault(s["slot_name"], set()).add(pct)
     for name, two in pairs.items():
-        # An empty one first, else the fewer points (gear.compare).
+        # An empty one first, else the fewer points (gearworn.compare).
         empty = [pct for cur, pct in two if cur is None]
         weak = min(two, key=lambda t: t[0].get("score") or 0)[1] if not empty else None
         out[name] = {pct for _c, pct in two} if worn else {weak}
@@ -135,9 +135,9 @@ def test_newest_sheet_takes_the_players_level_only():
         {"_time": "2026-11-20T10:20:00Z", "feed": "wow-recorder", "char": D.CHAR, "kind": "kill", "level": 55},
         {"_time": "2026-11-20T10:25:00Z", "feed": "wow-recorder", "char": D.CHAR, "kind": "unit", "level": 60},
     ]
-    assert gearmod.newest_sheet(rows)[1] == 33
+    assert gearsheets.newest_sheet(rows)[1] == 33
     ding = {"_time": "2026-11-20T10:30:00Z", "feed": "wow-recorder", "char": D.CHAR, "kind": "level", "level": 34}
-    assert gearmod.newest_sheet([*rows, ding])[1] == 34
+    assert gearsheets.newest_sheet([*rows, ding])[1] == 34
 
 
 @pytest.fixture(scope="module")
@@ -163,10 +163,10 @@ def app_ah(tmp_path_factory):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
            "WOW_ITEMS": "off"}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     yield ui.App(env)
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 

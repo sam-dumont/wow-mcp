@@ -18,8 +18,8 @@ A research lane (data/kb/research/<lane>.json) holds:
   source, with the source's words when a fact had to become a note.
 - `groups`: the statement each row came from, by id, with what the guides
   read it by (class, spec, topic or aspect, levels, title, slot, enchant...).
-  statements() gives the guides (wowstats.classguide, wowstats.classmeta,
-  wowstats.news) one entry per group, its text its notes and its facts'
+  wowstats.kb.statements gives the guides (wowstats.classguide,
+  wowstats.classmeta, wowstats.news) one entry per group, its text its notes and its facts'
   effects, its sources theirs.
 
 A row closes only through a newer row (or a statement replacing its group)
@@ -64,9 +64,6 @@ NOTE_ASPECTS = ("how_to_play", "levelling", "talents", "gear", "dungeon_tips", "
 RANKS = ("Apprentice", "Journeyman", "Expert", "Artisan", "Master", "Grand Master")
 MODES = balance.MODES
 QUOTE_WORDS = balance.QUOTE_WORDS
-# What a group keeps of its statement: what the guides select and show it by.
-GROUP_KEYS = ("class", "spec", "aspect", "topic", "levels", "title", "doc", "slot", "enchant", "spell_id",
-              "item_id", "action", "stats", "spells", "order", "expires", "dated", "single_source")
 # A group also keeps its statement's other sources (`sources`, allow-listed, never Wowhead): the corroboration a
 # list item's two-source rule counts (kbschema.multi_source).
 # A note's aspect when a fact or a statement of a lane becomes one.
@@ -125,60 +122,6 @@ def history() -> list[dict]:
     """The closed rows (data/kb/research-history.json), newest closing first: for whats_new only."""
     rows = [r for r in _read("research-history.json").get("facts") or [] if isinstance(r, dict)]
     return sorted(rows, key=lambda r: (str(r.get("valid_until")), str(r.get("id"))), reverse=True)
-
-
-# ------------------------------------------------------------------ the guides' view
-
-
-def statements(doc: dict, today: date | None = None) -> list[dict]:
-    """One entry per group of a lane, in the shape the guides read (wowstats.classguide, wowstats.classmeta):
-    the group's keys (class, spec, topic, aspect, levels, title...), `text` its notes' texts (a group with no
-    note: its facts' effects; the values are in its `rows`, kb_get), `sources` its rows' URLs, `source_url`,
-    `source_type`, `date`, `confidence` its first row's (the notes first), `scope`, `last_verified` the newest.
-    A group none of whose rows is left is not there; one past its `expires` neither."""
-    groups = doc.get("groups") if isinstance(doc.get("groups"), dict) else {}
-    rows: dict[str, list[dict]] = {}
-    # A note that keeps the statement's own text (`from_statement`: a list code parses, wowstats.plan.kbloot)
-    # comes first, then the other notes, then the facts.
-    notes = sorted((n for n in doc.get("notes") or [] if isinstance(n, dict)),
-                   key=lambda n: not n.get("from_statement"))
-    for r in notes + list(doc.get("facts") or []):
-        if isinstance(r, dict) and r.get("statement"):
-            rows.setdefault(r["statement"], []).append(r)
-    day = today or datetime.now(UTC).date()
-    out = []
-    for sid, got in rows.items():
-        g = groups.get(sid) or {}
-        if kbschema.expired(g, day):
-            continue
-        # Its notes' text; a group with no note says its facts' effects.
-        said = [r for r in got if "text" in r] or got
-        texts = list(dict.fromkeys(str(r.get("text") or r.get("effect") or "").strip() for r in said))
-        first = got[0]
-        out.append({"id": sid, **{k: g[k] for k in GROUP_KEYS if k in g},
-                    "text": " ".join(t if t.endswith((".", "!", "?")) else t + "." for t in texts if t),
-                    "source_url": first.get("source_url"),
-                    "sources": _sources([r["source_url"] for r in got if r.get("source_url")],
-                                        g.get("sources") or []),
-                    **{k: first.get(k) for k in ("source_type", "date", "confidence", "scope")},
-                    "last_verified": max(str(r.get("last_verified") or "") for r in got),
-                    "rows": [r.get("id") for r in got]})
-    return out
-
-
-def _sources(urls: list[str], kept: list) -> list:
-    """The rows' URLs, then the statement's other sources (a URL, or {url, quote...} with the page's words);
-    a URL once, as its fullest form."""
-    objs = {x["url"]: x for x in kept if isinstance(x, dict) and isinstance(x.get("url"), str)}
-    order = list(dict.fromkeys(urls + [x if isinstance(x, str) else x.get("url") for x in kept]))
-    return [objs.get(u, u) for u in order if u]
-
-
-def with_statements(doc: dict, today: date | None = None) -> dict:
-    """A lane file as the guides read it: its `statements` the groups' view (statements()) when it holds rows."""
-    if not isinstance(doc, dict) or "groups" not in doc:
-        return doc
-    return {**doc, "statements": statements(doc, today)}
 
 
 # ------------------------------------------------------------------ subjects

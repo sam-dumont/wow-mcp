@@ -18,10 +18,11 @@ from pathlib import Path
 import pytest
 
 from tests.test_layer_pages import CHAR, SeedVL, seed_rows
-from wowstats import eventcache, plan, stores, ui
+from wowstats import eventcache, stores, ui
 from wowstats.analysis import budget, copies, duck, pages
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+from wowstats.plan import planner
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -34,7 +35,7 @@ def seeded(monkeypatch, tmp_path):
     monkeypatch.setattr(MStore, "_get", lambda self, url, params, extra=None: fake(url, params))
     monkeypatch.setattr(eventcache, "_SHARED", {})
     monkeypatch.setattr(pages, "_memo", type(pages._memo)())
-    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(planner, "_CACHE", {})
     for k, v in {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "KB_GAME_TABLES": "off"}.items():
         monkeypatch.setenv(k, v)
     copies.clear()
@@ -80,7 +81,7 @@ def test_one_copy_serves_the_tools_the_pages_the_plan_and_the_gear(seeded, tmp_p
         T.call(c, name, {**args, "char": CHAR})
     a.api_char(CHAR)
     a.overview(CHAR)
-    plan.inputs(a.env, CHAR, a.store)
+    planner.inputs(a.env, CHAR, a.store)
     assert len(seeded["made"]) == 1, f"{len(seeded['made'])} copies built for one character"
     live = copies.live()
     assert len(live) == 1 and live[0].key[-1] == CHAR and copies.STATS["builds"] >= 1
@@ -217,7 +218,8 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
     first answer). The copy is written to the state folder, named by its
     events, and read back: the same tables and rows, no prep run. New
     events: built again, and the older file goes."""
-    from wowstats.analysis import TABLES, prep
+    from wowstats.analysis import prep
+    from wowstats.analysis.readable import TABLES
 
     monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1 if file_backed else 100_000)
     monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))

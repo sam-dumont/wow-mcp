@@ -25,8 +25,8 @@ from tests.analysis import test_auto as AU
 from tests.analysis import test_drive as TD
 from tests.analysis.test_analysis import XP_BY_LEVEL
 from tests.mcp import inmem
-from wowstats import analysis
-from wowstats.analysis import drive, load_state, prep, providers, verify
+from wowstats.analysis import drive, prep, providers, runner, schedule, served, statefiles, verify
+from wowstats.analysis.statefiles import load_state
 from wowstats.mcp import auto, tools
 
 CHAR = TD.CHAR
@@ -105,10 +105,10 @@ def test_placeholders_render_now_and_again_after_a_recheck(env):
     last = max((r for r in events if r.get("kind") == "death" and r.get("zone") == zones[0][0]),
                key=lambda r: r["_time"])
     more = events + [{**last, "_time": last["_time"][:-5] + "9.900Z"}]
-    out = analysis.run(env, CHAR, rows=more, players=set(), knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=more, players=set(), knowledge=knowledge)
     assert out["findings"]["deaths-count"]["text"] == "You died 6 times."
     assert out["findings"]["deaths-by-zone"]["text"].startswith(f"You died {zones[0][1] + 1} times in {zones[0][0]}")
-    read = analysis.answer(env, CHAR)
+    read = served.answer(env, CHAR)
     assert {f["key"]: f["text"] for f in read["findings"]}["deaths-count"] == "You died 6 times."
 
 
@@ -151,7 +151,7 @@ def _legacy_state(env) -> None:
     """A state saved before the contract: one finding whose text types a
     number nothing binds, one whose numbers are all placeholders, and a
     nudge on the first."""
-    from wowstats.analysis import SCHEMA
+    from wowstats.analysis.statefiles import SCHEMA
 
     base = {"sql": DEATHS, "sql_params": None, "engine": "sqlite", "expect": {"n": 5}, "holds": None,
             "row": {"n": 5}, "kb": [], "action": None, "action_template": None, "observation": True,
@@ -165,18 +165,18 @@ def _legacy_state(env) -> None:
     nudge = {"text": "Rest before the next pull.", "gist": "Rest.", "where": "anywhere", "blocked_by": "",
              "next_step": "Sit down after each fight", "findings": ["deaths-typed"], "verdict": "now",
              "shareable": True, "screen": "action"}
-    analysis.save_state(env, CHAR, {"schema": SCHEMA, "char": CHAR, "findings": findings, "nudges": [nudge],
-                                    "patterns": [], "runs": [{"at": "2026-11-01T00:00:00+00:00",
-                                                              "kind": "client", "new": 2}]})
+    statefiles.save_state(env, CHAR, {"schema": SCHEMA, "char": CHAR, "findings": findings, "nudges": [nudge],
+                                      "patterns": [], "runs": [{"at": "2026-11-01T00:00:00+00:00",
+                                                                "kind": "client", "new": 2}]})
 
 
 def test_a_legacy_finding_with_unbound_numbers_is_flagged_never_dropped(env):
-    from wowstats.analysis import STATE_FILE
+    from wowstats.analysis.statefiles import STATE_FILE
 
     _legacy_state(env)
-    before = json.loads((analysis.char_dir(env, CHAR) / STATE_FILE).read_text())
+    before = json.loads((statefiles.char_dir(env, CHAR) / STATE_FILE).read_text())
     s = load_state(env, CHAR)
-    assert analysis.migrate(json.loads(json.dumps(before))) == 1
+    assert statefiles.migrate(json.loads(json.dumps(before))) == 1
     typed, bound = s["findings"]["deaths-typed"], s["findings"]["deaths-bound"]
     assert typed["unbound_numbers"] == ["3"] and typed["revalidate"]["why"][0].startswith(verify.UNBOUND_WHY)
     assert "unbound_numbers" not in bound and "revalidate" not in bound
@@ -184,7 +184,7 @@ def test_a_legacy_finding_with_unbound_numbers_is_flagged_never_dropped(env):
     for k, f in before["findings"].items():
         assert all(s["findings"][k][x] == v for x, v in f.items()), k
     # The page's answer and the MCP say so; the nudge on it is held.
-    for read in (analysis.answer(env, CHAR),
+    for read in (served.answer(env, CHAR),
                  inmem.call(_ctx(), "play_analysis", {"char": CHAR}).structured_content):
         f = {x["key"]: x for x in read["findings"]}
         assert f["deaths-typed"]["revalidate"]["why"][0] == f"{verify.UNBOUND_WHY} (3)"
@@ -192,10 +192,10 @@ def test_a_legacy_finding_with_unbound_numbers_is_flagged_never_dropped(env):
         assert read["to_revalidate"] == 1 and read["on_hold"][0]["waits_on"] == ["deaths-typed"]
     # The nightly recheck keeps it, flagged, without re-rendering it, and saves the migration.
     knowledge = __import__("wowstats.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
-    out = analysis.run(env, CHAR, rows=[dict(r) for r in _events()], players=set(), knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=[dict(r) for r in _events()], players=set(), knowledge=knowledge)
     assert out["findings"]["deaths-typed"]["text"] == "You died 3 times."
     assert out["findings"]["deaths-typed"]["revalidate"]["why"][0] == f"{verify.UNBOUND_WHY} (3)"
-    saved = json.loads((analysis.char_dir(env, CHAR) / STATE_FILE).read_text())["findings"]
+    saved = json.loads((statefiles.char_dir(env, CHAR) / STATE_FILE).read_text())["findings"]
     assert saved["deaths-typed"]["unbound_numbers"] == ["3"] and out["runs"][-1]["revalidate"] >= 1
     # An analysis that proposes it again, bound, clears the flag.
     assert _propose({**_deaths(key="deaths-typed")})["stored"]
@@ -216,7 +216,7 @@ def test_a_legacy_number_its_own_sql_writes_counts_as_declared():
     at32 = _kept("At level 32 you died {n} times.", DEATHS + " AND level = 32", {"n": 2})
     assert verify.unbound(at32) == []
     state = {"findings": {"legacy": at32}}
-    assert analysis.migrate(state) == 0 and "revalidate" not in state["findings"]["legacy"]
+    assert statefiles.migrate(state) == 0 and "revalidate" not in state["findings"]["legacy"]
     # Compared as numbers: 32.0 in the SQL declares the 32 typed in the prose.
     assert verify.unbound({**at32, "sql": DEATHS + " AND level = 32.0"}) == []
     # A digit in a string literal or a comment isn't a numeric literal.
@@ -226,7 +226,7 @@ def test_a_legacy_number_its_own_sql_writes_counts_as_declared():
     typed = _kept("You died 3 times.", DEATHS, {"n": 5})
     assert verify.unbound(typed) == ["3"]
     state = {"findings": {"legacy": typed}}
-    assert analysis.migrate(state) == 1 and state["findings"]["legacy"]["unbound_numbers"] == ["3"]
+    assert statefiles.migrate(state) == 1 and state["findings"]["legacy"]["unbound_numbers"] == ["3"]
     # No row kept: nothing to compare a placeholder with, so nothing is declared.
     assert verify.unbound({**at32, "row": None}) == ["32"]
 
@@ -259,14 +259,14 @@ def test_a_legacy_number_equal_to_one_result_value_becomes_its_placeholder(env):
     """Bucket (a) of the 2026-11-22 breakdown: a kept finding typed a value
     its own result holds. The migration binds it, the text reads the same,
     and the nightly recheck renders it again (one more death: 5 -> 6)."""
-    from wowstats.analysis import SCHEMA
+    from wowstats.analysis.statefiles import SCHEMA
 
     typed = {**_kept("You died 5 times.", DEATHS, {"n": 5}), "key": "deaths-typed5", "title_template": "5 deaths",
              "title": "5 deaths", "text": "You died 5 times.", "expect": {"n": 5}, "holds": None,
              "engine": "sqlite", "relevance": 1, "weight": 1.0, "score": 1.0, "observation": True,
              "first_seen": "2026-11-01T00:00:00+00:00"}
-    analysis.save_state(env, CHAR, {"schema": SCHEMA, "char": CHAR, "findings": {"deaths-typed5": typed},
-                                    "nudges": [], "patterns": [], "runs": []})
+    statefiles.save_state(env, CHAR, {"schema": SCHEMA, "char": CHAR, "findings": {"deaths-typed5": typed},
+                                      "nudges": [], "patterns": [], "runs": []})
     f = load_state(env, CHAR)["findings"]["deaths-typed5"]
     assert f["claim_template"] == "You died {n} times." and f["title_template"] == "{n} deaths"
     assert f["text"] == "You died 5 times." and "unbound_numbers" not in f and "revalidate" not in f
@@ -276,8 +276,8 @@ def test_a_legacy_number_equal_to_one_result_value_becomes_its_placeholder(env):
     events = [dict(r) for r in _events()]
     last = max((r for r in events if r.get("kind") == "death"), key=lambda r: r["_time"])
     knowledge = __import__("wowstats.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
-    out = analysis.run(env, CHAR, rows=events + [{**last, "_time": last["_time"][:-5] + "9.900Z"}], players=set(),
-                       knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=events + [{**last, "_time": last["_time"][:-5] + "9.900Z"}], players=set(),
+                     knowledge=knowledge)
     assert out["findings"]["deaths-typed5"]["text"] == "You died 6 times."
     assert out["findings"]["deaths-typed5"]["title"] == "6 deaths"
 
@@ -292,14 +292,14 @@ def test_a_legacy_number_is_bound_only_to_one_unambiguous_value():
     # Two columns hold the value: ambiguous, left typed and flagged.
     two = _kept("You died 5 times.", DEATHS, {"n": 5, "m": 5})
     state = {"findings": {"x": two}}
-    assert analysis.migrate(state) == 1 and two["unbound_numbers"] == ["5"] and "{" not in two["claim_template"]
+    assert statefiles.migrate(state) == 1 and two["unbound_numbers"] == ["5"] and "{" not in two["claim_template"]
     # No value matches: flagged, as before (the reviewer's prose).
     assert verify.unbound(_kept("You died 3 times.", DEATHS, {"n": 5})) == ["3"]
     # Typed after "level", it binds to a level column only.
     xp = _kept("At level 32 each kill paid {xp} XP.", DEATHS, {"xp": 32, "n": 1})
-    assert analysis.migrate({"findings": {"x": xp}}) == 1 and xp["unbound_numbers"] == ["32"]
+    assert statefiles.migrate({"findings": {"x": xp}}) == 1 and xp["unbound_numbers"] == ["32"]
     lvl = _kept("At level 32 you died {n} times.", DEATHS, {"level": 32, "n": 1})
-    assert analysis.migrate({"findings": {"x": lvl}}) == 0 and lvl["claim_template"].startswith("At level {level}")
+    assert statefiles.migrate({"findings": {"x": lvl}}) == 0 and lvl["claim_template"].startswith("At level {level}")
 
 
 def test_a_flag_the_narrower_rule_no_longer_raises_is_lifted():
@@ -307,7 +307,7 @@ def test_a_flag_the_narrower_rule_no_longer_raises_is_lifted():
             "unbound_numbers": ["32"],
             "revalidate": {"since": "2026-11-22T00:00:00+00:00",
                            "why": [f"{verify.UNBOUND_WHY} (32)", "the route moved"]}}
-    assert analysis.migrate({"findings": {"x": at32}}) == 0
+    assert statefiles.migrate({"findings": {"x": at32}}) == 0
     assert "unbound_numbers" not in at32 and at32["revalidate"]["why"] == ["the route moved"]
 
 
@@ -361,21 +361,21 @@ def test_every_persons_recheck_runs_sequentially_without_a_model(lab, monkeypatc
     def one(e):
         order.append(e["VL_ACCOUNT_ID"])
         assert len(order) == len(set(order))  # each person once, one after the other
-        return 0 if analysis.run_all(e) else 1
+        return 0 if runner.run_all(e) else 1
 
     newest = lambda: "2026-12-01T00:00:00+00:00"  # noqa: E731
     now = datetime(2026, 12, 2, 5, 0, tzinfo=prep.TZ)
-    ran = analysis.recheck_pass([(owner, newest), (friend, newest), (nobody, newest)], one, now)
+    ran = schedule.recheck_pass([(owner, newest), (friend, newest), (nobody, newest)], one, now)
     assert order == [owner["VL_ACCOUNT_ID"], friend["VL_ACCOUNT_ID"]] and [r["exit"] for r in ran] == [0, 0]
     for e in (owner, friend):
         s = load_state(e, CHAR)
         assert s["runs"][-1]["kind"] == "recheck" and s["findings"]["deaths-count"]["text"] == "You died 5 times."
-        assert analysis.refresh_policy(e)["last_recheck"]
+        assert schedule.refresh_policy(e)["last_recheck"]
     # Each person's tenant was read, nobody else's.
     asked = {str(a) for a, _ in lab.asked}
     assert asked >= {owner["VL_ACCOUNT_ID"], friend["VL_ACCOUNT_ID"]} and nobody["VL_ACCOUNT_ID"] not in asked
     # Done for the day: the same pass again runs nothing.
-    assert analysis.recheck_pass([(owner, newest), (friend, newest)], one, now) == []
+    assert schedule.recheck_pass([(owner, newest), (friend, newest)], one, now) == []
 
 
 def test_the_default_runner_is_a_child_with_the_persons_env_and_a_time_cap(lab, monkeypatch):
@@ -388,9 +388,9 @@ def test_the_default_runner_is_a_child_with_the_persons_env_and_a_time_cap(lab, 
         seen.append((argv[-1], env["ANALYSIS_STATE_DIR"], env["VL_ACCOUNT_ID"], timeout))
         return type("P", (), {"returncode": 0})()
 
-    monkeypatch.setattr(analysis.subprocess, "run", fake_run)
-    analysis.recheck_pass([(friend, lambda: "2026-12-01T00:00:00+00:00")])
-    assert seen == [("analyse", friend["ANALYSIS_STATE_DIR"], friend["VL_ACCOUNT_ID"], analysis.RECHECK_TIMEOUT_S)]
+    monkeypatch.setattr(schedule.subprocess, "run", fake_run)
+    schedule.recheck_pass([(friend, lambda: "2026-12-01T00:00:00+00:00")])
+    assert seen == [("analyse", friend["ANALYSIS_STATE_DIR"], friend["VL_ACCOUNT_ID"], schedule.RECHECK_TIMEOUT_S)]
 
 
 def test_the_schedule_covers_every_active_person(monkeypatch):

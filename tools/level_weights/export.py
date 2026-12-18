@@ -132,7 +132,7 @@ SPIRIT_TAP = {"spec": "PRIEST/shadow", "talent_spell": 15270, "aura_spell": 1527
 WAND = {"PRIEST", "MAGE", "WARLOCK"}
 # A physical spec's damage at L against 60, for what 1% crit or hit is worth: the median DPS of the
 # uncommon weapons of its kind a character can use from L-5 to L (data/game-items.json; available level
-# as wowstats.gear.available_level). Two-handers, one-handers (dual wield), or ranged (hunters).
+# as wowstats.gear.weights.available_level). Two-handers, one-handers (dual wield), or ranged (hunters).
 WEAPON_KIND = {"WARRIOR/fury": {13, 21, 22}, "ROGUE": {13, 21, 22}, "HUNTER": {15, 26}}
 TWO_HAND = {17}
 WEAPON_WINDOW = 5
@@ -447,10 +447,10 @@ def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
 
 
 def _weapons(kind: set) -> list:
-    from wowstats import gear
+    from wowstats.gear import weights as gearweights
 
     items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
-    return [(gear.available_level(v), v["stats"]["dps"]) for v in items.values()
+    return [(gearweights.available_level(v), v["stats"]["dps"]) for v in items.values()
             if v.get("class") == 2 and v.get("quality") == 2 and v.get("inv") in kind and v["stats"].get("dps")]
 
 
@@ -468,11 +468,11 @@ ARMOR_TYPE_FROM = 40
 
 def kit(cls: str) -> dict:
     """{L: {"armor", "sta", "int"}}: the mean uncommon item of each slot (KIT_SLOTS) the class wears at L."""
-    from wowstats import gear
+    from wowstats.gear import weights as gearweights
 
     items = [v for v in json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"].values()
              if v.get("class") == 4 and v.get("quality") == 2]
-    by_slot = {k: [(gear.available_level(v), v) for v in items if v.get("inv") in invs] for k, (invs, _) in
+    by_slot = {k: [(gearweights.available_level(v), v) for v in items if v.get("inv") in invs] for k, (invs, _) in
                KIT_SLOTS.items()}
     out = {}
     for L in LEVELS:

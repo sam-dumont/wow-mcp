@@ -6,6 +6,7 @@ from datetime import date
 
 from wowstats import kbrows
 from wowstats.kb import schema as kbschema
+from wowstats.kb import statements as kbstatements
 
 ALLOW = kbschema.load_allow()
 SRC = {"source_url": "https://worldofwarcraft.blizzard.com/news/24301514", "source_type": "official",
@@ -58,14 +59,14 @@ def test_one_open_row_per_key_and_only_supersedes_closes_one():
 
 
 def test_the_guides_read_one_entry_per_group_with_its_rows_and_sources():
-    got = {g["id"]: g for g in kbrows.statements(lane([fact("a")], [note("n"), note("m", text="Use Overpower")]))}
+    got = {g["id"]: g for g in kbstatements.statements(lane([fact("a")], [note("n"), note("m", text="Use Overpower")]))}
     arms = got["g:2"]
     assert (arms["class"], arms["spec"], arms["topic"]) == ("WARRIOR", "Arms", "spec")
     assert arms["text"] == "Arms levels well. Use Overpower." and arms["rows"] == ["n", "m"]
     assert arms["sources"] == [SRC["source_url"], "https://www.icy-veins.com/forever/x"]
     assert got["g:1"]["text"] == "Dual spec opens at level 40."
     gone = {**lane([fact("a")]), "groups": {"g:1": {"expires": "2026-10-01"}, "g:2": {}}}
-    assert kbrows.statements(gone, date(2026, 12, 7)) == []
+    assert kbstatements.statements(gone, date(2026, 12, 7)) == []
 
 
 def test_a_brief_carries_the_characters_own_rows_and_everyones():

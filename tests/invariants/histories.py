@@ -176,7 +176,8 @@ def first_unequal(got, want, path: str = "") -> str:
 
 def layer(db, tz: str | None = None):
     """The semantic layer on a DuckDB copy of the prep: (layer, read-only runner)."""
-    from wowstats.analysis import TABLES, duck, semantic
+    from wowstats.analysis import duck, semantic
+    from wowstats.analysis.readable import TABLES
 
     con = duck.mirror(db, TABLES)
     semantic.prepare(con, tz)

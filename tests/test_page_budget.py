@@ -321,9 +321,9 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     missing lists', 60 s) served the first call and ran out before the warm
     one, which then read the store again (9 reads, not 4, on main after #621
     reshuffled the shards)."""
-    from wowstats import plan
+    from wowstats.plan import planner
 
-    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(planner, "_CACHE", {})
     monkeypatch.setattr(reads, "_VIEWS", {})
     monkeypatch.setattr(reads, "_MISSING", {})
     monkeypatch.setattr(eventcache, "FRESH_S", math.inf)
@@ -513,14 +513,14 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
     build_whole(app)
     key = prebuilt.facts_key(D.CHAR)
     before = prebuilt.facts(app.analysis_env, D.CHAR)
-    from wowstats import analysis
+    from wowstats.analysis import statefiles
 
     # Where the set's answers read it (their recorded inputs): the module's
     # cold App shares the event store and its caches, so that may be its folder.
-    name = analysis.char_dir(app.analysis_env, D.CHAR).name
+    name = statefiles.char_dir(app.analysis_env, D.CHAR).name
     read = sorted({t[5:] for d in app.prebuilt.deps.values() for t in d
-                   if t.startswith("file:") and t.endswith(f"/{name}/{analysis.STATE_FILE}")})
-    kept = Path(read[0]) if read else analysis.char_dir(app.analysis_env, D.CHAR) / analysis.STATE_FILE
+                   if t.startswith("file:") and t.endswith(f"/{name}/{statefiles.STATE_FILE}")})
+    kept = Path(read[0]) if read else statefiles.char_dir(app.analysis_env, D.CHAR) / statefiles.STATE_FILE
     kept.parent.mkdir(parents=True, exist_ok=True)
     kept.write_text(json.dumps({"char": D.CHAR, "findings": {}, "written": time.time()}))
     assert app.prebuilt.why_not(None) == "changed"  # the answers that show findings wait for the rebuild

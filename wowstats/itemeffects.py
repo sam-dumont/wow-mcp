@@ -288,7 +288,7 @@ STAT_WORDS = {"ap": "attack power", "dmgheal": "spell damage", "sta": "stamina",
 
 def note(v: dict | None, weight=None) -> str | None:
     """The item card's line for an effect: what it counts as, or why it doesn't.
-    weight(stat) -> the spec's weight for it (wowstats.gear.stat_weight): a
+    weight(stat) -> the spec's weight for it (wowstats.gear.weights.stat_weight): a
     stat the weights give nothing is no part of the score, so not shown as one."""
     if v is None:
         return None

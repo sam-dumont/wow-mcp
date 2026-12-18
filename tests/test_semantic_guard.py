@@ -63,12 +63,12 @@ MODULES = {
 FUNCTIONS = {
     "wowstats/analysis/lineage.py:_parse": "parses a finding's SQL with DuckDB's parser (json_serialize_sql) on an "
                                            "empty in-memory database: reads no data, gives each column's unit",
-    "wowstats/analysis/__init__.py:tables_of": "which tables hold rows and their column count: the run's "
+    "wowstats/analysis/runner.py:tables_of": "which tables hold rows and their column count: the run's "
                                                "coverage denominator, not a fact",
-    "wowstats/analysis/__init__.py:data_mark": "the build's input mark (meta): which events a finding was "
+    "wowstats/analysis/keeping.py:data_mark": "the build's input mark (meta): which events a finding was "
                                                "checked on",
-    "wowstats/analysis/__init__.py:finish": "the build's newest event time (meta) stamped on the run's state",
-    "wowstats/analysis/__init__.py:_duck_runner": "the workspace's DuckDB copy and runner for play_sql and the "
+    "wowstats/analysis/runner.py:finish": "the build's newest event time (meta) stamped on the run's state",
+    "wowstats/analysis/runner.py:_duck_runner": "the workspace's DuckDB copy and runner for play_sql and the "
                                                   "layer",
     "wowstats/analysis/manifest.py:build": "the build's newest event time (meta) in the run's manifest",
     "wowstats/analysis/drive.py:Workspace.__init__": "play_sql's workspace: the copy and its read-only runners",

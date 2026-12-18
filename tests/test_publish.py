@@ -39,15 +39,14 @@ from cryptography.exceptions import InvalidTag  # noqa: E402
 @pytest.fixture(autouse=True)
 def own_planner_inputs(monkeypatch):
     """Every publish here reads the planner's inputs from its own fake store,
-    never a cached gather. The Dungeons panel asks plan.inputs, which keeps
+    never a cached gather. The Dungeons panel asks planner.inputs, which keeps
     a gather two minutes per character in the process: run one after the
     other, the publishes below `site` found its poisoned store's gather in
     that cache, and on their own (a pytest-xdist worker that ran no `site`
     test first) they built a real store and asked vl.invalid."""
-    from wowstats import plan
-    from wowstats.plan import facts
+    from wowstats.plan import facts, planner
 
-    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(planner, "_CACHE", {})
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
 
 
@@ -81,7 +80,8 @@ def site(tmp_path, monkeypatch):
 
 
 def _once(tmp_path_factory, **more):
-    from wowstats import clienticons, itemcard, items, plan, talents
+    from wowstats import clienticons, itemcard, items, talents
+    from wowstats.plan import planner
 
     with pytest.MonkeyPatch.context() as mp:
         # What the per-test fixtures set, which run after a module's: no item
@@ -91,7 +91,7 @@ def _once(tmp_path_factory, **more):
         for mod in (itemcard, items, talents):
             mp.setattr(mod, "_shared", None)
         mp.setattr(clienticons, "_files", {})
-        mp.setattr(plan, "_CACHE", {})
+        mp.setattr(planner, "_CACHE", {})
         return _publish(tmp_path_factory.mktemp("site"), mp, **more)
 
 
@@ -1681,7 +1681,7 @@ def test_public_build_carries_item_level_whenever_equipment_is_saved(tmp_path, m
     shipper that read none: Polestar 0.5.0.2 chunked the file it read them
     from). The expected figures are the item tables' own, never pinned."""
     from tests import test_public_view as pv
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
     worn = [{"slot": 3, "slot_name": "Shoulder", "item_id": 5820, "name": "Faerie Mantle", "quality": 2},
             {"slot": 13, "slot_name": "Trinket", "item_id": 17759, "name": "Mark of Resolution", "quality": 2},
@@ -1694,7 +1694,7 @@ def test_public_build_carries_item_level_whenever_equipment_is_saved(tmp_path, m
     monkeypatch.setattr(pv, "poison_row", no_levels)
     _, _, _, cur = _publish(tmp_path, monkeypatch)
     g = json.loads(files(cur / "public")[f"data/char/{pv.CHAR}.json"])["gear"]
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     by = {i["slot"]: i for i in g["items"]}
     assert set(by) == {w["slot"] for w in worn}
     for w in worn:

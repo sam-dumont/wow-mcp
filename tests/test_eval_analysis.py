@@ -604,11 +604,10 @@ def test_the_server_client_stops_at_the_batch_cap(tmp_path, monkeypatch):
     the transcript has each call even though the run was cut."""
     import server_run
 
-    from wowstats import analysis
-    from wowstats.analysis import prep
+    from wowstats.analysis import prep, runner
 
     monkeypatch.setattr(prep, "query", prep.query)
-    monkeypatch.setattr(analysis, "other_players", analysis.other_players)
+    monkeypatch.setattr(runner, "other_players", runner.other_players)
     sc = scenarios.load("healthy_control")
     spend = tmp_path / "spend.json"
     fake = _Fake()

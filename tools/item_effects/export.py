@@ -134,7 +134,7 @@ PROC_AURAS = {42, 43}
 TAKEN_MASK = 0x8 | 0x20 | 0x80 | 0x200
 PLACEHOLDER_CHANCE = 101
 # Aura -> what an on-use or proc buff gives, as data/foreverdb-weights.json's
-# stat keys; percent lines as ratings (wowstats.gear.PCT_RATING).
+# stat keys; percent lines as ratings (wowstats.gear.tables.PCT_RATING).
 PRIMARY = {0: "str", 1: "agi", 2: "sta", 3: "int", 4: "spi"}
 PCT = {49: ("dodgeRating", 12), 47: ("parryRating", 15), 51: ("blockRating", 5), 52: ("critRating", 14),
        290: ("critRating", 14), 71: ("critRating", 14), 54: ("hitRating", 10), 55: ("hitRating", 10)}
@@ -405,9 +405,10 @@ def probe_run(checkout: Path, effect_ids: list[str], work: Path) -> dict:
 
 def simulate(checkout: Path, items: dict, effect_ids: list[str], work: Path, probe: dict) -> tuple[dict, dict]:
     """-> spec outputs by spec, the spread run's spec outputs."""
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import weights as gearweights
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     jobs = []
     for iid in effect_ids:
         if not probe.get(iid, {}).get("registered"):
@@ -415,7 +416,7 @@ def simulate(checkout: Path, items: dict, effect_ids: list[str], work: Path, pro
         info = items[iid]
         for spec in SIM_SPECS:
             cls = spec.split("/")[0]
-            if not gear.usability(ref, info, cls, 60)[0]:
+            if not gearweights.usability(ref, info, cls, 60)[0]:
                 continue
             for slot, _hand in slots(info):
                 jobs.append({"spec": spec, "item": int(iid), "slot": slot})

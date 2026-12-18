@@ -133,16 +133,16 @@ def plantools_keys(g: dict) -> set[str]:
 
 def test_options_score_in_the_mode_asked(lab, monkeypatch):  # noqa: F811
     """A requested endgame mode reaches the planner but uses levelling weights below 60."""
-    from wowstats import plan
+    from wowstats.plan import planner
 
     ctx, _ = lab
-    original, seen = plan.inputs, []
+    original, seen = planner.inputs, []
 
     def recording(*args, mode=None, **kwargs):
         seen.append(mode)
         return original(*args, mode=mode, **kwargs)
 
-    monkeypatch.setattr(plan, "inputs", recording)
+    monkeypatch.setattr(planner, "inputs", recording)
     lvl = tools.call(ctx, "gear", {"char": CHAR, "options": True})
     pve = tools.call(ctx, "gear", {"char": CHAR, "options": True, "mode": "pve"})
     assert seen == ["lvl", "pve"]

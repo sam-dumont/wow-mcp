@@ -18,7 +18,7 @@ import math
 import re
 from functools import cache
 
-from wowstats import forever, kbcache
+from wowstats import craftdata, forever, kbcache
 from wowstats.kb import api
 from wowstats.kb import rules as kbrules
 from wowstats.money import price_text
@@ -69,9 +69,7 @@ def floor(reaction: int) -> int | None:
 
 
 def doc() -> dict:
-    from wowstats import crafting
-
-    return crafting.reference().get("_favor_doc") or {}
+    return craftdata.reference().get("_favor_doc") or {}
 
 
 def camp(side: str | None) -> dict | None:
@@ -169,16 +167,14 @@ def words(g: dict, chk: dict, reps: dict | None = None) -> str:
 def _bundle_way(bundles: list, who) -> dict | None:
     """The bundle the character fills from what it holds, else the cheapest one to buy: {item, count,
     held, buy_copper (None: no price)}."""
-    from wowstats import crafting
-
     best = None
     for item, n in bundles:
         held = sum(who.minimum(k, int(item)) for k in ("bags", "bank"))
         if held >= n:
-            return {"item": int(item), "name": crafting.name(item), "count": n, "held": held, "buy_copper": 0}
-        u = crafting.unit_price(int(item), who)
+            return {"item": int(item), "name": craftdata.name(item), "count": n, "held": held, "buy_copper": 0}
+        u = craftdata.unit_price(int(item), who)
         cost = u["copper"] * (n - held) if u else None
-        row = {"item": int(item), "name": crafting.name(item), "count": n, "held": held, "buy_copper": cost}
+        row = {"item": int(item), "name": craftdata.name(item), "count": n, "held": held, "buy_copper": cost}
         if best is None or cost is not None and (best["buy_copper"] is None or cost < best["buy_copper"]):
             best = row
     return best
@@ -188,12 +184,10 @@ def empty_crate(item: int, who) -> dict:
     """The empty Waylaid Crate itself, an item of its own the materials go into: {held (bags and bank), copper
     (one at the house's latest scan; None: not on the house's scan, a crate to loot), listed}. Held or priced, it
     is part of a crate's cost; never priced at nothing (2026-12-10: "~40c per Favor" left out the 80s crate)."""
-    from wowstats import crafting
-
     held = sum(who.minimum(k, int(item)) for k in ("bags", "bank"))
-    p = crafting.ah_price(int(item), who)
+    p = craftdata.ah_price(int(item), who)
     return {"held": held, "copper": int(p["price_copper"]) if p else None,
-            "listed": crafting.listed_of(int(item), who) if p else None}
+            "listed": craftdata.listed_of(int(item), who) if p else None}
 
 
 def crate_words(crate: dict) -> str:
@@ -209,15 +203,13 @@ def crate_words(crate: dict) -> str:
 def crates(who) -> list[dict]:
     """Every crate with the way to fill it and the empty crate's own cost: held first, then the cheapest to
     buy whole (crate and fill); a crate neither held nor on the house's scan is looted, last."""
-    from wowstats import crafting
-
     out = []
     for c in (doc().get("crates") or {}).get("items") or []:
         way = _bundle_way(c["bundles"], who)
         crate = empty_crate(c["item"], who)
         fill = (way or {}).get("buy_copper")
         box = 0 if crate["held"] else crate["copper"]
-        out.append({"item": c["item"], "name": crafting.name(c["item"]), "level": c["level"], "fill": way,
+        out.append({"item": c["item"], "name": craftdata.name(c["item"]), "level": c["level"], "fill": way,
                     "crate": crate, "copper": fill + box if fill is not None and box is not None else None})
 
     def key(c):  # the materials held first (the crate is the only buy left), then the cheapest whole
@@ -232,10 +224,8 @@ NO_GPF = "no crate whose empty crate and materials both have a price at your hou
 
 def crate_favor(item: int) -> dict:
     """{rank, kind, favor (None: unknown)} of a Waylaid Crate from its name and the rules file."""
-    from wowstats import crafting
-
     r = _rule("favor_per_crate")
-    words = re.findall(r"[A-Za-z]+", crafting.name(item))
+    words = re.findall(r"[A-Za-z]+", craftdata.name(item))
     rank = next((w for w in words if w in RANKS), None)
     kind = "raw" if words and words[-1] in (r.get("raw") or []) else (
         "crafted" if words and words[-1] in (r.get("crafted") or []) else None)
@@ -245,9 +235,7 @@ def crate_favor(item: int) -> dict:
 
 def _full_cost(bundles: list, who) -> int | None:
     """The cheapest bundle bought whole at its unit price (None: no bundle has a price)."""
-    from wowstats import crafting
-
-    costs = [u["copper"] * n for item, n in bundles if (u := crafting.unit_price(int(item), who))]
+    costs = [u["copper"] * n for item, n in bundles if (u := craftdata.unit_price(int(item), who))]
     return min(costs) if costs else None
 
 
@@ -264,10 +252,8 @@ def gold_per_favor(who) -> dict | None:
             best = {"exact": (cost + box) / f, "copper": round((cost + box) / f), "crate": c["item"],
                     "crate_favor": f, "fill_copper": cost, "crate_copper": box}
     if best:
-        from wowstats import crafting
-
         best.pop("exact")
-        best["crate_name"] = crafting.name(best["crate"])
+        best["crate_name"] = craftdata.name(best["crate"])
         best["basis"] = ("the empty crate and its cheapest materials at your house's prices, over the Favor it "
                          "gives")
     return best
@@ -277,11 +263,9 @@ def offer_value(item: int, side: str | None, who, gpf: dict | None = None) -> di
     """What an offer is worth, deterministic: the crafted result's house price, its materials' cost, the
     pattern's gold cost (its Favor at gold_per_favor) and the crafts it takes to repay it. A missing price is
     listed under `unpriced`, never guessed."""
-    from wowstats import crafting
-
     favor = price_of(item, side)
-    taught = (crafting.reference().get("patterns") or {}).get(str(item))
-    r = crafting.recipe(taught[0]) if taught else None
+    taught = (craftdata.reference().get("patterns") or {}).get(str(item))
+    r = craftdata.recipe(taught[0]) if taught else None
     if favor is None or not r:
         return None
     gpf = gpf if gpf is not None else gold_per_favor(who)
@@ -289,16 +273,16 @@ def offer_value(item: int, side: str | None, who, gpf: dict | None = None) -> di
     out: dict = {"item": int(item), "recipe": r.get("name"), "profession": r.get("p"), "favor": favor,
                  "skill": taught[1] if len(taught) > 1 else None,
                  "standing": g.get("standing") or " or ".join(g.get("either") or []) or UNKNOWN, "unpriced": []}
-    sale = crafting.ah_price(r["i"], who) if r.get("i") else None
+    sale = craftdata.ah_price(r["i"], who) if r.get("i") else None
     if sale:
         out["sale_copper"] = int(sale["price_copper"]) * int(r.get("n") or 1)
     else:
-        out["unpriced"].append(crafting.name(r["i"]) if r.get("i") else "its result")
+        out["unpriced"].append(craftdata.name(r["i"]) if r.get("i") else "its result")
     mats = 0
     for reagent, n in r.get("r") or []:
-        u = crafting.unit_price(int(reagent), who)
+        u = craftdata.unit_price(int(reagent), who)
         if u is None:
-            out["unpriced"].append(crafting.name(reagent))
+            out["unpriced"].append(craftdata.name(reagent))
             mats = None
         elif mats is not None:
             mats += u["copper"] * n

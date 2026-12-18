@@ -307,10 +307,11 @@ def test_legacy_registry_keeps_its_setting(server, old):
 def test_planner_drops_profile_gear_inputs_after_opt_out(server, monkeypatch):
     from wowstats import plan
     from wowstats.mcp import plantools
+    from wowstats.plan import planner
 
     friend_ready(server)
     user = server.t.registry.get(FRIEND)
-    plan._CACHE.clear()
+    planner._CACHE.clear()
     # Read the actual gear inputs through the planner cache, before the
     # estimator. This profile supplies a level but no equipment.
     monkeypatch.setattr(plan.facts, "gather", lambda *args, gear_inputs, **kwargs: gear_inputs)
@@ -322,7 +323,7 @@ def test_planner_drops_profile_gear_inputs_after_opt_out(server, monkeypatch):
             gear = plantools._inputs(ctx, {"char": B_CHAR})
             assert (gear.get("level") == 30) is on
     finally:
-        plan._CACHE.clear()
+        planner._CACHE.clear()
 
 
 def leaks(body: bytes, path: str = "") -> list[bytes]:

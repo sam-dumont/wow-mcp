@@ -1,6 +1,6 @@
 """Writes data/codex-drops.json: which creatures Polestar's Codex says drop
 each dungeon item ForeverDB.net saw drop from a boss, with the Codex's rate
-and provenance, for the gear advice (wowstats.gear.codex_over) to check
+and provenance, for the gear advice (wowstats.gear.refdata.codex_over) to check
 ForeverDB's boss and rate against.
 
 Why: ForeverDB's observed loot (label `s`) is a count of looted kills, often

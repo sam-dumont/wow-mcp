@@ -7,7 +7,7 @@ within OPENS_WITHIN levels; a character below every dungeon gets the first
 NEXT_UP that open for his side. Each block has:
 
 - the drops worth knowing about, scored with his own weights (the gear
-  advice's, wowstats.gear.instance_loot): the best for him first, each
+  advice's, wowstats.gear.dungeons.instance_loot): the best for him first, each
   obtained (worn, in the bags or the bank, or looted) or missing, with the
   boss and the chance;
 - the dungeon's quests: handed in, in his log, or not picked up, with the
@@ -44,9 +44,9 @@ import math
 import re
 import urllib.parse
 
-from wowstats import classguide, dungeonquests, forever, gear, ownobs, route
-from wowstats.classguide import CAPITALS
-from wowstats.gear import BADGE, badge_of, gain_words
+from wowstats import classguide, dungeonquests, forever, ownobs, route
+from wowstats.gear import sources as gearsources
+from wowstats.gear.bis import BADGE, badge_of, gain_words
 from wowstats.kb import rules as kbrules
 from wowstats.links import WOWHEAD_BASE, dungeon_guides, dungeon_url, wowhead_url
 
@@ -139,12 +139,6 @@ def kb_entrance(area: dict, side: str | None) -> dict | None:
             "flight": {"name": fl, "x": None, "y": None} if fl else None, "prep": w.get("prep")}
 
 
-def _places() -> dict:
-    """route-reference.json `places` (tools/route_reference/export.mjs)."""
-    ref = route.reference()
-    return ref.places if ref.available else {}
-
-
 def _instances() -> dict[int, str]:
     """Instance Map id -> the dungeon's name (forever-reference `map`)."""
     return {int(a["map"]): a["name"] for a in ((forever.data() or {}).get("areas") or {}).values()
@@ -162,22 +156,6 @@ def place(places: dict, kind: str, id_) -> dict | None:
     if isinstance(p, dict) and p.get("instance"):
         return {"inside": _instances().get(int(p["instance"])) or "an instance"}
     return None
-
-
-def entrance(places: dict, area: dict, side: str | None) -> dict | None:
-    """The way in for his side: zone, map point, the nearest flight path of
-    his side on that map, the source the point comes from."""
-    e = (places.get("entrances") or {}).get(str(area.get("map")))
-    if not e:
-        return None
-    letter = {"Alliance": "A", "Horde": "H"}.get(side or "")
-    way = e["A"] if letter == "A" and e.get("A") else e
-    z = (places.get("zones") or {}).get(str(way.get("zone")))
-    if not z:
-        return None
-    fl = (way.get("flights") or {}).get(letter) if letter else None
-    return {"zone": z, "x": way.get("x"), "y": way.get("y"), "source": way.get("source") or e.get("source"),
-            "flight": {"name": fl["name"], "x": fl["x"], "y": fl["y"]} if fl else None}
 
 
 def _qstate(qid: int, done: set, open_ids: dict) -> str:
@@ -263,14 +241,14 @@ def enemy_city(places: dict, area: dict, side: str | None) -> str | None:
     """The other side's capital the dungeon's way in stands in, for his
     side (The Hall of Thanes under Ironforge for a Horde character): the
     entrance's zone (route-reference `places.entrances`) against the
-    capitals' sides (wowstats.classguide.CAPITALS). None when the way in is
+    capitals' sides (wowstats.forever.CAPITALS). None when the way in is
     elsewhere, or his side or the entrance isn't known."""
     letter = {"Alliance": "A", "Horde": "H"}.get(side or "")
     e = (places.get("entrances") or {}).get(str(area.get("map"))) if area.get("map") else None
     if not letter or not e:
         return None
     way = e[letter] if e.get(letter) else e
-    owner = CAPITALS.get(way.get("zone"))
+    owner = forever.CAPITALS.get(way.get("zone"))
     if not owner or owner == letter:
         return None
     return (places.get("zones") or {}).get(str(way["zone"])) or "an enemy capital"
@@ -283,7 +261,7 @@ def other_sides(inp: dict, known: dict, aid: str) -> bool:
     under Ironforge for a Horde character, whatever its quests). The
     panel's rule, and the MCP's dungeon options' (estimate.dungeons): one
     list on both."""
-    if enemy_city(_places(), known[aid], (inp.get("who") or {}).get("faction")):
+    if enemy_city(route.places(), known[aid], (inp.get("who") or {}).get("faction")):
         return True
     d = (inp.get("dungeon_quests") or {}).get(known[aid].get("dungeon_area") or aid) or {}
     return bool(d.get("other_side")) and not d.get("quests")
@@ -770,7 +748,7 @@ def drop_items(drops: list[dict]) -> list[dict]:
             continue
         # A rate counted over a handful of kills came in as None
         # (wowstats.rates.drop_rate). A firm source first (an `uncertain`
-        # one is a disputed boss or rate, wowstats.gear.codex_over), then
+        # one is a disputed boss or rate, wowstats.gear.refdata.codex_over), then
         # the rate counted over more kills; a source with no kill count
         # loses to one with a count, then the higher rate.
         known = [s for s in d["drops"] if s.get("chance_pct") is not None]
@@ -860,7 +838,7 @@ def gain_named(inp: dict, name: str, pace_xph: float | None, pace_from: str | No
     # The panel's quests exactly: the drops decide which of the quests
     # Polestar leaves out still count (one that pays an upgrade does).
     drops = drops_for(inp, aid, area["levels"][1], area)
-    _, gain = quest_plan(inp, area["name"], mine, quests_for(inp, aid, drops, _places(), area), pace_xph,
+    _, gain = quest_plan(inp, area["name"], mine, quests_for(inp, aid, drops, route.places(), area), pace_xph,
                          drops, pace_from)
     return gain
 
@@ -912,7 +890,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     kb_drops = [] if (inp.get("dungeon_loot") or {}).get(dungeon_aid) else kbloot.for_block(
         area["name"], (inp.get("who") or {}).get("class"), re.sub(r"\s+", "", inp.get("gear_spec") or ""), level)
     kb_fit = sum(1 for d in kb_drops if d["fit"])
-    places = _places()
+    places = route.places()
     quests = quests_for(inp, aid, drops, places, area)
     side = (inp.get("who") or {}).get("faction")
     done = set(inp.get("quests_done") or [])
@@ -924,7 +902,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
         # and the KB's "what to bring" either way (water breathing).
         kb_row = kb_rows().get(key(area["name"])) if area.get("map") else None
         kb_way = kb_entrance(kb_row, side) if kb_row else None
-        ent = entrance(places, area, side) or kb_way
+        ent = route.entrance(places, area, side) or kb_way
         if ent and kb_way and kb_way.get("prep") and not ent.get("prep"):
             ent = {**ent, "prep": kb_way["prep"]}
     quests, gain = quest_plan(inp, area["name"], mine, quests, pace_xph, drops, pace_from)
@@ -1058,8 +1036,8 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, 
     for d in drops:
         if d["item_id"] in paid or not d["now"]:
             continue
-        sources = [s for s in d["drops"] if gear.action_source([{"kind": "drop", "instance": "dungeon", **s}],
-                                                              inp["level"])]
+        sources = [s for s in d["drops"] if gearsources.action_source([{"kind": "drop", "instance": "dungeon", **s}],
+                                                                      inp["level"])]
         if sources:
             attainable.append({**d, "drops": sources})
     points = G.drop_value(drop_items(attainable))["known_gain_per_clear"] or 0
@@ -1092,7 +1070,7 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, 
     # then the drops nobody knows the chance of.
     small = [quest_bit if handins else None, ups if n_miss else None]
     small = [x for x in small if x]
-    # A long shot (gear.action_source: under the level's chance floor, a
+    # A long shot (gearsources.action_source: under the level's chance floor, a
     # 0.01% drop) is said but never makes the verdict.
     n_reach = sum(1 for d in attainable if d.get("state") == "missing")
     if handins or min(n_miss, n_reach) > (gain.get("unknown_drop_rates") or 0):

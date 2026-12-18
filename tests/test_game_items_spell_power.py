@@ -12,7 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear
+from wowstats import itemdata
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("game_items_export", ROOT / "tools" / "game_items" / "export.py")
@@ -22,7 +24,7 @@ _spec.loader.exec_module(ex)
 
 @pytest.fixture(scope="module")
 def items() -> dict:
-    return gear.game_items()["items"]
+    return itemdata.game_items()["items"]
 
 
 @pytest.mark.parametrize("iid, sp, heal", [
@@ -53,11 +55,11 @@ def test_one_school_and_healing_only_from_equip_spells(items):
 def test_shadow_priest_scores_match_the_addon(items):
     """The diagnosis' examples, ForeverDB Leveling Shadow weights: the
     Forever Leveling BiS addon shows 79.8 and 60.7, we showed 19.8 and 8.7."""
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     w = ref.spec_weights("PRIEST", "shadow")["lvl"]  # profile used for these recorded in-game scores
-    assert gear.score_with(ref.item(873), w) == pytest.approx(79.8, abs=0.05)
-    assert gear.score_with(ref.item(274998), w) == pytest.approx(60.7, abs=0.05)
-    assert gear.score_with(ref.item(270276), w) == pytest.approx(11.5, abs=0.05)
+    assert gearweights.score_with(ref.item(873), w) == pytest.approx(79.8, abs=0.05)
+    assert gearweights.score_with(ref.item(274998), w) == pytest.approx(60.7, abs=0.05)
+    assert gearweights.score_with(ref.item(270276), w) == pytest.approx(11.5, abs=0.05)
 
 
 def _client(effects: dict[str, list[tuple[int, int, float]]], item_spells: list[tuple[int, str]]):
@@ -208,7 +210,7 @@ def test_a_conditional_equip_effect_counts_as_the_addon_counts_it(items, iid, ke
                                           "when": when}]
     assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power, not the extra
     assert items["271905"]["stats"]["mp5"] == 3 and "conditional" not in items["271905"]  # Enriched Seal's extra
-    left = gear.game_items()["source"]["equip_not_scored"]["effects"]
+    left = itemdata.game_items()["source"]["equip_not_scored"]["effects"]
     assert left["on top of an always-on line of the same kind"] >= 1
     assert "only in some areas" not in left  # counted by what it is now, never as a scored stat
 

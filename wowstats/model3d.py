@@ -174,10 +174,10 @@ def history_outfits(app, name: str) -> list[dict]:
         print(f"model3d: {name}'s gear history: {e!r}", flush=True)
         return out
     if recon is not None:
-        from wowstats import gear as gearmod
         from wowstats import history
+        from wowstats.gear import refdata as gearrefdata
 
-        rp, ref = recon[0], gearmod.reference()
+        rp, ref = recon[0], gearrefdata.reference()
         for t in sorted({sp.t for spans in rp.slots.values() for sp in spans}):
             items = history.items_at(ref, rp, t, recon[2])
             if items:

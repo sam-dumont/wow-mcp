@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats import gear, itemcard
+from wowstats import itemcard, itemdata
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import weights as gearweights
 
 
 def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
@@ -16,20 +19,20 @@ def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
     export to it (wowstats.gearexport: the off hand's DPS weight at half):
     each hand's DPS weight / 2.4 s, the ranged one / 2.8 s; a wand's never
     (magic damage)."""
-    assert gear.weapon_damage_weight({"dps": 12.0}) == pytest.approx((12 + 6) / 2.4)
-    assert gear.weapon_damage_weight({"rdps": 14.0, "dps": 0}) == pytest.approx(5.0)
-    assert gear.weapon_damage_weight({"wand": 1.5}) == 0
+    assert gearweights.weapon_damage_weight({"dps": 12.0}) == pytest.approx((12 + 6) / 2.4)
+    assert gearweights.weapon_damage_weight({"rdps": 14.0, "dps": 0}) == pytest.approx(5.0)
+    assert gearweights.weapon_damage_weight({"wand": 1.5}) == 0
     ring = {"inv": 11, "class": 4, "subclass": 0, "stats": {"wpndmg": 2, "sta": 7}}
-    assert gear.score_with(ring, {"dps": 12.0, "sta": 0.5}) == pytest.approx(2 * 7.5 + 7 * 0.5)
+    assert gearweights.score_with(ring, {"dps": 12.0, "sta": 0.5}) == pytest.approx(2 * 7.5 + 7 * 0.5)
 
 
 def test_edgemasters_handguards_score_their_weapon_damage():
-    ref = gear.reference()
-    w, _ = gear.weights_for(ref, "WARRIOR", "fury", "lvl", None)
+    ref = gearrefdata.reference()
+    w, _ = gearweights.weights_for(ref, "WARRIOR", "fury", "lvl", None)
     item = ref.item(14551)
     assert item["stats"]["wpndmg"] == 1
     without = {**item, "stats": {k: v for k, v in item["stats"].items() if k != "wpndmg"}}
-    assert gear.score_with(item, w) - gear.score_with(without, w) == pytest.approx((w["dps"] + w["ohdps"]) / 2.4)
+    assert gearweights.score_with(item, w) - gearweights.score_with(without, w) == pytest.approx((w["dps"] + w["ohdps"]) / 2.4)
 
 
 def test_the_card_says_when_a_line_works():
@@ -44,11 +47,11 @@ def test_the_card_says_when_a_line_works():
 
 
 def test_the_gear_answer_names_the_condition():
-    ref = gear.reference()
-    out = gear._item_out(ref, 13209, ref.item(13209))
+    ref = gearrefdata.reference()
+    out = gearrows._item_out(ref, 13209, ref.item(13209))
     assert "ap" not in out["stats"]  # not scored, as the addon
     assert out["conditional"] == [{"stats": {"ap": 78}, "scored": {}, "when": "against Undead"}]
-    assert "conditional" not in gear._item_out(ref, 14551, ref.item(14551))
+    assert "conditional" not in gearrows._item_out(ref, 14551, ref.item(14551))
 
 
 # ---------------------------------------------------------------- against the installed addon (local only)
@@ -93,7 +96,7 @@ def test_every_item_scores_as_the_addon_scores_it():
     for term, items in EXPLAINED.items():
         assert by_term.get(term, set()) == items, term
     effects = check.lua_table(check.ADDON / "Data" / "ItemEffects.lua", "ns.ItemEffects")
-    ours = {int(k) for k, v in gear.reference().data["items"].items() if v.get("effect")}
+    ours = {int(k) for k, v in gearrefdata.reference().data["items"].items() if v.get("effect")}
     assert by_term["procs and on-use"] <= set(effects) | ours
 
 
@@ -108,7 +111,7 @@ def test_a_shield_carries_its_own_block_value():
     spec = importlib.util.spec_from_file_location("game_items_export", root / "tools" / "game_items" / "export.py")
     ex = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ex)
-    items = gear.game_items()
+    items = itemdata.game_items()
     assert items["items"]["1168"]["stats"]["blockValue"] == 40
     src = items["source"]["shield_block"]
     assert src["file"] == ex.SHIELD_BLOCK_FILE and src["build"] == ex.ERA_BUILD and src["shields"] > 400

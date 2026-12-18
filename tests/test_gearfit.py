@@ -8,14 +8,20 @@ from pathlib import Path
 import pytest
 
 from tests.test_gear import sheet
-from wowstats import gear, gearfit, insights
+from wowstats import gearfit, insights
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 REFS = json.loads((Path(__file__).parent / "data" / "gearfit-refs.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -25,7 +31,7 @@ def w(ref, cls, key, level, mode="lvl"):
 
 
 def score(ref, stats, cls, key, level, inv=7):
-    return gear.score_with({"inv": inv, "class": 4, "subclass": 1, "stats": stats}, w(ref, cls, key, level), False)
+    return gearweights.score_with({"inv": inv, "class": 4, "subclass": 1, "stats": stats}, w(ref, cls, key, level), False)
 
 
 def label(ref, item_id, cls, key, level, how="picked", sources=None, mode="lvl"):
@@ -53,7 +59,7 @@ def test_a_stat_the_spec_cant_use_is_worth_nothing(ref, cls, key, stat):
     ("HUNTER", "beastmastery", "agi"), ("SHAMAN", "enhancement", "str"), ("DRUID", "feral", "agi"),
 ])
 def test_a_stat_the_spec_uses_keeps_its_weight(ref, cls, key, stat):
-    assert w(ref, cls, key, 45)[stat] == gear.weights_for(ref, cls, key, "lvl", 45)[0][stat] > 0
+    assert w(ref, cls, key, 45)[stat] == gearweights.weights_for(ref, cls, key, "lvl", 45)[0][stat] > 0
 
 
 def test_healing_power_counts_for_healers_only(ref):
@@ -80,10 +86,10 @@ def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
 
 
 def test_the_advice_uses_one_score_in_each_mode(ref):
-    a = gear.advise(ref, sheet(), level=32)
+    a = gearadvice.advise(ref, sheet(), level=32)
     # Our levelling table at 31-40 (data/level-weights.json), read rather than typed: it moves with the model.
-    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)[0]["sta"]
-    pve = gear.advise(ref, sheet(), level=32, mode="pve")
+    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 32)[0]["sta"]
+    pve = gearadvice.advise(ref, sheet(), level=32, mode="pve")
     assert pve["mode"]["key"] == "lvl" and pve["weights"] == a["weights"]
     assert pve["gear_score"] == a["gear_score"]
 
@@ -198,7 +204,7 @@ def test_role_unknown_asks_for_it(ref):
     assert f["factor"] == 1.0
     # A mage's specs are all damage casters: the class says the role.
     assert label(ref, 9407, "MAGE", "frost", 37, how="default")["for_you"] == "class"
-    a = gear.advise(ref, sheet(spec=None), level=32)
+    a = gearadvice.advise(ref, sheet(spec=None), level=32)
     assert a["spec"]["source"] == "default" and a["spec"]["role"] is None
     assert {u["fit"]["for_you"] for u in a["upgrades"]} <= {"unknown", "any"}
 
@@ -229,7 +235,7 @@ def test_close_options_rank_the_on_spec_one_first(ref):
     # Both finished circlets are in the bags, so acquisition effort is equal.
     shadow_id, pristine_id = 253981, 253975
     held = {"bags": [shadow_id, pristine_id], "bank": []}
-    a = gear.advise(ref, sheet(), level=32, held=held)
+    a = gearadvice.advise(ref, sheet(), level=32, held=held)
     shadow, healer = [u for u in a["upgrades"] if u["item_id"] in held["bags"]]
     assert (shadow["item_id"], healer["item_id"]) == (shadow_id, pristine_id)
     assert shadow["fit"]["for_you"] == "yes" and shadow["value"] == shadow["gain"]
@@ -237,7 +243,7 @@ def test_close_options_rank_the_on_spec_one_first(ref):
     alt = healer["fit"]["alternative"]
     assert alt["item_id"] != pristine_id and alt["sources"]
     assert ref.item(alt["item_id"])["inv"] == ref.item(shadow_id)["inv"]
-    holy = gear.advise(ref, sheet(), level=32, spec="holy", held=held)
+    holy = gearadvice.advise(ref, sheet(), level=32, spec="holy", held=held)
     hu = next(u for u in holy["upgrades"] if u["item_id"] == pristine_id)
     assert hu["fit"]["for_you"] == "yes" and hu["value"] == hu["gain"]
 
@@ -251,7 +257,7 @@ def test_same_gain_different_fit_different_order():
         u["value"] = u["gain"] * u["fit"]["factor"]
     ups.sort(key=lambda u: (not u["now"], u["vs_unknown"], -u["value"], u["item_id"]))
     assert [u["name"] for u in ups] == ["my piece", "healer piece"]
-    gear.alternatives(ups)
+    gearbis.alternatives(ups)
     assert ups[1]["fit"]["alternative"]["name"] == "my piece"
 
 
@@ -264,17 +270,17 @@ def test_the_suggested_dungeon_follows_the_spec(ref):
         # Leave the cloak free so the healer's cloak drops can be compared.
         s = sheet()
         s["items"] = [i for i in s["items"] if i["slot"] != 15]
-        a = gear.advise(ref, s, level=36, spec=spec, every=True, mode="pve")
+        a = gearadvice.advise(ref, s, level=36, spec=spec, every=True, mode="pve")
         reach = [(u, {}) for u in a["upgrades_all"] if u["now"]]
         return reach, insights.dungeon_claims(36, reach)
 
     def per_clear(reach, zone):
         # The sources the suggestion counts (insights.dungeon_claims): a dungeon's drops easy enough to farm
-        # (gear.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07, #594: those put Razorfen
+        # (gearsources.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07, #594: those put Razorfen
         # Kraul over the Library in this sum only, never in the suggestion's).
         return insights._per_clear([(u, src.get("chance_pct")) for u, _ in reach for src in u.get("sources") or []
                                     if src.get("kind") == "drop" and src.get("zone") == zone and src.get("dungeon")
-                                    and gear.action_source([src], 36)])
+                                    and gearsources.action_source([src], 36)])
 
     values = {}
     for spec in ("shadow", "holy"):
@@ -316,7 +322,7 @@ def _rows(ref, stats, subclass=1, level=46):
 
 
 def _credit(ref, r, part, level=46):
-    w = gearfit.spec_weights(ref, r["cls"], r["key"], gear.DEFAULT_MODE, level)
+    w = gearfit.spec_weights(ref, r["cls"], r["key"], geartables.DEFAULT_MODE, level)
     return gearfit.credit(w, part)
 
 

@@ -32,6 +32,7 @@ import re
 from datetime import datetime
 
 from wowstats.analysis import lineage, semantic
+from wowstats.analysis.readable import TABLES
 
 from .sql import QueryError, ReadOnly
 
@@ -514,10 +515,8 @@ NO_HISTORY = ("the query reads none of the character's tables (a constant, or a 
 
 def history_read(ro) -> set[str]:
     """The play-history tables the runner's last query stood on: the prep's
-    game tables (wowstats.analysis.TABLES) it read, directly or through any
+    game tables (wowstats.analysis.readable.TABLES) it read, directly or through any
     view over them (sem_*, per_*), as semantic.reads resolves them."""
-    from . import TABLES
-
     read = getattr(ro, "last_read", None) or set()
     return {t for t in semantic.reads(read) if TABLES[t] == "game"}
 
@@ -711,7 +710,7 @@ def check(f: dict, ro: ReadOnly, kb_ids=None) -> tuple[dict | None, str]:
 
 # The prose contract a kept finding was judged under: 2 binds every
 # measured number to the query and declares the rest (2026-11-22). A finding
-# kept before it is migrated by `unbound` (wowstats.analysis.migrate).
+# kept before it is migrated by `unbound` (wowstats.analysis.statefiles.migrate).
 CONTRACT = 2
 UNBOUND_WHY = "its text has numbers neither bound to its query nor declared"
 

@@ -17,7 +17,14 @@ from __future__ import annotations
 import pytest
 
 from tests.test_gear import sheet as priest_sheet
-from wowstats import gear, insights, trainers
+from wowstats import insights, trainers
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.plan import estimate as E
 from wowstats.plan import facts
 
@@ -36,8 +43,8 @@ def caster(**kw) -> dict:
 
 
 def advise(sheet: dict, bags=(), level=33) -> dict:
-    return gear.advise(gear.reference(), sheet, level=level, every=True,
-                       held={"bags": list(bags), "bank": []})
+    return gearadvice.advise(gearrefdata.reference(), sheet, level=level, every=True,
+                             held={"bags": list(bags), "bank": []})
 
 
 def craft_src(a: dict, item_id: int) -> tuple[dict, dict]:
@@ -61,8 +68,8 @@ def test_an_off_hand_in_the_bags_is_never_equipped_alone_against_a_two_hander():
     for u in rows:
         assert ref_inv(u["item_id"]) in (13, 21) and u["slot"] == 16
         assert u["with"]["kind"] == "get" and [s["kind"] for s in u["with"]["sources"]] == ["bags"]
-        assert all(s["kind"] not in gear.HELD for s in u["sources"])  # the one-hander is the errand
-        assert not gear.is_held(u)
+        assert all(s["kind"] not in geartables.HELD for s in u["sources"])  # the one-hander is the errand
+        assert not gearrows.is_held(u)
 
 
 def test_both_halves_held_is_an_equip_and_says_so():
@@ -73,7 +80,7 @@ def test_both_halves_held_is_an_equip_and_says_so():
     b = advise(caster(), bags=[ORB, shank])
     pair = next(u for u in b["upgrades_all"]
                 if {u["item_id"], (u.get("with") or {}).get("item_id")} == {ORB, shank})
-    assert gear.is_held(pair)
+    assert gearrows.is_held(pair)
 
 
 def test_the_plan_and_the_coach_name_the_other_hand():
@@ -87,12 +94,12 @@ def test_the_plan_and_the_coach_name_the_other_hand():
     # Forever, no rate measured: "hard", still an upgrade, 2026-11-24).
     one_hand = (13, 21, 14, 22, 23)
     for g in E.gear_now(inp):
-        if g["slot"] in ("Main hand", "Off hand") and gear.reference().item(
+        if g["slot"] in ("Main hand", "Off hand") and gearrefdata.reference().item(
                 next(u["item_id"] for u in ups if u["name"] == g["item"]))["inv"] in one_hand:
             assert g["worn_with"], g
     rows = [o for s in E.gear_options(inp, {"level_factor": {}}, [], {}) for o in s["options"]]
     assert not any(o["item_id"] == ORB for o in rows)  # never "in your bags: equip it"
-    assert all(o.get("worn_with") for o in rows if o["kind"] != "setup" and gear.reference().item(
+    assert all(o.get("worn_with") for o in rows if o["kind"] != "setup" and gearrefdata.reference().item(
         o["item_id"])["inv"] in one_hand)
     # The coach's "what to do now" says the pair, never "equip the orb".
     reach = insights.in_reach({"upgrades": a["upgrades_all"]}, 33)
@@ -106,7 +113,7 @@ def test_the_plan_and_the_coach_name_the_other_hand():
 
 
 def ref_inv(item_id: int) -> int:
-    return gear.reference().item(item_id)["inv"]
+    return gearrefdata.reference().item(item_id)["inv"]
 
 
 BUZZER_BLADE = 2169  # a one-handed dagger with spell power, worn in the main hand below
@@ -135,10 +142,10 @@ def test_an_off_hand_is_scored_with_the_main_hand_worn():
     # A better main hand the list knows of (Swinetusk Shank) never rides along:
     # every off hand's score is the item alone at the page's weights (a fixed-stat one; a random
     # suffix scores on its likely suffix).
-    ref = gear.reference()
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 33)
+    ref = gearrefdata.reference()
+    w, _ = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 33)
     for u in [u for u in offs if ref.item(u["item_id"])["stats"]]:
-        assert u["score"] == pytest.approx(gear.score_with(ref.item(u["item_id"]), w, True), abs=0.02), u
+        assert u["score"] == pytest.approx(gearweights.score_with(ref.item(u["item_id"]), w, True), abs=0.02), u
     # The Overview's move names the worn main hand, not one to get.
     reach = insights.in_reach({"upgrades": offs}, 33)
     assert reach
@@ -166,14 +173,14 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     finally:
         fake.close()
     assert out["level"] == 33
-    w, _ = gear.weights_for(gear.reference(), "PRIEST", "shadow", "lvl", 33)
+    w, _ = gearweights.weights_for(gearrefdata.reference(), "PRIEST", "shadow", "lvl", 33)
     offs = [u for u in out["next_upgrades"] + out.get("buy_now", []) if u["slot"] == "Off hand"]
     assert offs
     for u in offs:
         assert u["together_with"] == "Buzzer Blade (main hand), which you wear", u
-        it = gear.reference().item(u["item_id"])
+        it = gearrefdata.reference().item(u["item_id"])
         if it["stats"]:
-            assert u["gain_points"] == pytest.approx(gear.score_with(it, w, True), abs=0.02), u
+            assert u["gain_points"] == pytest.approx(gearweights.score_with(it, w, True), abs=0.02), u
 
 
 # ---------------------------------------------------------------- 2. crafts
@@ -183,8 +190,8 @@ def test_no_recipe_list_never_says_make_it_now():
     u, s = craft_src(advise(caster()), SHADOW_CIRCLET)
     assert s["skill"] == 100 and s["skill_ok"] and s["known"] is None and not s["can_make"]
     assert any(g["kind"] == "check_recipe" for g in u["gates"])
-    assert "check you know the recipe (no recipe list" in gear.craft_status(s).lower()
-    assert "make it" not in gear.craft_status(s).lower()
+    assert "check you know the recipe (no recipe list" in gearsources.craft_status(s).lower()
+    assert "make it" not in gearsources.craft_status(s).lower()
 
 
 def test_a_pattern_in_the_bags_is_learnt_first():
@@ -192,7 +199,7 @@ def test_a_pattern_in_the_bags_is_learnt_first():
     u, s = craft_src(advise(sh, bags=[SHADOW_CIRCLET_PATTERN]), SHADOW_CIRCLET)
     assert s["known"] is False and s["pattern_item_id"] == SHADOW_CIRCLET_PATTERN and not s["can_make"]
     assert {"kind": "learn", "profession": "Tailoring", "need": SHADOW_CIRCLET_PATTERN, "have": None} in u["gates"]
-    assert gear.craft_status(s).startswith("You have Pattern: Shadow Circlet.")
+    assert gearsources.craft_status(s).startswith("You have Pattern: Shadow Circlet.")
     assert s["plan"]["action"] == "Learn Pattern: Shadow Circlet from your bags."
 
 
@@ -204,7 +211,7 @@ def test_a_missing_pattern_names_its_vendor_and_verified_skill_route():
     low = caster(professions=[{"name": "Tailoring", "rank": 90}],
                  recipes=[{"profession": "Tailoring", "known": [], "seen": 40}])
     _, s = craft_src(advise(low), SHADOW_CIRCLET)
-    line = gear.craft_status(s)
+    line = gearsources.craft_status(s)
     assert line.startswith("You don't have Pattern: Shadow Circlet.")
     assert "Mivin Shadowweave has sold the plans for 30 Merchant's Favor" in line
     assert "10 Tailoring points to go" in line
@@ -215,8 +222,8 @@ def test_known_recipe_and_skill_is_make_it_with_the_materials_priced():
     sh = caster(recipes=[{"profession": "Tailoring", "known": [SHADOW_CIRCLET_SPELL], "seen": 40}])
     u, s = craft_src(advise(sh), SHADOW_CIRCLET)
     assert s["can_make"] and not u["gates"]
-    assert gear.craft_status(s).startswith("You know the recipe.")
-    assert "incomplete estimate" in gear.craft_status(s)
+    assert gearsources.craft_status(s).startswith("You know the recipe.")
+    assert "incomplete estimate" in gearsources.craft_status(s)
     assert not s["plan"]["cost_complete"] and "prices or counts" in s["plan"]["action"]
 
 
@@ -252,8 +259,8 @@ def test_the_shipper_reads_known_recipes_from_datastore(shipper, tmp_path):
     assert shipper.recipes_of(acct, "Caster-Fixture") == [
         {"profession": "Tailoring", "known": [SHADOW_CIRCLET_SPELL], "seen": 2}]
     assert shipper.recipes_of(acct, "Someone-Else") == []
-    s = gear.sheet({"recipes": '[{"profession": "Tailoring", "known": [1257403], "seen": 2}]'})
-    assert gear.recipe_lists(s["recipes"]) == {"tailoring": {SHADOW_CIRCLET_SPELL}}
+    s = gearsheets.sheet({"recipes": '[{"profession": "Tailoring", "known": [1257403], "seen": 2}]'})
+    assert gearadvice.recipe_lists(s["recipes"]) == {"tailoring": {SHADOW_CIRCLET_SPELL}}
 
 
 def test_a_recipe_learned_since_the_window_last_opened_is_known(shipper, tmp_path):
@@ -364,8 +371,8 @@ def test_affordable_headband_beats_a_quest_reward_requiring_a_dungeon_weapon():
 
     sheet = {"class": "MAGE", "race": "Gnome", "faction": "Alliance", "spec": "Frost",
              "items": [{"slot": 16, "item_id": 273040}]}  # Spine of the Devourer
-    a = gear.advise(gear.reference(), sheet, level=45, held={"bags": [], "bank": []},
-                    market=market({10033: sale(8574)}), every=True)
+    a = gearadvice.advise(gearrefdata.reference(), sheet, level=45, held={"bags": [], "bank": []},
+                          market=market({10033: sale(8574)}), every=True)
     head = next(u for u in a["upgrades_all"] if u["item_id"] == 10033)
     orb = next(u for u in a["upgrades_all"] if u["item_id"] == 7515)
     assert orb["with"]["item_id"] == 274647 and orb["gain"] > head["gain"]
@@ -388,8 +395,8 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
     sheet = {"class": "PRIEST", "spec": "Shadow", "race": "Gnome", "faction": "Alliance",
              "items": [{"slot": 16, "item_id": 10826}]}  # Staff of Lore
     def replay(bank):
-        a = gear.advise(gear.reference(), sheet, level=47, held={"bags": [], "bank": bank},
-                        market=market({287016: sale(17999)}), every=True)
+        a = gearadvice.advise(gearrefdata.reference(), sheet, level=47, held={"bags": [], "bank": bank},
+                              market=market({287016: sale(17999)}), every=True)
         return [u for u in a["upgrades_all"] if u["item_id"] == 287016]
 
     missing, = replay([])
@@ -397,11 +404,11 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
     # data, not pinned (#547). Not owned, so the orb waits on it.
     mate = missing["acquisition"]["requires_item_id"]
     assert missing["gain"] > 0 and mate == missing["with"]["item_id"] and missing["with"]["kind"] == "get"
-    assert gear.affordable_listing(missing)["gain_per_gold"] is None and gear.needs_partner(missing)
+    assert gearrows.affordable_listing(missing)["gain_per_gold"] is None and gearrows.needs_partner(missing)
     # Even if the other half was seen for sale, a one-item purchase cannot realize both items' gain.
     both_listed = {**missing, "with": {**missing["with"], "sources": missing["sources"]}}
-    assert gear.acquisition(both_listed, 47, 100000)["kind"] == "pair"
+    assert gearrows.acquisition(both_listed, 47, 100000)["kind"] == "pair"
     held = next(u for u in replay([mate]) if (u.get("with") or {}).get("item_id") == mate)
-    assert not gear.needs_partner(held)
+    assert not gearrows.needs_partner(held)
     assert held["acquisition"] == {"kind": "ah", "immediate": True, "cost_copper": 17999}
     assert held["gain"] == missing["gain"]

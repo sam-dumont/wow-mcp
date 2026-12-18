@@ -924,7 +924,7 @@ def from_battlenet(cat: dict | None, cls, bnet: dict | None = None) -> tuple[dic
     Talents are shown as the game has them (owner, 2026-11-18). The spec
     line is the tree with the most points and the split, "Discipline
     16/0/7", never relabelled by a gear setting: what the gear is scored for
-    is its own line (gear.scored_for)."""
+    is its own line (gearweapons.scored_for)."""
     if (bnet or {}).get("error"):  # views.bnet_talents: vm-wow didn't answer
         return ({**answer(cat, cls, {}, None, None), "why": BNET_DOWN},
                 {"name": None, "source": None, "split": None, "points": []})

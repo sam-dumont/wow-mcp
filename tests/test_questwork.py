@@ -13,7 +13,11 @@ from dataclasses import replace
 
 import pytest
 
-from wowstats import gear, quests, questwork
+from wowstats import itemdata, quests, questwork
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 from wowstats.questwork import EASY, HARD, LONG_SHOT, SOME, Position
 
 STV_40 = "forever/alliance/40-50/01-stranglethorn-vale"
@@ -96,20 +100,20 @@ def test_a_chain_says_its_next_quest_and_part():
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
 
 def _sources(ref, item_id, who):
     srcs = (ref.data.get("sources") or {}).get(str(item_id)) or []
-    out = [x for x in (gear._source(ref, s, who, ref.item(item_id) or {}, item_id) for s in srcs) if x]
-    return gear.by_effort(gear._dedupe(out))
+    out = [x for x in (gearsources._source(ref, s, who, ref.item(item_id) or {}, item_id) for s in srcs) if x]
+    return gearsources.by_effort(gearsources._dedupe(out))
 
 
 def _who(level=37):
-    return gear.Who(cls="PRIEST", level=level, side=1, race_id=1, professions={}, done=set(DONE), zone=None,
-                    today="2026-11-25", pos=pos(level))
+    return gearsources.Who(cls="PRIEST", level=level, side=1, race_id=1, professions={}, done=set(DONE), zone=None,
+                           today="2026-11-25", pos=pos(level))
 
 
 @pytest.mark.parametrize("item_id", [
@@ -125,7 +129,7 @@ def test_a_creature_drop_says_who_and_the_rate(ref, item_id):
     drops = [s for s in srcs if s["kind"] == "drop" and s.get("npc_id")]
     assert drops, f"item {item_id}: no creature drop in the bundled data"
     for src in drops:
-        text = gear.source_text(src)
+        text = gearbis.source_text(src)
         assert f"NPC {src['npc_id']}" not in text
         assert (src.get("boss") or "an unnamed creature") in text
         lv = (src.get("foe") or {}).get("levels") or []
@@ -134,9 +138,9 @@ def test_a_creature_drop_says_who_and_the_rate(ref, item_id):
         if src.get("chance_pct") is None:
             assert "no drop rate known" in text
         else:
-            assert gear.chance_words(src) in text and "no drop rate known" not in text
-        assert src["effort"] == gear.EFFORT[gear.source_effort(src)]
-    assert gear.item_effort(srcs) == min(gear.source_effort(s) for s in srcs)
+            assert gearsources.chance_words(src) in text and "no drop rate known" not in text
+        assert src["effort"] == geartables.EFFORT[gearsources.source_effort(src)]
+    assert gearsources.item_effort(srcs) == min(gearsources.source_effort(s) for s in srcs)
 
 
 def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
@@ -148,8 +152,8 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
     # Polestar's Library Books guide names it until ForeverDB.net sees the reward in Forever, which then
     # credits it (2026-12-05, #533: "seen in Forever"): the basis is the one the bundled source gives.
     [raw] = [x for x in ref.data["sources"]["281635"] if x.get("quest") == 79536]
-    assert ring["via"] == raw["via"] and ring["basis"] == gear._basis(raw)["basis"]
-    assert ring["basis"] in ("Polestar's Library Books guide", gear.BASIS.get(raw.get("label") or ""))
+    assert ring["via"] == raw["via"] and ring["basis"] == gearsources._basis(raw)["basis"]
+    assert ring["basis"] in ("Polestar's Library Books guide", itemdata.BASIS.get(raw.get("label") or ""))
     assert ring["work"]["chain"]["next"]["quest_id"] == 78150
     # The guide documents it for both sides since Polestar v0.5.0 (Owen Thadd for the Horde).
     horde = _sources(ref, 281635, replace(ally, side=2, pos=replace(ally.pos, side="Horde")))
@@ -159,7 +163,7 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
 def test_a_quest_source_carries_its_work(ref):
     s = next(x for x in _sources(ref, 270084, _who()) if x["kind"] == "quest")  # Master Hunter's Wand
     assert s["effort"] == "some effort" and s["work"]["route"]["guide"] == STV_40
-    assert "on your route" in gear.source_text(s)
+    assert "on your route" in gearbis.source_text(s)
 
 
 def test_the_quest_log_and_the_guide_step_from_records():
@@ -200,11 +204,10 @@ def test_a_new_dungeons_quest_is_a_dungeon_quest(ref):
     s = next(x for x in _sources(ref, 279883, _who()) if x["kind"] == "quest")  # Mutinous Cuffs
     assert s["work"]["dungeon"] == "The Drowned City" and s["work"]["foe"]["npc_id"] == 260042
     assert s["effort"] == ("hard" if s["work"]["foe"]["elite"] else "some effort")
-    assert "a dungeon quest: The Drowned City" in gear.source_text(s)
+    assert "a dungeon quest: The Drowned City" in gearbis.source_text(s)
 
 
 def test_evonices_pillow_item_starter_uses_the_shipped_database_and_recorded_inventory():
-    from wowstats import gear
 
     for bags, bank, expected in (([], [], "missing"), ([], None, "unknown"), ([18950], None, "bags"),
                                  ([], [18950], "bank")):
@@ -215,7 +218,7 @@ def test_evonices_pillow_item_starter_uses_the_shipped_database_and_recorded_inv
             18950, "Chambermaid Pillaclencher's Pillow", expected)
         assert starter["sources"] == [{"kind": "object", "id": 179832, "name": "Pillaclencher's Ornate Pillow"}]
         assert starter["name"] in questwork.says(work, 47)
-        assert (gear.action_source([{"kind": "quest", "work": work}], 47) is not None) == (expected in gear.HELD)
+        assert (gearsources.action_source([{"kind": "quest", "work": work}], 47) is not None) == (expected in geartables.HELD)
     for state in ({"log": {7704}}, {"done": {7704}}):
         work = questwork.facts(7704, questwork.Position(level=47, **state))
         assert "starters" not in work

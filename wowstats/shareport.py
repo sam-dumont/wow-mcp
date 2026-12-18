@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from wowstats import admin, analysis, guard
+from wowstats import admin, guard
+from wowstats.analysis import served, statefiles
 
 
 def share_server(env: dict, tenancy=None):
@@ -26,7 +27,7 @@ def share_server(env: dict, tenancy=None):
     the sealed tier's lines and the users list were anyone's (pre-publication
     review M3). It binds to ANALYSIS_SHARE_BIND, BIND by default.
 
-    The lines are per character ({available, chars: {...}}, analysis.shared()).
+    The lines are per character ({available, chars: {...}}, served.shared()).
     With several people (wowstats.tenancy) it also answers
     /analysis.json?slug=<slug> (that person's lines), /users.json (who has a
     site and what is on: no hashes, no keys) for the publisher,
@@ -36,17 +37,17 @@ def share_server(env: dict, tenancy=None):
     and /items/<slug>/facts (that person's item facts, wowstats.itemfacts.RemoteFacts)
     for the publisher; the publisher POSTs its pass to /publisher.json (the owner's overview)."""
     port = (env.get("ANALYSIS_SHARE_PORT") or "").strip()
-    if not port or (analysis.state_dir(env) is None and tenancy is None):
+    if not port or (statefiles.state_dir(env) is None and tenancy is None):
         return None
     token = guard.share_token(env)
 
     def analysis_of(slug: str) -> dict:
         if tenancy is None or not slug:
-            return analysis.shared(env) if analysis.state_dir(env) else {"available": False, "chars": {}}
+            return served.shared(env) if statefiles.state_dir(env) else {"available": False, "chars": {}}
         u = tenancy.registry.by_slug(slug)
         if u is None or not u.active:
             return {"available": False, "chars": {}}
-        return analysis.shared(tenancy.env_for(u))
+        return served.shared(tenancy.env_for(u))
 
     class H(BaseHTTPRequestHandler):
         timeout = 30  # a slow client holds one thread, not one forever

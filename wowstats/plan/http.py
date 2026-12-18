@@ -9,7 +9,7 @@ import json
 import os
 import threading
 
-from . import plan
+from wowstats.plan.planner import plan
 
 _busy = threading.Lock()
 

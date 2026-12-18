@@ -52,9 +52,9 @@ def parse(tables) -> dict:
 
 
 def _catalog_file(env):
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    build = (gear.reference().data.get("item_stats") or {}).get("build") if _enabled(env) else None
+    build = (gearrefdata.reference().data.get("item_stats") or {}).get("build") if _enabled(env) else None
     return build, _file(build, env)
 
 

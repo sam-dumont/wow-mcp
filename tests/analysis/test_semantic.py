@@ -17,7 +17,8 @@ from pathlib import Path
 import pytest
 
 from wowstats import route
-from wowstats.analysis import TABLES, drive, duck, prep, semantic
+from wowstats.analysis import drive, duck, prep, semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.analysis.sql import QueryError
 from wowstats.mcp import tools
 
@@ -404,7 +405,7 @@ def test_propose_finding_takes_a_query_metric_call(lab, played_splits):
     bare = call(lab[0], "propose_finding", {"char": CHAR, "finding": {**good, "key": "level-30-bare",
                                                                      "constants": []}})
     assert not bare["stored"] and "30 in the title is neither a placeholder" in bare["why"]
-    from wowstats.analysis import load_state
+    from wowstats.analysis.statefiles import load_state
 
     kept = load_state({"ANALYSIS_STATE_DIR": str(Path(__import__("os").environ["ANALYSIS_STATE_DIR"]))},
                       CHAR)["findings"]["level-30-dungeon"]
@@ -416,14 +417,14 @@ def test_propose_finding_takes_a_query_metric_call(lab, played_splits):
     both = call(lab[0], "propose_finding", {"char": CHAR, "finding": {**good, "sql": "SELECT 1 AS played_s"}})
     assert not both["stored"] and "not both" in both["why"]
     # The nightly recheck runs it again on DuckDB; a finding kept before 0.7 stays on SQLite.
-    from wowstats.analysis import recheck
+    from wowstats.analysis.keeping import recheck
 
     db = prep.build(lab[0].mine(CHAR), CHAR, route.reference())
     old = {"key": "old", "sql": "SELECT SUM(kind='kill') AS k FROM records", "title_template": "{k}",
            "claim_template": "{k} kills", "holds": "k > 0"}
     kept_all = {"level-30-dungeon": dict(kept), "old": old}
     info = {"confirmed": 0, "faded": 0, "dropped": []}
-    from wowstats.analysis import _duck_runner
+    from wowstats.analysis.runner import _duck_runner
     from wowstats.analysis.sql import ReadOnly
 
     recheck(kept_all, ReadOnly(db), "2026-11-20T00:00:00+00:00", info, duck=_duck_runner(db))

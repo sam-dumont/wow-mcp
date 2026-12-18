@@ -16,7 +16,16 @@ from dataclasses import replace
 
 import pytest
 
-from wowstats import gear
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weapons as gearweapons
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 
 WORN = {2: 281321, 3: 5820, 5: 270261, 6: 3344, 7: 270036, 8: 4313, 9: 273808, 10: 270029, 11: 1116,
         12: 281304, 13: 273298, 15: 7356, 16: 1317, 18: 7001}
@@ -31,7 +40,7 @@ def sheet(**kw) -> dict:
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -39,12 +48,12 @@ def ref():
 @pytest.fixture
 def priest_gear(ref):
     w = {"spi": .12, "int": .3, "dmgheal": 1, "sp": 1, "armor": .02}
-    worn = gear.worn_from(ref, sheet()["items"], w)
+    worn = gearworn.worn_from(ref, sheet()["items"], w)
     return w, worn
 
 
 def test_the_file_is_polestars():
-    d = json.loads(next(p for p in gear.BUNDLED if p.is_file()).read_text())
+    d = json.loads(next(p for p in gearrefdata.BUNDLED if p.is_file()).read_text())
     assert d["polestar"]["license"] == "GPL-3.0-only" and d["polestar"]["tag"].startswith("v")
     assert d["leveling"]["source"] == "Codex" and d["leveling"]["version"]
     assert d["leveling"]["author"] is None and d["leveling"]["licence"] is None
@@ -53,10 +62,10 @@ def test_the_file_is_polestars():
 
 
 def test_leveling_weights(ref):
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", "pvp", 35)
+    w, info = gearweights.weights_for(ref, "PRIEST", "shadow", "pvp", 35)
     assert info["mode"] == "lvl" and info["model"]["levels"] == [31, 40]
     assert w["wand"] > 0 and w["spi"] > 0 and w["dmgheal"] == 1
-    assert gear.weights_for(ref, "PRIEST", "shadow", "lvl", 60)[1]["mode"] == "pve"
+    assert gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 60)[1]["mode"] == "pve"
 
 
 def test_hand_checked_scores(ref, priest_gear):
@@ -67,25 +76,25 @@ def test_hand_checked_scores(ref, priest_gear):
     assert worn.score(16) == pytest.approx(21.08)
     # Staff 1155: 11 Spirit x 0.12 + 32 damage and healing.
     info = ref.item(1155)
-    r = gear.compare(info, 1155, worn, w, False)
+    r = gearworn.compare(info, 1155, worn, w, False)
     assert (r["slot"], r["score"]) == (16, pytest.approx(33.32))
     # A two-hander replaces main hand + off hand (empty here).
     assert r["delta"] == pytest.approx(12.24) and r["pct"] == pytest.approx(12.24 / 21.08 * 100)
     # 2042, a healing staff: 5 Intellect x 0.3 + 6 Spirit x 0.12 + 16 damage (its 49 healing counts 0).
-    r = gear.compare(ref.item(2042), 2042, worn, w, False)
+    r = gearworn.compare(ref.item(2042), 2042, worn, w, False)
     assert r["delta"] == pytest.approx(1.5 + 0.72 + 16 - 21.08)
     # Trinket 744 (8 Spirit): the empty trinket slot goes first, no percent.
-    r = gear.compare(ref.item(744), 744, worn, w, False)
+    r = gearworn.compare(ref.item(744), 744, worn, w, False)
     assert (r["slot"], r["delta"], r["pct"], r["empty"]) == (14, pytest.approx(0.96), None, True)
     # Robe 2034 for the chest (3 + 12 x 0.12 + 43 armour x 0.02) against 270261 (8 + 0.48 + 0.7): a loss.
-    r = gear.compare(ref.item(2034), 2034, worn, w, False)
+    r = gearworn.compare(ref.item(2034), 2034, worn, w, False)
     assert (r["slot"], r["delta"]) == (5, pytest.approx(5.3 - 9.18))
 
 
 def test_school_bonus_adds_up():
     """School damage counts on top of spell power, every school (ForeverDB)."""
     info = {"inv": 1, "class": 4, "subclass": 1, "stats": {"spFire": 34, "spShadow": 34}}
-    assert gear.score_with(info, {"sp": 1, "spFire": 0.6, "spShadow": 0.8}) == pytest.approx(34 * 1.4)
+    assert gearweights.score_with(info, {"sp": 1, "spFire": 0.6, "spShadow": 0.8}) == pytest.approx(34 * 1.4)
 
 
 def test_don_rings_share_one_slot_in_the_gear_advice(ref):
@@ -97,7 +106,7 @@ def test_don_rings_share_one_slot_in_the_gear_advice(ref):
     rings = replace(ref, data={**ref.data, "items": items, "sources": {}}, nowhere=[])
 
     def advice(wearing):
-        return gear.advise(rings, sheet(items=wearing), level=60, held={"bags": ids}, every=True)
+        return gearadvice.advise(rings, sheet(items=wearing), level=60, held={"bags": ids}, every=True)
 
     empty = [r for r in advice([])["slots"] if r["slot"] in (11, 12)]
     for key in ("bis", "best"):
@@ -111,25 +120,25 @@ def test_don_rings_share_one_slot_in_the_gear_advice(ref):
 
 
 def test_usability(ref):
-    priest = lambda iid, lv=32: gear.usability(ref, ref.item(iid), "PRIEST", lv)  # noqa: E731
+    priest = lambda iid, lv=32: gearweights.usability(ref, ref.item(iid), "PRIEST", lv)  # noqa: E731
     assert priest(1155)[0]
     mail = next(i for i, it in ref.data["items"].items() if it["class"] == 4 and it["subclass"] == 3
                 and it["inv"] == 5)
-    assert gear.usability(ref, ref.item(mail), "PRIEST", 32)[:2] == (False, "armor")
+    assert gearweights.usability(ref, ref.item(mail), "PRIEST", 32)[:2] == (False, "armor")
     # A Shaman learns mail at 40: usable, worn from 40.
-    ok, _, at = gear.usability(ref, ref.item(mail), "SHAMAN", 32)
+    ok, _, at = gearweights.usability(ref, ref.item(mail), "SHAMAN", 32)
     assert ok and at == max(40, ref.item(mail)["req"])
 
 
 def test_spec_order(ref):
     s = sheet(spec="Shadow")
-    assert gear.resolve_spec(ref, "PRIEST", s) == ("shadow", "picked")
+    assert gearweights.resolve_spec(ref, "PRIEST", s) == ("shadow", "picked")
     # Polestar's Stat weights setting is never read (owner, 2026-11-24).
-    assert gear.resolve_spec(ref, "PRIEST", {**s, "polestar_spec": "holy"}) == ("shadow", "picked")
-    assert gear.resolve_spec(ref, "PRIEST", {**s, "polestar_spec": "holy"}, "discipline") == ("discipline", "page")
-    assert gear.resolve_spec(ref, "PRIEST", {}) == ("shadow", "default")
-    assert gear.resolve_spec(ref, "DRUID", {"spec": "Bear"}) == ("feral", "picked")
-    assert gear.resolve_spec(ref, "HUNTER", {"spec": "Beast Mastery"}) == ("beastmastery", "picked")
+    assert gearweights.resolve_spec(ref, "PRIEST", {**s, "polestar_spec": "holy"}) == ("shadow", "picked")
+    assert gearweights.resolve_spec(ref, "PRIEST", {**s, "polestar_spec": "holy"}, "discipline") == ("discipline", "page")
+    assert gearweights.resolve_spec(ref, "PRIEST", {}) == ("shadow", "default")
+    assert gearweights.resolve_spec(ref, "DRUID", {"spec": "Bear"}) == ("feral", "picked")
+    assert gearweights.resolve_spec(ref, "HUNTER", {"spec": "Beast Mastery"}) == ("beastmastery", "picked")
 
 
 
@@ -138,35 +147,35 @@ def test_spec_from_talents(ref):
     by position. Only a hint, when nothing the player chose says a spec
     (owner, 2026-11-18, restored 2026-11-20)."""
     t = [{"tree": "Discipline", "points": 5}, {"tree": "Holy", "points": 14}, {"tree": "Shadow", "points": 3}]
-    assert gear.resolve_spec(ref, "PRIEST", sheet(spec=None, talents=t)) == ("holy", "talents")
-    assert gear.resolve_spec(ref, "PRIEST", {"talents": t, "polestar_spec": "shadow"}) == ("holy", "talents")
+    assert gearweights.resolve_spec(ref, "PRIEST", sheet(spec=None, talents=t)) == ("holy", "talents")
+    assert gearweights.resolve_spec(ref, "PRIEST", {"talents": t, "polestar_spec": "shadow"}) == ("holy", "talents")
     s = sheet(spec="Shadow", talents=t)
-    assert gear.resolve_spec(ref, "PRIEST", s) == ("shadow", "picked")
-    assert gear.resolve_spec(ref, "PRIEST", s, "discipline") == ("discipline", "page")
+    assert gearweights.resolve_spec(ref, "PRIEST", s) == ("shadow", "picked")
+    assert gearweights.resolve_spec(ref, "PRIEST", s, "discipline") == ("discipline", "page")
 
 
 def test_shadow_priest_with_most_points_in_discipline_is_scored_shadow(ref):
     """Leveling Discipline on the way to Shadowform: whatever the player
     chose (a gear addon's pick, the site's WEIGHTS) beats the points; the points decide only when nothing does."""
     disc = [{"tree": "Discipline", "points": 16}, {"tree": "Holy", "points": 0}, {"tree": "Shadow", "points": 7}]
-    assert gear.resolve_spec(ref, "PRIEST", sheet(spec="Shadow", talents=disc)) == ("shadow", "picked")
-    assert gear.resolve_spec(ref, "PRIEST", {"talents": disc}, None, "shadow") == ("shadow", "server")
-    assert gear.resolve_spec(ref, "PRIEST", {"talents": disc}) == ("discipline", "talents")
+    assert gearweights.resolve_spec(ref, "PRIEST", sheet(spec="Shadow", talents=disc)) == ("shadow", "picked")
+    assert gearweights.resolve_spec(ref, "PRIEST", {"talents": disc}, None, "shadow") == ("shadow", "server")
+    assert gearweights.resolve_spec(ref, "PRIEST", {"talents": disc}) == ("discipline", "talents")
     # A tie goes to the first tree; no names: position; no points: next step.
-    assert gear.most_points(ref, "PRIEST", [{"tree": "Discipline", "points": 7}, {"tree": "Shadow", "points": 7}]) \
+    assert gearweights.most_points(ref, "PRIEST", [{"tree": "Discipline", "points": 7}, {"tree": "Shadow", "points": 7}]) \
         == "discipline"
-    assert gear.most_points(ref, "MAGE", [{"tree": None, "points": 0}, {"tree": None, "points": 11}]) == "fire"
-    assert gear.resolve_spec(ref, "PRIEST", sheet(spec="Shadow", talents=[{"tree": "Holy", "points": 0}])) \
+    assert gearweights.most_points(ref, "MAGE", [{"tree": None, "points": 0}, {"tree": None, "points": 11}]) == "fire"
+    assert gearweights.resolve_spec(ref, "PRIEST", sheet(spec="Shadow", talents=[{"tree": "Holy", "points": 0}])) \
         == ("shadow", "picked")
     # A stored sheet's talents (Vulcan SimBench's, before 2026-11-20) aren't
     # read: talents come from Battle.net, which Views puts in.
-    assert gear.sheet({"talents": '[{"tree": "Holy", "points": 14}]', "class": "PRIEST"})["talents"] is None
+    assert gearsheets.sheet({"talents": '[{"tree": "Holy", "points": 14}]', "class": "PRIEST"})["talents"] is None
 
 
 def test_advice(ref):
-    a = gear.advise(ref, sheet(), level=32, zone="Hillsbrad Foothills")
+    a = gearadvice.advise(ref, sheet(), level=32, zone="Hillsbrad Foothills")
     assert a["spec"]["key"] == "shadow" and a["spec"]["source"] == "picked"
-    assert [s["slot"] for s in a["slots"]] == list(gear.EQUIPPED_SLOTS)
+    assert [s["slot"] for s in a["slots"]] == list(geartables.EQUIPPED_SLOTS)
     for s in a["slots"]:
         for b in (s["best"], s["next"]):
             if b:
@@ -201,14 +210,14 @@ def test_advice(ref):
 
 
 def test_quests_handed_in_are_gone(ref):
-    a = gear.advise(ref, sheet(), level=32)
+    a = gearadvice.advise(ref, sheet(), level=32)
     quest = next(s["quest_id"] for u in a["upgrades"] for s in u["sources"] if s["kind"] == "quest")
-    b = gear.advise(ref, sheet(), level=32, done={quest})
+    b = gearadvice.advise(ref, sheet(), level=32, done={quest})
     assert all(s.get("quest_id") != quest for u in b["upgrades"] for s in u["sources"])
 
 
 def test_horde_gets_horde_quests(ref):
-    a = gear.advise(ref, sheet(race="Troll", faction="Horde", spec=None), level=32)
+    a = gearadvice.advise(ref, sheet(race="Troll", faction="Horde", spec=None), level=32)
     for u in a["upgrades"]:
         for s in u["sources"]:
             if s["kind"] == "quest":
@@ -216,19 +225,19 @@ def test_horde_gets_horde_quests(ref):
 
 
 def test_errors(ref, monkeypatch):
-    with pytest.raises(gear.GearError, match="class"):
-        gear.advise(ref, sheet(**{"class": None}), level=32)
-    with pytest.raises(gear.GearError, match="level"):
-        gear.advise(ref, sheet(), level=None)
+    with pytest.raises(geartables.GearError, match="class"):
+        gearadvice.advise(ref, sheet(**{"class": None}), level=32)
+    with pytest.raises(geartables.GearError, match="level"):
+        gearadvice.advise(ref, sheet(), level=None)
     monkeypatch.setenv("GEAR_REFERENCE_FILE", "off")
-    assert not gear.reference().available
+    assert not gearrefdata.reference().available
 
 
 def test_sheet_from_stored_row():
     row = {"items": '[{"slot": 16, "item_id": 1317}]', "class": "PRIEST", "spec": "Shadow",
            "gear_adjust": '[{"spec": "shadow", "stat": "sta", "x": 1.5}]', "min_upgrade": "3",
            "polestar_spec": "holy"}
-    s = gear.sheet(row, {"race": "Gnome", "faction": "Alliance"})
+    s = gearsheets.sheet(row, {"race": "Gnome", "faction": "Alliance"})
     assert s["items"] == [{"slot": 16, "item_id": 1317}] and s["race"] == "Gnome"
     # An older shipper's Polestar gear settings stay stored, never read (owner, 2026-11-24).
     assert not {"gear_adjust", "min_upgrade", "polestar_spec"} & set(s)
@@ -239,7 +248,7 @@ def test_weapons_come_as_setups(ref):
     with the off hand it is worn with, and the gain is the whole setup's:
     both hands now against both hands before (Gear.lua pairs it with the best
     bag piece; the server pairs it with the best one the character can get)."""
-    a = gear.advise(ref, sheet(), level=32, zone="Hillsbrad Foothills")
+    a = gearadvice.advise(ref, sheet(), level=32, zone="Hillsbrad Foothills")
     worn = next(s for s in a["slots"] if s["slot"] == 16)["current"]["score"]
     for u in a["upgrades"] + [s[k] for s in a["slots"] for k in ("best", "next") if s[k]]:
         inv = ref.item(u["item_id"])["inv"]
@@ -256,7 +265,7 @@ def test_weapons_come_as_setups(ref):
 
 
 def test_gain_in_points_and_share(ref):
-    a = gear.advise(ref, sheet(), level=32)
+    a = gearadvice.advise(ref, sheet(), level=32)
     assert a["gear_score"] == pytest.approx(sum((s["current"] or {}).get("score") or 0 for s in a["slots"]), abs=0.1)
     for u in a["upgrades"]:
         assert u["gain_share_pct"] == pytest.approx(u["gain"] / a["gear_score"] * 100, abs=0.06)
@@ -264,31 +273,31 @@ def test_gain_in_points_and_share(ref):
     # item built for someone else: wowstats.gearfit), not by percent over a
     # weak item.
     now = [u for u in a["upgrades"] if u["now"] and not u["vs_unknown"]]
-    for k in {gear.bis_order(u) for u in now}:
-        same = [u["value"] for u in now if gear.bis_order(u) == k]
+    for k in {gearbis.bis_order(u) for u in now}:
+        same = [u["value"] for u in now if gearbis.bis_order(u) == k]
         assert same == sorted(same, reverse=True), k
     # Less the effort's share of the score (owner, 2026-11-24: easier first).
-    assert all(u["value"] == pytest.approx(gear.ranking_value(u["gain"], u["score"], gear.EFFORT.index(u["effort"]),
-                                                              u["fit"]["factor"], 32), abs=0.02) for u in a["upgrades"])
+    assert all(u["value"] == pytest.approx(gearsources.ranking_value(u["gain"], u["score"], geartables.EFFORT.index(u["effort"]),
+                                                                     u["fit"]["factor"], 32), abs=0.02) for u in a["upgrades"])
 
 
 def test_one_line_per_source(ref):
     """Bloodband Bracers: the data has The Captain's Chest twice (one copy
     without a zone): the player reads it once, with its zone."""
-    who = gear.Who(cls="PRIEST", level=35, side=1, race_id=7, professions={}, done=set(), zone=None)
+    who = gearsources.Who(cls="PRIEST", level=35, side=1, race_id=7, professions={}, done=set(), zone=None)
     info = ref.item(11469)
-    srcs = gear._dedupe([x for x in (gear._source(ref, s, who, info) for s in ref.data["sources"]["11469"]) if x])
+    srcs = gearsources._dedupe([x for x in (gearsources._source(ref, s, who, info) for s in ref.data["sources"]["11469"]) if x])
     assert [(s["name"], s["zone"]) for s in srcs] == [("The Captain's Chest", "Stranglethorn Vale")]
 
 
 def test_spec_said_in_plain_words(ref):
     t = [{"tree": "Discipline", "points": 5}, {"tree": "Holy", "points": 0}, {"tree": "Shadow", "points": 21}]
-    a = gear.advise(ref, sheet(spec=None, talents=t), level=32)
+    a = gearadvice.advise(ref, sheet(spec=None, talents=t), level=32)
     assert a["spec"]["why"].startswith("Scored for Shadow because most of your talent points are in Shadow "
                                        "(Shadow 21, Discipline 5")
-    a = gear.advise(ref, sheet(spec_from="ForeverLevelingBiS"), level=32)
+    a = gearadvice.advise(ref, sheet(spec_from="ForeverLevelingBiS"), level=32)
     assert a["spec"]["why"] == "Scored for Shadow because you picked Shadow in ForeverLevelingBiS."
-    a = gear.advise(ref, sheet(spec=None), level=32)
+    a = gearadvice.advise(ref, sheet(spec=None), level=32)
     assert a["spec"]["source"] == "default" and "Battle.net" in a["spec"]["why"]
     assert "simx" not in a["spec"]["why"]
 
@@ -307,7 +316,7 @@ def test_gates_name_the_real_blocker(srcs, want):
     """Icy Cloak: level 35 to wear, and Tailoring 200 to make (Testpriest has
     119). Without the profession it's a buy, not a wait; another source lifts
     the skill gate."""
-    assert gear.gates(35, 32, srcs) == want
+    assert gearsources.gates(35, 32, srcs) == want
 
 
 # --- random suffixes ---------------------------------------------------------
@@ -326,7 +335,7 @@ def suffix_sheet(**kw) -> dict:
 
 @pytest.mark.parametrize("make_sheet", [sheet, suffix_sheet])
 def test_worn_random_suffix_told_by_the_item_table_not_its_name(ref, make_sheet):
-    a = gear.advise(ref, make_sheet(), level=32, every=True)
+    a = gearadvice.advise(ref, make_sheet(), level=32, every=True)
     back = next(s for s in a["slots"] if s["slot"] == 15)
     cur = back["current"]
     assert cur["random_suffix"] and cur["stats"] == "unknown" and cur["score"] is None
@@ -335,7 +344,7 @@ def test_worn_random_suffix_told_by_the_item_table_not_its_name(ref, make_sheet)
 
 
 def test_a_fixed_stat_uncommon_is_not_a_suffix_base(ref):
-    a = gear.advise(ref, sheet(items=[{"slot": 15, "item_id": WOOLEN_CAPE}]), level=32)
+    a = gearadvice.advise(ref, sheet(items=[{"slot": 15, "item_id": WOOLEN_CAPE}]), level=32)
     cur = next(s["current"] for s in a["slots"] if s["slot"] == 15)
     assert not cur["random_suffix"] and cur["score"] > 0 and cur["stats"]["spi"] == 1
 
@@ -359,7 +368,7 @@ def test_worn_bonus_resolves_from_the_game_tables_cache(ref, tmp_path, monkeypat
 
     def advice(bonus):
         got = build_gear({"items": [{"slot": 15, "item_id": ELDERS_CLOAK, "bonus_ids": [bonus]}]})
-        a = gear.advise(ref, sheet(items=got["items"]), level=32, every=True)
+        a = gearadvice.advise(ref, sheet(items=got["items"]), level=32, every=True)
         return next(s["current"] for s in a["slots"] if s["slot"] == 15), a["upgrades_all"]
 
     cur, upgrades = advice(12746)
@@ -375,20 +384,20 @@ def test_worn_random_suffix_scored_on_battlenet_stats(ref):
     """Battle.net's equipment answer for the same item: its real stats,
     a plain comparison (gain_pct back); for another item (changed since the
     daily refresh) it's ignored."""
-    real = gear.worn_stats({"back": {"item_id": ELDERS_CLOAK, "stats": {"INTELLECT": 1.0, "ARMOR": 21.0}}})
+    real = gearworn.worn_stats({"back": {"item_id": ELDERS_CLOAK, "stats": {"INTELLECT": 1.0, "ARMOR": 21.0}}})
     assert real == {15: {"item_id": ELDERS_CLOAK, "stats": {"int": 1.0}}}
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
-    worn = gear.worn_from(ref, suffix_sheet()["items"], w, real)
+    w, _ = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    worn = gearworn.worn_from(ref, suffix_sheet()["items"], w, real)
     assert 15 not in worn.unknown
-    assert worn.score(15) == pytest.approx(gear.score_with(
+    assert worn.score(15) == pytest.approx(gearweights.score_with(
         {**ref.item(ELDERS_CLOAK), "stats": {"armor": 21, "int": 1.0}}, w, False))
-    a = gear.advise(ref, suffix_sheet(worn_stats=real), level=32, every=True)
+    a = gearadvice.advise(ref, suffix_sheet(worn_stats=real), level=32, every=True)
     cur = next(s for s in a["slots"] if s["slot"] == 15)["current"]
     assert cur["random_suffix"] is False and cur["stats"] == {"armor": 21, "int": 1.0}
     cape = next(u for u in a["upgrades_all"] if u["item_id"] == WOOLEN_CAPE)  # a weak roll: the cape wins
     assert cape["gain_pct"] is not None and cape["vs_unknown"] is False
 
-    other = gear.worn_from(ref, suffix_sheet()["items"], w, {15: {"item_id": 1, "stats": {"int": 9}}})
+    other = gearworn.worn_from(ref, suffix_sheet()["items"], w, {15: {"item_id": 1, "stats": {"int": 9}}})
     assert 15 in other.unknown
 
 
@@ -402,15 +411,15 @@ def test_worn_suffix_lookalike_from_a_quest_is_scored(ref):
 
     def lookalike(fixed):
         return next(int(k) for k, v in ref.data["items"].items()
-                    if gear._SUFFIX.search(names.get(k) or "") and not set(v["stats"]) - gear._FIXED
+                    if gearworn._SUFFIX.search(names.get(k) or "") and not set(v["stats"]) - gearworn._FIXED
                     and v.get("inv") and bool([s for s in srcs.get(k, []) if s["kind"] != "drop"]) == fixed
-                    and (not fixed or v["quality"] != 2 or not gear.suffix_base(ref, int(k), v)))
+                    and (not fixed or v["quality"] != 2 or not gearworn.suffix_base(ref, int(k), v)))
 
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    w, _ = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     for iid, rolls in ((lookalike(True), False), (lookalike(False), True)):
         info = ref.item(iid)
-        slot = next(iter(gear.SLOTS_OF[info["inv"]]))
-        worn = gear.worn_from(ref, [{"slot": slot, "item_id": iid, "name": names[str(iid)]}], w)
+        slot = next(iter(geartables.SLOTS_OF[info["inv"]]))
+        worn = gearworn.worn_from(ref, [{"slot": slot, "item_id": iid, "name": names[str(iid)]}], w)
         assert (slot in worn.unknown) is rolls, names[str(iid)]
         assert (slot in worn.scores) is not rolls
 
@@ -424,11 +433,11 @@ def test_candidate_random_suffix_only_for_drops(ref):
                 and k not in srcs)
     quest = next(int(k) for k, v in ref.data["items"].items() if v["quality"] == 2
                  and set(v["stats"]) <= {"armor", "dps"} and any(s["kind"] == "quest" for s in srcs.get(k, [])))
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
-    assert gear.suffix_base(ref, drop, ref.item(drop))
-    assert gear.item_for(ref, drop, w)["suffix"] == "likely"
-    assert not gear.suffix_base(ref, quest, ref.item(quest))
-    assert gear.item_for(ref, quest, w) == ref.item(quest)
+    w, _ = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    assert gearworn.suffix_base(ref, drop, ref.item(drop))
+    assert gearworn.item_for(ref, drop, w)["suffix"] == "likely"
+    assert not gearworn.suffix_base(ref, quest, ref.item(quest))
+    assert gearworn.item_for(ref, quest, w) == ref.item(quest)
 
 
 def test_store_reads_battlenet_equipment():
@@ -450,22 +459,22 @@ def test_store_reads_battlenet_equipment():
     rows = Fake("http://vl.invalid", profile_vm_url="http://vm.invalid").character_equipment("Testpriest-Fixture")
     assert rows == {"back": {"item_id": 7356, "stats": {"INTELLECT": 4.0, "FIRE_RESISTANCE": 5.0}},
                     "main_hand": {"item_id": 1317, "stats": {}}}
-    assert gear.worn_stats(rows) == {15: {"item_id": 7356, "stats": {"int": 4.0}}, 16: {"item_id": 1317, "stats": {}}}
+    assert gearworn.worn_stats(rows) == {15: {"item_id": 7356, "stats": {"int": 4.0}}, 16: {"item_id": 1317, "stats": {}}}
     assert Store("http://vl.invalid", profile_vm_url="").character_equipment("X") == {}
-    assert gear.armory_worn(object(), "X") == {}  # a store without it: the likely suffix
+    assert gearworn.armory_worn(object(), "X") == {}  # a store without it: the likely suffix
     # ... and the answer says so: a read that claims complete with no equipment is unknown.
     read = {"state": "complete", "as_of": "2026-11-28T09:00:00Z"}
-    assert gear.worn_read(read, {})["state"] == "unknown" and gear.worn_read(read, {})["fix"] == gear.WORN_UNREAD
-    assert gear.worn_read(read, {5: {"item_id": 1, "stats": {}}}) == read
-    assert gear.worn_read({"state": "unavailable"}, {}) == {"state": "unavailable"}
+    assert gearworn.worn_read(read, {})["state"] == "unknown" and gearworn.worn_read(read, {})["fix"] == gearworn.WORN_UNREAD
+    assert gearworn.worn_read(read, {5: {"item_id": 1, "stats": {}}}) == read
+    assert gearworn.worn_read({"state": "unavailable"}, {}) == {"state": "unavailable"}
 
 
 # --- where the worn item stands against BiS (owner, 2026-11-21) -------------
 
 
-def _worn(scores: dict, unknown=()) -> gear.Worn:
-    return gear.Worn(ids={sl: 100 + sl for sl in scores}, infos={sl: {"inv": 1} for sl in scores},
-                     scores=dict(scores), unknown=set(unknown))
+def _worn(scores: dict, unknown=()) -> gearworn.Worn:
+    return gearworn.Worn(ids={sl: 100 + sl for sl in scores}, infos={sl: {"inv": 1} for sl in scores},
+                         scores=dict(scores), unknown=set(unknown))
 
 
 def _now(*items) -> dict:
@@ -474,21 +483,21 @@ def _now(*items) -> dict:
 
 
 def _standings(worn, per_slot):
-    return gear.standings(per_slot, worn, gear.WeaponSetups([], worn, {}, False, 32), 32)
+    return gearbis.standings(per_slot, worn, gearweapons.WeaponSetups([], worn, {}, False, 32), 32)
 
 
 def test_standing_bis_second_percent():
     worn = _worn({1: 20.0, 3: 15.0, 5: 15.0, 6: 4.0})
     st = _standings(worn, {1: _now((1, 18.0), (2, 12.0)), 3: _now((3, 20.0)), 5: _now((4, 20.0), (5, 18.0)),
                            6: _now((6, 12.0))})
-    assert gear.standing_out(st[1]) == {"rank": 1, "pct": 100, "label": "BiS", "badge": "BiS", "tier": "bis"}
+    assert gearbis.standing_out(st[1]) == {"rank": 1, "pct": 100, "label": "BiS", "badge": "BiS", "tier": "bis"}
     # "2nd" only beside the percent; the colour goes by the share.
-    assert gear.standing_out(st[3]) == {"rank": 2, "pct": 75, "label": "75% of BiS, 2nd best", "badge": "75%",
-                                        "tier": "rare"}
-    assert gear.standing_out(st[5]) == {"rank": None, "pct": 75, "label": "75% of BiS", "badge": "75%",
-                                        "tier": "rare"}
+    assert gearbis.standing_out(st[3]) == {"rank": 2, "pct": 75, "label": "75% of BiS, 2nd best", "badge": "75%",
+                                           "tier": "rare"}
+    assert gearbis.standing_out(st[5]) == {"rank": None, "pct": 75, "label": "75% of BiS", "badge": "75%",
+                                           "tier": "rare"}
     # Never 100% for something that isn't BiS.
-    assert gear.standing_out(st[6])["pct"] == 33 and gear.standing_out(st[6])["tier"] is None
+    assert gearbis.standing_out(st[6])["pct"] == 33 and gearbis.standing_out(st[6])["tier"] is None
 
 
 @pytest.mark.parametrize("share, tier", [
@@ -499,13 +508,13 @@ def test_standing_bis_second_percent():
 def test_bis_tier_is_the_addons(share, tier):
     """Forever Leveling BiS v1.9.0 (Tooltip.lua TierColor, UI.lua Tiers):
     >= 0.97, > 0.85, > 0.5 (owner, 2026-12-01: "97+ is considered bis")."""
-    assert gear.bis_tier(share) == tier
+    assert gearbis.bis_tier(share) == tier
 
 
 def test_bis_tier_at_97_from_scores():
     # 97 of 100 in floating point is 96.99999999999999: still BiS.
-    assert gear.bis_tier(9.7 / 10 * 100) == "bis" and gear.bis_tier(0.0, top=True) == "bis"
-    assert gear.share_pct(10, 9.7) == 97
+    assert gearbis.bis_tier(9.7 / 10 * 100) == "bis" and gearbis.bis_tier(0.0, top=True) == "bis"
+    assert gearweights.share_pct(10, 9.7) == 97
 
 
 @pytest.mark.parametrize("cur, pct, tier", [
@@ -515,7 +524,7 @@ def test_bis_tier_at_97_from_scores():
     (50.0, 50, None), (50.1, 50, "rare"),
 ])
 def test_badge_number_and_colour_come_from_one_share(cur, pct, tier):
-    assert (gear.share_pct(100.0, cur), gear.bis_tier(cur / 100.0 * 100, cur >= 100)) == (pct, tier)
+    assert (gearweights.share_pct(100.0, cur), gearbis.bis_tier(cur / 100.0 * 100, cur >= 100)) == (pct, tier)
 
 
 @pytest.mark.parametrize("worn_score, label, tier", [
@@ -525,21 +534,21 @@ def test_badge_number_and_colour_come_from_one_share(cur, pct, tier):
 def test_second_best_takes_the_colour_of_its_share(worn_score, label, tier):
     worn = _worn({2: worn_score})
     st = _standings(worn, {2: _now((7, 20.0), (8, worn_score))})
-    out = gear.standing_out(st[2])
+    out = gearbis.standing_out(st[2])
     assert (out["rank"], out["label"], out["tier"]) == (2, label, tier)
 
 
 def test_badge_words_name_the_rules_with_their_values():
-    off, on, forced = gear.reach_words(False), gear.reach_words(True), gear.reach_words(True, True)
-    hard, some = f"{gear.DROP_HARD:g}%", f"{gear.DROP_SOME:g}%"
+    off, on, forced = gearbis.reach_words(False), gearbis.reach_words(True), gearbis.reach_words(True, True)
+    hard, some = f"{geartables.DROP_HARD:g}%", f"{geartables.DROP_SOME:g}%"
     assert off["caption"] == (f"Best you can get at your level. Left out: drops under {hard} (under {some} when "
                               "only Classic's rate is known), PvP rewards (the PvP rewards switch adds them).")
     assert "switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
     assert on["title"].startswith("Best you can get at your level, PvP rewards included.")
     assert "Left out: PvP" not in on["caption"] and "PvP mode" in forced["title"]
-    assert [x["tier"] for x in gear.BADGE_LEGEND] == ["bis", "epic", "rare"]
-    assert gear.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
-    assert [x["label"] for x in gear.BADGE_LEGEND] == ["BiS 97%+", "85%+", "50%+"]
+    assert [x["tier"] for x in geartables.BADGE_LEGEND] == ["bis", "epic", "rare"]
+    assert geartables.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
+    assert [x["label"] for x in geartables.BADGE_LEGEND] == ["BiS 97%+", "85%+", "50%+"]
 
 
 @pytest.mark.parametrize("src, why", [
@@ -549,15 +558,15 @@ def test_badge_words_name_the_rules_with_their_values():
 ])
 def test_long_shot_says_its_own_reason(src, why):
     """The item's reason only: the rule is said once, in the caption (reach_words)."""
-    assert gear.long_shot_why(src) == why
+    assert gearbis.long_shot_why(src) == why
 
 
 def test_left_out_names_the_better_item_and_its_rule(ref):
     """The slot whose pick isn't the absolute best says which rule left the
     better one out; the badges' words come with the answer."""
     # Level 35: the levelling weights (wowstats.levelweights) rank a PvP reward first in a slot there.
-    a = gear.advise(ref, sheet(), level=35)
-    assert a["badges"]["title"] == gear.reach_words(False)["title"]
+    a = gearadvice.advise(ref, sheet(), level=35)
+    assert a["badges"]["title"] == gearbis.reach_words(False)["title"]
     for s in a["slots"]:
         lo = s.get("left_out")
         if lo:
@@ -566,9 +575,9 @@ def test_left_out_names_the_better_item_and_its_rule(ref):
     ring = next(s["left_out"] for s in a["slots"] if (s.get("left_out") or {}).get("rule") == "pvp")
     assert ring["rule"] == "pvp" and ring["why"] == "a PvP reward"
     # PvP rewards on: nothing left out by that rule, and the words say so.
-    on = gear.advise(ref, sheet(), level=35, pvp=True)
+    on = gearadvice.advise(ref, sheet(), level=35, pvp=True)
     assert all((s.get("left_out") or {}).get("rule") != "pvp" for s in on["slots"])
-    assert on["badges"]["title"] == gear.reach_words(True)["title"]
+    assert on["badges"]["title"] == gearbis.reach_words(True)["title"]
 
 
 def test_standing_nothing_rather_than_a_made_up_number():
@@ -578,7 +587,7 @@ def test_standing_nothing_rather_than_a_made_up_number():
     assert st[3] is None  # a random suffix scored on a guess
     assert st[16] is None and st[17] is None  # no weapon to measure the hands against
     # Nothing worn known (no sheet): no standing at all, not 0% everywhere.
-    assert _standings(gear.Worn(), {1: _now((1, 5.0))}) == {}
+    assert _standings(gearworn.Worn(), {1: _now((1, 5.0))}) == {}
 
 
 def test_standing_rings_count_the_best_two():
@@ -596,10 +605,10 @@ def test_upgrades_ranked_by_share_of_bis(ref):
     BiS) the points: the item that closes most of the gap; an upgrade
     without a BiS to measure against after (owner, 2026-11-21: "the percent
     of BiS should be used to order and rank")."""
-    a = gear.advise(ref, sheet(), level=32)
+    a = gearadvice.advise(ref, sheet(), level=32)
     stand = {s["slot"]: s["standing"] for s in a["slots"]}
     now = [u for u in a["upgrades"] if u["now"]]
-    keys = [gear.bis_order(u) for u in now]
+    keys = [gearbis.bis_order(u) for u in now]
     assert keys == sorted(keys)
     ranked = [u for u in now if u["bis"]]
     for pct in {u["bis"]["from_pct"] for u in ranked}:
@@ -619,7 +628,7 @@ def test_upgrades_ranked_by_share_of_bis(ref):
 
 
 def test_no_sheet_no_standing(ref):
-    a = gear.advise(ref, sheet(items=[]), level=32)
+    a = gearadvice.advise(ref, sheet(items=[]), level=32)
     assert all(s["standing"] is None for s in a["slots"])
     assert all(u["bis"] is None for u in a["upgrades"])
 
@@ -639,11 +648,11 @@ def _cand(item_id: int, inv: int, sp: float, at: int) -> dict:
             "info": {"inv": inv, "class": 2 if inv != 23 else 4, "subclass": 4, "stats": {"sp": sp}}}
 
 
-def _hands(main_inv: int, main_score: float, off_score: float | None = None) -> gear.Worn:
+def _hands(main_inv: int, main_score: float, off_score: float | None = None) -> gearworn.Worn:
     ids, infos, scores = {16: 900}, {16: {"inv": main_inv}}, {16: main_score}
     if off_score is not None:
         ids[17], infos[17], scores[17] = 901, {"inv": 23}, off_score
-    return gear.Worn(ids=ids, infos=infos, scores=scores)
+    return gearworn.Worn(ids=ids, infos=infos, scores=scores)
 
 
 OFF_NOW = _cand(1, 23, 15, 30)  # held in the off hand, wearable now
@@ -654,7 +663,7 @@ MAIN_55 = _cand(5, 21, 90, 55)  # the level 55 weapon a level 33 can't wear
 
 
 def _setups(worn, *cands):
-    return gear.WeaponSetups(list(cands), worn, SP, False, 33)
+    return gearweapons.WeaponSetups(list(cands), worn, SP, False, 33)
 
 
 def test_an_off_hand_is_scored_with_the_main_hand_worn():
@@ -689,7 +698,7 @@ def test_weapon_bis_counts_only_what_is_wearable_now():
     s = _setups(worn, OFF_NOW, OFF_SOON, MAIN_NOW, MAIN_SOON, MAIN_55)
     best = s.best_setup(33)
     assert best["total"] == pytest.approx(35) and best["main"]["c"] is MAIN_NOW and best["off"]["c"] is OFF_NOW
-    st = gear.standings({}, worn, s, 33)
+    st = gearbis.standings({}, worn, s, 33)
     # The staff (30) against MAIN_NOW + OFF_NOW (35), the only pair wearable now.
     # 85.7%: "85%", floored as the addon prints it (share_pct), and epic.
     assert st[16] == {"rank": 2, "pct": 85, "target": pytest.approx(35), "share": pytest.approx(30 / 35 * 100)}
@@ -709,7 +718,7 @@ def _item(inv: int, sp: float) -> dict:
 
 
 def _badge(worn, st, item_id, info):
-    return gear.bis_badge(st.get(gear.compare(info, item_id, worn, SP, False)["slot"]), gear.compare(
+    return gearbis.bis_badge(st.get(gearworn.compare(info, item_id, worn, SP, False)["slot"]), gearworn.compare(
         info, item_id, worn, SP, False))
 
 
@@ -755,7 +764,7 @@ def test_badge_rings_and_trinkets_against_the_weaker_worn(pair):
     assert st[b]["pct"] == 33 and st[a]["rank"] == 1
     # A new piece replaces the weaker worn one (Gear.lua compare) and is
     # measured in that slot, from its 33%.
-    assert gear.compare(_item(inv, 8), 2, worn, SP, False)["slot"] == b
+    assert gearworn.compare(_item(inv, 8), 2, worn, SP, False)["slot"] == b
     assert _badge(worn, st, 2, _item(inv, 8)) == {"bis_pct": 66, "bis_pct_worn": 33, "delta_pct": 33,
         "bis_tier": "rare", "bis_tier_worn": None}
     assert _badge(worn, st, 1, _item(inv, 12)) == {"bis_pct": 100, "bis_pct_worn": 33, "delta_pct": 67,
@@ -766,21 +775,21 @@ def test_badge_none_rather_than_a_guess():
     worn = _worn({1: 10.0, 3: 5.0}, unknown={3})
     st = _standings(worn, {3: _now((1, 8.0))})
     # No candidate for the slot, a random suffix worn: no standing, no badge.
-    assert gear.bis_badge(st.get(1), {"slot": 1, "new": 12.0}) == gear.NO_BADGE
-    assert gear.bis_badge(st.get(3), {"slot": 3, "new": 8.0}) == gear.NO_BADGE
+    assert gearbis.bis_badge(st.get(1), {"slot": 1, "new": 12.0}) == gearbis.NO_BADGE
+    assert gearbis.bis_badge(st.get(3), {"slot": 3, "new": 8.0}) == gearbis.NO_BADGE
     # A one-hander alone isn't a weapon setup: nothing to set against the hands' BiS.
     hands = {"pct": 50, "target": 20.0}
-    assert gear.bis_badge(hands, {"slot": 16, "new": 9.0}) == gear.NO_BADGE
-    assert gear.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0}) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25,
-        "bis_tier": "rare", "bis_tier_worn": None}
-    assert gear.gain_words({**gear.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
+    assert gearbis.bis_badge(hands, {"slot": 16, "new": 9.0}) == gearbis.NO_BADGE
+    assert gearbis.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0}) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25,
+                                                                                       "bis_tier": "rare", "bis_tier_worn": None}
+    assert gearbis.gain_words({**gearbis.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
 
 
 def test_badge_on_every_advice_row_and_the_dungeon_loot(ref):
     """One number per item wherever it shows: the advice's rows (bis_badge in
     out()), its slots' best, and the same items in instance_loot (the
     Dungeons panel), read from the advice's bis_by_slot."""
-    a = gear.advise(ref, sheet(), level=32)
+    a = gearadvice.advise(ref, sheet(), level=32)
     rows = [u for u in a["upgrades"] if u["bis"]]
     assert rows
     for u in rows:
@@ -790,14 +799,14 @@ def test_badge_on_every_advice_row_and_the_dungeon_loot(ref):
     # The random-suffix guesses and the rows with no BiS carry none.
     assert all(u["bis_pct"] is None for u in a["upgrades"] if u["vs_unknown"] or not u["bis"])
     # Unwearable items never show up (usability), so they carry nothing.
-    loot = gear.instance_loot(ref, sheet(), level=32, bis=a["bis_by_slot"])
+    loot = geardungeons.instance_loot(ref, sheet(), level=32, bis=a["bis_by_slot"])
     by_id = {u["item_id"]: u for u in a["upgrades"] if u["slot"] not in (16, 17)}
     both = [r for rows in loot.values() for r in rows if r["item_id"] in by_id and not r["equipped"]]
     assert both
     for r in both:
-        assert gear.badge_of(r) == gear.badge_of(by_id[r["item_id"]])
+        assert gearbis.badge_of(r) == gearbis.badge_of(by_id[r["item_id"]])
     # Without the advice's BiS, the loot has no badge (never a guess).
-    bare = gear.instance_loot(ref, sheet(), level=32)
+    bare = geardungeons.instance_loot(ref, sheet(), level=32)
     assert all(r["bis_pct"] is None for rows in bare.values() for r in rows)
     # A worn item in the loot reads its own standing, no change.
     stand = {s["slot"]: s["standing"] for s in a["slots"]}
@@ -816,32 +825,32 @@ def test_badge_on_every_advice_row_and_the_dungeon_loot(ref):
 def test_words_from_worn_to_this_item():
     worn = _worn({5: 14.0})
     st = _standings(worn, {5: _now((1, 20.0))})  # BiS 20: the worn 14 is 70%
-    r = gear.compare(_item(5, 18.2), 7, worn, SP, False)
-    u = {**gear.bis_badge(st[5], r), "slot_name": "Chest", "gain": 4.2}
-    assert gear.gain_words(u) == "70% → 91% on your chest"
-    assert gear.gain_words({**u, "bis_pct": 100, "delta_pct": 30}) == "70% → 100% on your chest"
+    r = gearworn.compare(_item(5, 18.2), 7, worn, SP, False)
+    u = {**gearbis.bis_badge(st[5], r), "slot_name": "Chest", "gain": 4.2}
+    assert gearbis.gain_words(u) == "70% → 91% on your chest"
+    assert gearbis.gain_words({**u, "bis_pct": 100, "delta_pct": 30}) == "70% → 100% on your chest"
 
 
 def test_words_empty_slot():
     worn = _worn({1: 10.0})
     st = _standings(worn, {5: _now((1, 20.0))})
-    r = gear.compare(_item(5, 18.2), 7, worn, SP, False)
+    r = gearworn.compare(_item(5, 18.2), 7, worn, SP, False)
     assert r["empty"]
-    assert gear.gain_words({**gear.bis_badge(st[5], r), "slot_name": "Chest"}) == "empty → 91% on your chest"
+    assert gearbis.gain_words({**gearbis.bis_badge(st[5], r), "slot_name": "Chest"}) == "empty → 91% on your chest"
 
 
 def test_words_ring_pair_from_the_weaker_worn():
     worn = _worn({11: 10.0, 12: 4.0})
     st = _standings(worn, {11: _now((1, 12.0), (2, 8.0)), 12: _now((1, 12.0), (2, 8.0))})
-    r = gear.compare(_item(11, 8), 2, worn, SP, False)
+    r = gearworn.compare(_item(11, 8), 2, worn, SP, False)
     assert r["slot"] == 12  # the weaker of the two
-    assert gear.gain_words({**gear.bis_badge(st[12], r), "slot_name": "Finger"}) == "33% → 66% on your finger"
+    assert gearbis.gain_words({**gearbis.bis_badge(st[12], r), "slot_name": "Finger"}) == "33% → 66% on your finger"
     # A free ring slot is the one it fills.
     one = _worn({11: 10.0})
     st1 = _standings(one, {11: _now((1, 12.0), (2, 8.0)), 12: _now((1, 12.0), (2, 8.0))})
-    r1 = gear.compare(_item(11, 8), 2, one, SP, False)
+    r1 = gearworn.compare(_item(11, 8), 2, one, SP, False)
     assert r1["empty"]
-    assert gear.gain_words({**gear.bis_badge(st1[r1["slot"]], r1), "slot_name": "Finger"}).startswith("empty → ")
+    assert gearbis.gain_words({**gearbis.bis_badge(st1[r1["slot"]], r1), "slot_name": "Finger"}).startswith("empty → ")
 
 
 @pytest.mark.parametrize("pair,name", [((11, 12), "finger"), ((13, 14), "trinket")])
@@ -860,10 +869,10 @@ def test_words_pair_from_the_ring_it_replaces(pair, name):
     lst = _now((1, 100.0), (2, 80.0), (3, 70.0))
     st = _standings(worn, {a: lst, b: lst})
     assert (st[b]["pct"], st[a]["pct"]) == (34, 46)
-    r = gear.compare(_item(inv, 70), 3, worn, SP, False)
+    r = gearworn.compare(_item(inv, 70), 3, worn, SP, False)
     assert r["slot"] == b
-    u = {**gear.bis_badge(st[r["slot"]], r), "slot_name": name.capitalize()}
-    assert gear.gain_words(u) == f"34% → 70% on your {name}"
+    u = {**gearbis.bis_badge(st[r["slot"]], r), "slot_name": name.capitalize()}
+    assert gearbis.gain_words(u) == f"34% → 70% on your {name}"
     # The best item reads BiS going into the slot it replaces.
     assert _badge(worn, st, 1, _item(inv, 100))["bis_pct"] == 100
 
@@ -887,16 +896,16 @@ def test_pair_standing_follows_the_points():
 
 def test_words_weapon_setup():
     hands = {"pct": 50, "target": 20.0}
-    u = {**gear.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0, "empty": False}),
+    u = {**gearbis.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0, "empty": False}),
          "slot_name": "Main hand"}
-    assert gear.gain_words(u) == "50% → 75% on your weapons"
-    off = {**gear.bis_badge({"pct": 0, "target": 20.0}, {"slot": 17, "new": 9.0, "setup_score": 18.2, "empty": True}),
+    assert gearbis.gain_words(u) == "50% → 75% on your weapons"
+    off = {**gearbis.bis_badge({"pct": 0, "target": 20.0}, {"slot": 17, "new": 9.0, "setup_score": 18.2, "empty": True}),
            "slot_name": "Off hand"}
-    assert gear.gain_words(off) == "empty → 91% on your weapons"
+    assert gearbis.gain_words(off) == "empty → 91% on your weapons"
 
 
 def test_words_without_a_badge_are_the_points():
-    assert gear.gain_words({**gear.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
+    assert gearbis.gain_words({**gearbis.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
 
 
 def test_a_level_25_arms_warrior_end_to_end(ref):
@@ -907,7 +916,7 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     list with the same weights (2026-12-01: the same top item in every
     slot both lists carry)."""
     sh = {"items": [], "class": "WARRIOR", "race": "Orc", "faction": "Horde", "spec": "Arms", "professions": []}
-    a = gear.advise(ref, sh, level=25, spec="arms")
+    a = gearadvice.advise(ref, sh, level=25, spec="arms")
     bis = {s["slot"]: (s.get("bis") or {}).get("item_id") for s in a["slots"]}
     best = {s["slot"]: (s.get("best") or {}).get("item_id") for s in a["slots"]}
     # Each slot's BiS is the most points at this level on our levelling table for arms at 21-30, whatever it
@@ -917,19 +926,19 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     # Neck: Scout's Medallion (20442) is Warsong Outriders Honored in the client (ItemSparse MinReputation), a
     # PvP reward, so it stays out while PvP rewards don't count.
     # First Mate Band's +22 Strength needs Band of the Better Half, which requires level 60.
-    every_bis = gear.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
+    every_bis = gearadvice.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
     scores = {s["slot"]: (s.get("bis") or {}).get("score") for s in a["slots"]}
     for group in ((11, 12), (13, 14), *((x,) for x in (1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18))):
         top = sorted((u["score"] for u in every_bis if u["slot"] == group[0] and u["level"] <= 25), reverse=True)
         assert sorted((scores[x] for x in group), reverse=True) == top[:len(group)], group
     assert 20442 not in bis.values() and bis[17] is None
-    w = gear.weights_for(ref, "WARRIOR", "arms", "lvl", 25)[0]
+    w = gearweights.weights_for(ref, "WARRIOR", "arms", "lvl", 25)[0]
     assert w["str"] > w["sta"]  # the kill's stamina is under strength for a plate wearer at 25
     # Each slot's best now is the reachable piece worth most once its effort counts: a drop rate ForeverDB.net
     # moves changes which one that is (2026-12-03: Windsong Cinch, a sure Horde quest reward, passed Witherfang's
     # girdle at 22.22%), so the picks are read from the answer's own candidates, not pinned. Rings and trinkets
     # share their two slots.
-    every = gear.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
+    every = gearadvice.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
     picked = {s["slot"]: s["best"] for s in a["slots"] if s.get("best")}
     assert set(picked) == {k for k, v in best.items() if v} and set(picked) >= {k for k, v in bis.items() if v}
     for group in ((11, 12), (13, 14), *((x,) for x in picked if x not in (11, 12, 13, 14))):
@@ -940,5 +949,5 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     # The weapons as setups, an off hand at half its DPS weight.
     setups = {x["setup"]: x for x in a["weapon_setups"]}
     off = setups["main hand + off hand"]["parts"][1]
-    dps_w = gear.weights_for(ref, "WARRIOR", "arms", "lvl", 25)[0]["dps"]  # our table's weapon DPS weight at 21-30
-    assert off["name"] == "Meteor Shard" and off["score"] == pytest.approx(gear.OFFHAND_DPS * dps_w * 17.7778, abs=0.01)
+    dps_w = gearweights.weights_for(ref, "WARRIOR", "arms", "lvl", 25)[0]["dps"]  # our table's weapon DPS weight at 21-30
+    assert off["name"] == "Meteor Shard" and off["score"] == pytest.approx(geartables.OFFHAND_DPS * dps_w * 17.7778, abs=0.01)

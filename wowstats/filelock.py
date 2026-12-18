@@ -1,6 +1,6 @@
 """An exclusive lock on an open file, across processes: flock, or its
 Windows twin. The users file (wowstats.tenancy), a character's analysis
-folder (wowstats.analysis.folder_lock) and the knowledge base build (wowstats/kb)
+folder (wowstats.analysis.statefiles.folder_lock) and the knowledge base build (wowstats/kb)
 lock with it."""
 
 from __future__ import annotations

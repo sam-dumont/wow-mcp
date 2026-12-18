@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import polestar_notes as PN  # noqa: E402
 import watch  # noqa: E402
 
-from wowstats import crafting, gear, trainers  # noqa: E402
+from wowstats import craftdata, crafting, itemdata, trainers  # noqa: E402
+from wowstats.gear import bis as gearbis  # noqa: E402
 
 fdb = watch.foreverdb()
 
@@ -32,13 +33,13 @@ def test_recipeinfo_costs_are_labelled_by_whether_a_forever_trainer_was_seen():
 
 def test_a_trainer_recipe_price_comes_from_foreverdb_with_its_version():
     # Bolt of Silk Cloth: the pin's "from 100", ForeverDB's price, seen at a Forever trainer.
-    src = gear.sources_data()["source"]
+    src = itemdata.sources_data()["source"]
     r = crafting._trainer_recipe(3839)
     assert r["skill"] == 100 and r["source"] == PN.LABEL
-    assert r["copper"] == gear.sources_data()["trainer_costs"]["3839"]["copper"]
+    assert r["copper"] == itemdata.sources_data()["trainer_costs"]["3839"]["copper"]
     assert r["copper_source"] == {"via": "foreverdb", "label": "s", "basis": "seen in Forever",
                                   "data_version": src["data_version"], "build": src["build"]}
-    assert gear.sources_credited(r)  # the answer carries ForeverDB's credit
+    assert gearbis.sources_credited(r)  # the answer carries ForeverDB's credit
     # Every pinned trainer recipe has one; the pin itself carries no price any more.
     ref = json.loads((ROOT / "data" / "craft-reference.json").read_text(encoding="utf-8"))
     assert ref["trainer"] and all("copper" not in row for row in ref["trainer"].values())
@@ -46,8 +47,8 @@ def test_a_trainer_recipe_price_comes_from_foreverdb_with_its_version():
 
 
 def test_a_price_not_seen_at_a_forever_trainer_says_it_is_classic_data(monkeypatch):
-    d = {**gear.sources_data(), "trainer_costs": {"3839": {"copper": 900, "label": "k"}}}
-    monkeypatch.setattr(gear, "sources_data", lambda: d)
+    d = {**itemdata.sources_data(), "trainer_costs": {"3839": {"copper": 900, "label": "k"}}}
+    monkeypatch.setattr(itemdata, "sources_data", lambda: d)
     r = crafting._trainer_recipe(3839)
     assert r["copper"] == 900 and r["copper_source"]["basis"] == "Classic data, may differ in Forever"
     words = crafting._recipe_words({"state": "missing", "where": [{**r, "kind": "trainer"}]})
@@ -77,10 +78,10 @@ def test_base_rank_price_applies_only_to_primary_professions():
 def test_a_pinned_rank_price_is_flagged_once_the_build_moves(monkeypatch):
     pinned = next(r for p in trainers.data()["professions"].values() for r in p["ranks"].values()
                   if PN.TAG in (r.get("price_scope") or ""))
-    game = gear.game_items()
-    monkeypatch.setattr(gear, "game_items", lambda: {**game, "source": {**game["source"], "build": PN.BUILD}})
+    game = itemdata.game_items()
+    monkeypatch.setattr(itemdata, "game_items", lambda: {**game, "source": {**game["source"], "build": PN.BUILD}})
     assert trainers.unchecked(pinned) is None
-    monkeypatch.setattr(gear, "game_items", lambda: {**game, "source": {**game["source"], "build": "1.60.2.1"}})
+    monkeypatch.setattr(itemdata, "game_items", lambda: {**game, "source": {**game["source"], "build": "1.60.2.1"}})
     assert trainers.unchecked(pinned) == f"not re-checked since build {PN.BUILD}"
     assert trainers.unchecked({"price_copper": 500, "price_scope": "the release's own"}) is None
 
@@ -88,8 +89,8 @@ def test_a_pinned_rank_price_is_flagged_once_the_build_moves(monkeypatch):
 def test_a_total_that_sums_classic_trainer_prices_says_so(monkeypatch):
     # First Aid 225 -> 300: Heavy Mageweave, Runecloth and Heavy Runecloth Bandages, 37g 50s of trainer prices
     # ForeverDB has only from Classic (k).
-    who = crafting.Who(ranks={129: 225}, caps={129: 300}, known={129: set()}, side="Alliance",
-                       held={"bags": {}, "bank": {}}, ids=set(), prices={}, money=0, goal=None)
+    who = craftdata.Who(ranks={129: 225}, caps={129: 300}, known={129: set()}, side="Alliance",
+                        held={"bags": {}, "bank": {}}, ids=set(), prices={}, money=0, goal=None)
     rt = crafting.route(129, 225, 300, who, crafting.Ledger(who))
     k = [e for e in rt["learn"] if (e.get("copper_source") or {}).get("label") == "k"]
     assert sorted(e["spell"] for e in k) == [10841, 18629, 18630] and sum(e["copper"] for e in k) == 375000

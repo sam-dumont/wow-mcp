@@ -10,14 +10,14 @@ import math
 
 import pytest
 
-from wowstats import crafting, options, state, travel
+from wowstats import craftdata, crafting, options, state, trainers, travel
 from wowstats.options import formula
 
 ENCHANTING = 333
 
 
 def cooldown_spell() -> tuple[int, dict]:
-    for sp, r in sorted(crafting.reference()["recipes"].items()):
+    for sp, r in sorted(craftdata.reference()["recipes"].items()):
         if crafting.cooldown(sp) and r.get("i") and r.get("r"):
             return int(sp), r
     pytest.skip("no cooldown craft in the craft data")
@@ -33,8 +33,8 @@ def cd_pick(monkeypatch):
                                                                "median_copper": 55_000, "deposit_copper": 40})
 
     def picks(price: dict, sales: dict | None = None):
-        who = crafting.Who(ranks={r["p"]: 300}, known={r["p"]: {spell}}, money=None, prices={r["i"]: price},
-                           sales=sales or {})
+        who = craftdata.Who(ranks={r["p"]: 300}, known={r["p"]: {spell}}, money=None, prices={r["i"]: price},
+                            sales=sales or {})
         got = crafting.money_picks(r["p"], 300, who)
         return got, next((p for p in got["picks"] if p["spell"] == spell), None)
 
@@ -67,14 +67,14 @@ def test_every_money_pick_is_shown_with_its_cash_up_front(cd_pick):
 
 def test_the_options_value_a_cooldown_craft_seen_to_sell(monkeypatch):
     spell, r = cooldown_spell()
-    who = crafting.Who(ranks={r["p"]: 300}, caps={r["p"]: 300}, known={r["p"]: {spell}}, side="Alliance",
-                       auction_faction="Alliance", money=10**7,
-                       prices={r["i"]: {"price_copper": 10**6, "median_copper": 10**6, "median_days": 5,
-                                        "gone_per_day": 0, "gone_pairs": 4, "gone_days": 5, "gone_any": 1,
-                                        "listed": 10},
-                               **{i: {"price_copper": 1} for i, _n in r["r"]}})
+    who = craftdata.Who(ranks={r["p"]: 300}, caps={r["p"]: 300}, known={r["p"]: {spell}}, side="Alliance",
+                        auction_faction="Alliance", money=10**7,
+                        prices={r["i"]: {"price_copper": 10**6, "median_copper": 10**6, "median_days": 5,
+                                         "gone_per_day": 0, "gone_pairs": 4, "gone_days": 5, "gone_any": 1,
+                                         "listed": 10},
+                                **{i: {"price_copper": 1} for i, _n in r["r"]}})
     inp = options.Inputs({}, None, who, [], {}, home=("Home",), level=60)
-    p = {"profession": crafting.NAMES[r["p"]], "rank": 300, "cap": 300}
+    p = {"profession": craftdata.NAMES[r["p"]], "rank": 300, "cap": 300}
     o = options._recipe_option(inp, p, r["p"], 300, {"cap": 300}, spell, {})
     per_day = formula.val(o["gain"]["crafts_per_day"])
     assert per_day == pytest.approx(24 / crafting.cooldown(spell)["cooldown_h"], abs=1e-3)
@@ -84,8 +84,8 @@ def test_the_options_value_a_cooldown_craft_seen_to_sell(monkeypatch):
 def test_a_skill_up_route_leans_on_a_cooldown_craft_only_where_nothing_else_gives_the_point():
     spell, r = cooldown_spell()
     line = r["p"]
-    prices = {i: {"price_copper": 1} for x in crafting.reference()["recipes"].values() for i, _n in x.get("r") or []}
-    who = crafting.Who(ranks={line: r["y"]}, caps={line: 300}, known={line: {spell}}, prices=prices)
+    prices = {i: {"price_copper": 1} for x in craftdata.reference()["recipes"].values() for i, _n in x.get("r") or []}
+    who = craftdata.Who(ranks={line: r["y"]}, caps={line: 300}, known={line: {spell}}, prices=prices)
     cands = crafting._candidates(line, r["y"], who)
     assert all(c.last_resort for c in cands if crafting.cooldown(c.spell))
     # A route that does craft it says the days it takes: one craft per cooldown.
@@ -98,7 +98,7 @@ def test_a_skill_up_route_leans_on_a_cooldown_craft_only_where_nothing_else_give
 
 def test_a_craft_whose_reagent_comes_from_a_cooldown_craft_is_a_last_resort_unless_the_reagent_is_bought():
     # The 292->300 Tailoring step made 55 Mooncloth for 11 Mooncloth Shoulders: ~5,228 h of cooldowns.
-    recipes = sorted(crafting.reference()["recipes"].items())
+    recipes = sorted(craftdata.reference()["recipes"].items())
     pair = next(((int(sp), r, int(us), u) for sp, r in recipes if crafting.cooldown(sp) and r.get("i") and r.get("r")
                  for us, u in recipes if u.get("p") == r["p"] and u.get("r") and not crafting.cooldown(us)
                  and any(i == r["i"] for i, _n in u["r"])), None)
@@ -107,12 +107,12 @@ def test_a_craft_whose_reagent_comes_from_a_cooldown_craft_is_a_last_resort_unle
     spell, r, uspell, u = pair
     line = r["p"]
     mats = {i: {"price_copper": 1} for i, _n in r["r"]} | {i: {"price_copper": 1} for i, _n in u["r"] if i != r["i"]}
-    who = crafting.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}}, prices=mats)
+    who = craftdata.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}}, prices=mats)
     c = next(c for c in crafting._candidates(line, u["y"], who) if c.spell == uspell)
     assert c.makes.get(r["i"]) == spell and c.last_resort  # nobody sells it: made, one per cooldown
     # On the auction house, even dearer than its materials: bought, never made 55 times.
-    who = crafting.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}},
-                       prices=mats | {r["i"]: {"price_copper": 10_000}})
+    who = craftdata.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}},
+                        prices=mats | {r["i"]: {"price_copper": 10_000}})
     c = next(c for c in crafting._candidates(line, u["y"], who) if c.spell == uspell)
     assert r["i"] not in c.makes and not c.last_resort
 
@@ -133,13 +133,13 @@ def test_each_cooldown_craft_says_when_it_is_ready_again():
 
 
 def test_a_quest_rank_lifts_the_cap_where_the_guide_trains_none():
-    for line in crafting.NAMES:
-        q = crafting.quest_rank(line, "Alliance")
+    for line in craftdata.NAMES:
+        q = trainers.quest_rank(line, "Alliance")
         g = crafting.guide(line) or {}
         trained = {x.get("max") for s in g.get("steps") or [] for x in s.get("goals") or [] if x["t"] == "train"}
         if not q or q["max"] in trained:
             continue
-        who = crafting.Who(ranks={line: q["from"] - 5}, caps={line: q["from"]}, known={line: set()}, side="Alliance")
+        who = craftdata.Who(ranks={line: q["from"] - 5}, caps={line: q["from"]}, known={line: set()}, side="Alliance")
         rt = crafting.route(line, q["from"] - 5, q["max"], who)
         t = next(t for t in rt["train"] if t.get("quest"))
         assert (t["from"], t["max"], t["quest"]["quest"]) == (q["from"], q["max"], q["quest"])
@@ -187,7 +187,7 @@ def test_a_tool_category_counts_its_better_items():
 
 def rod_recipe() -> tuple[int, str, list[int]]:
     """An Enchanting recipe that needs a rod (a tool category), and the rod's items."""
-    for sp, r in sorted(crafting.reference()["recipes"].items(), key=lambda kv: kv[1]["y"]):
+    for sp, r in sorted(craftdata.reference()["recipes"].items(), key=lambda kv: kv[1]["y"]):
         if r.get("p") == ENCHANTING and r.get("tc"):
             key, items, _name = crafting.tools_of(sp)[0]
             return int(sp), key, items
@@ -196,20 +196,20 @@ def rod_recipe() -> tuple[int, str, list[int]]:
 
 def test_a_route_gets_the_tools_its_crafts_need_once_and_none_held():
     spell, key, items = rod_recipe()
-    r = crafting.recipe(spell)
-    prices = {i: {"price_copper": 100} for x in crafting.reference()["recipes"].values()
+    r = craftdata.recipe(spell)
+    prices = {i: {"price_copper": 100} for x in craftdata.reference()["recipes"].values()
               for i, _n in x.get("r") or []}
     prices.update({i: {"price_copper": 100} for i in items})
     out = {"steps": [{"spell": spell, "name": r["name"], "from": r["y"], "to": r["y"] + 1, "crafts": 1},
                      {"spell": spell, "name": r["name"], "from": r["y"] + 1, "to": r["y"] + 2, "crafts": 1}],
            "learn": []}
-    who = crafting.Who(ranks={ENCHANTING: r["y"]}, known={ENCHANTING: {spell}}, prices=prices, side="Alliance")
+    who = craftdata.Who(ranks={ENCHANTING: r["y"]}, known={ENCHANTING: {spell}}, prices=prices, side="Alliance")
     led = crafting.Ledger(who)
     crafting.add_tools(out, ENCHANTING, who, led)
     (t,) = [t for t in out["tools"] if t["key"] == key]
     assert t["copper"] is not None and t["via"] in ("craft", "vendor", "ah")
     assert led.need  # booked: its materials, or the tool itself
-    held = crafting.Who(ranks={ENCHANTING: r["y"]}, known={ENCHANTING: {spell}}, prices=prices, ids={items[-1]})
+    held = craftdata.Who(ranks={ENCHANTING: r["y"]}, known={ENCHANTING: {spell}}, prices=prices, ids={items[-1]})
     out2 = {"steps": out["steps"], "learn": []}
     crafting.add_tools(out2, ENCHANTING, held, crafting.Ledger(held))
     assert next(t for t in out2["tools"] if t["key"] == key)["via"] == "held"
@@ -217,11 +217,11 @@ def test_a_route_gets_the_tools_its_crafts_need_once_and_none_held():
 
 def test_every_vendor_recipe_on_a_route_names_its_vendor():
     rv = travel.reference().get("recipe_vendors") or {}
-    for sp, r in sorted(crafting.reference()["recipes"].items()):
-        pats = [p for p in crafting.reference()["_teaches"].get(int(sp), []) if str(p) in rv]
-        if not pats or str(pats[0]) not in (crafting.reference().get("pattern_vendor") or {}):
+    for sp, r in sorted(craftdata.reference()["recipes"].items()):
+        pats = [p for p in craftdata.reference()["_teaches"].get(int(sp), []) if str(p) in rv]
+        if not pats or str(pats[0]) not in (craftdata.reference().get("pattern_vendor") or {}):
             continue
-        who = crafting.Who(ranks={r["p"]: 1}, known={r["p"]: set()}, side=None)
+        who = craftdata.Who(ranks={r["p"]: 1}, known={r["p"]: set()}, side=None)
         e = crafting._pattern_entry(pats[0], who)
         if e["kind"] != "vendor":
             continue
@@ -236,13 +236,13 @@ def test_every_vendor_recipe_on_a_route_names_its_vendor():
 
 def test_a_reagent_beyond_what_the_house_lists_is_short_with_fishing_as_the_other_way():
     # Cooking 130->300 for 2g84s leaned on 102 Raw Rockscale Cod at 5c: one cheap stack is not a hundred.
-    vendor = crafting.reference().get("vendor") or {}
-    raw = next(i for r in sorted(crafting.reference()["recipes"].values(), key=lambda r: r.get("g") or 0)
+    vendor = craftdata.reference().get("vendor") or {}
+    raw = next(i for r in sorted(craftdata.reference()["recipes"].values(), key=lambda r: r.get("g") or 0)
                if r.get("p") == crafting.COOKING for i, _n in r.get("r") or () if str(i) not in vendor)
-    other = next(i for r in crafting.reference()["recipes"].values() if r.get("p") == ENCHANTING
+    other = next(i for r in craftdata.reference()["recipes"].values() if r.get("p") == ENCHANTING
                  for i, _n in r.get("r") or () if str(i) not in vendor)
     prices = {raw: {"price_copper": 5, "listed": 20}, other: {"price_copper": 5, "listed": 20}}
-    who = crafting.Who(prices=prices, held={"bags": {}, "bank": {}}, fishing=0)
+    who = craftdata.Who(prices=prices, held={"bags": {}, "bank": {}}, fishing=0)
     row = crafting.Ledger(who).row(raw, 100)
     assert (row["ah_listed"], row["beyond_listed"], row["cost_copper"]) == (20, 80, 5 * 20)
     assert row["other_way"]["fishing_skill"] == 0 and "not learned" in row["other_way"]["say"]

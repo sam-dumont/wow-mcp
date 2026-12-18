@@ -1,6 +1,6 @@
 """Item counts for the bags and the bank, end to end: Syndicator's slots
 summed by the shipper (`bags_n`, `bank_n`), stored through /ingest, read
-per part by gear.newest_bags (each part's counts from the event its list
+per part by gearsheets.newest_bags (each part's counts from the event its list
 came from), answered by the MCP's inventory and kept in the prep's
 inventory table. Made-up characters and stacks."""
 
@@ -11,8 +11,10 @@ from datetime import UTC, datetime
 import pytest
 
 from tests.mcp import fakes
-from wowstats import gear, ingest
+from wowstats import ingest
 from wowstats.analysis import prep
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import worn as gearworn
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 
@@ -85,7 +87,7 @@ def test_counts_survive_ingest(shipper, tmp_path):
     assert refused == 0
     (row,) = [json.loads(x) for x in lines]
     assert isinstance(row["bags_n"], str)  # stored as JSON, like the ID lists
-    held = gear.newest_bags([row])
+    held = gearsheets.newest_bags([row])
     assert held["counts"] == {"bags": {LINEN: 20}, "bank": {SILK: 5}}
 
 
@@ -107,7 +109,7 @@ def test_bag_only_save_preserves_the_bank_observation(shipper, tmp_path):
     # when the two share a content ID, and still discard a resend.
     observations = stores.dedupe(rows + rows)
     assert len(observations) == 3 and len({r["source_id"] for r in observations}) == 2
-    held = gear.newest_bags(observations)
+    held = gearsheets.newest_bags(observations)
     assert held["counts"]["bags"] == {LINEN: 1}
     answer = tools.inventory_answer(held, now=now)
     assert answer["bags_at"].startswith("2026-11-19") and answer["bank_at"].startswith("2026-11-01")
@@ -129,7 +131,7 @@ NEW = "2026-11-20T20:00:00Z"
 def test_each_part_counts_come_from_the_event_its_list_came_from():
     rows = [_ev(OLD, bags=[LINEN], bags_n=[[LINEN, 2]], bank=[SILK], bank_n=[[SILK, 8]]),
             _ev(NEW, bags=[LINEN, HEARTH], bags_n=[[LINEN, 40], [HEARTH, 1]])]  # no bank this time
-    held = gear.newest_bags(rows)
+    held = gearsheets.newest_bags(rows)
     assert held["bags"] == [LINEN, HEARTH] and held["bank"] == [SILK]
     assert held["counts"] == {"bags": {LINEN: 40, HEARTH: 1}, "bank": {SILK: 8}}
     assert held["at"] == {"bags": NEW, "bank": OLD}
@@ -137,21 +139,21 @@ def test_each_part_counts_come_from_the_event_its_list_came_from():
 
 def test_an_event_without_counts_leaves_them_unknown_never_zero():
     # The bank from an older shipper (IDs only), the bags from a newer one.
-    held = gear.newest_bags([_ev(OLD, bags=[LINEN], bank=[SILK]),
-                             _ev(NEW, bags=[LINEN], bags_n=[[LINEN, 5]])])
+    held = gearsheets.newest_bags([_ev(OLD, bags=[LINEN], bank=[SILK]),
+                                   _ev(NEW, bags=[LINEN], bags_n=[[LINEN, 5]])])
     assert held["counts"] == {"bags": {LINEN: 5}, "bank": None}
     # And the other way: counts sent once, then an older shipper's IDs win the bags.
-    held = gear.newest_bags([_ev(OLD, bags=[LINEN], bags_n=[[LINEN, 5]]), _ev(NEW, bags=[SILK])])
+    held = gearsheets.newest_bags([_ev(OLD, bags=[LINEN], bags_n=[[LINEN, 5]]), _ev(NEW, bags=[SILK])])
     assert held["bags"] == [SILK] and held["counts"] == {"bags": None, "bank": None}
 
 
 def test_held_items_rows():
-    held = gear.newest_bags([_ev(OLD, bags=[LINEN], bags_n=[[LINEN, 2]], bank=[SILK, LINEN],
-                                 bank_n=[[SILK, 8], [LINEN, 3]])])
-    rows = {r["item_id"]: r for r in gear.held_items(held)}
+    held = gearsheets.newest_bags([_ev(OLD, bags=[LINEN], bags_n=[[LINEN, 2]], bank=[SILK, LINEN],
+                                       bank_n=[[SILK, 8], [LINEN, 3]])])
+    rows = {r["item_id"]: r for r in gearsheets.held_items(held)}
     assert rows[LINEN] == {"item_id": LINEN, "name": "Linen Cloth", "bags": 2, "bank": 3, "total": 5}
     assert rows[SILK]["bags"] == 0 and rows[SILK]["total"] == 8
-    no_counts = gear.held_items(gear.newest_bags([_ev(OLD, bags=[LINEN])]))
+    no_counts = gearsheets.held_items(gearsheets.newest_bags([_ev(OLD, bags=[LINEN])]))
     assert no_counts == [{"item_id": LINEN, "name": "Linen Cloth", "bags": None, "bank": None, "total": None}]
 
 
@@ -159,8 +161,8 @@ def test_held_items_rows():
 
 
 def test_the_tool_answers_counts_and_says_when_the_bank_is_old():
-    held = gear.newest_bags([_ev(OLD, bank=[SILK], bank_n=[[SILK, 8]]),
-                             _ev(NEW, bags=[LINEN, HEARTH], bags_n=[[LINEN, 40], [HEARTH, 1]])])
+    held = gearsheets.newest_bags([_ev(OLD, bank=[SILK], bank_n=[[SILK, 8]]),
+                                   _ev(NEW, bags=[LINEN, HEARTH], bags_n=[[LINEN, 40], [HEARTH, 1]])])
     out = tools.inventory_answer(held, now=datetime(2026, 11, 21, tzinfo=UTC))
     assert out["counts_known"] is True and "unlock" not in out
     assert [(r["name"], r["bags"], r["bank"], r["total"]) for r in out["items"]] == [
@@ -178,10 +180,10 @@ def test_the_tool_answers_counts_and_says_when_the_bank_is_old():
 
 
 def test_the_tool_without_counts_says_how_to_get_them():
-    out = tools.inventory_answer(gear.newest_bags([_ev(NEW, bags=[LINEN])]), now=datetime(2026, 11, 21, tzinfo=UTC))
+    out = tools.inventory_answer(gearsheets.newest_bags([_ev(NEW, bags=[LINEN])]), now=datetime(2026, 11, 21, tzinfo=UTC))
     assert out["counts_known"] is False and "newer shipper" in out["unlock"]
     assert out["items"][0]["bags"] is None and "bank not seen" in out["note"]
-    assert tools.inventory_answer(None)["unlock"] == gear.SHEET_UNLOCK
+    assert tools.inventory_answer(None)["unlock"] == gearworn.SHEET_UNLOCK
 
 
 @pytest.mark.parametrize("bags_rows, known", [

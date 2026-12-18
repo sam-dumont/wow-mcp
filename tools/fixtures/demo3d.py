@@ -44,7 +44,8 @@ import generate  # noqa: E402
 import golden3d  # noqa: E402
 import roster  # noqa: E402
 
-from wowstats import assets, character3d, db2, gear, history, insights, itemcard, mounts  # noqa: E402
+from wowstats import assets, character3d, db2, history, insights, itemcard, mounts  # noqa: E402
+from wowstats.gear import refdata as gearrefdata  # noqa: E402
 
 DEFAULT_WOW = {"darwin": "/Applications/World of Warcraft",
                "win32": r"C:\Program Files (x86)\World of Warcraft"}.get(sys.platform, "")
@@ -125,7 +126,7 @@ def recorded_outfits(rows: list[dict]) -> list[list[dict]]:
     sheets = [json.loads(r["items"]) for r in gear_rows]
     levels = [{"level": int(r["level"]), "at": r["_time"]} for r in by_kind["wow-level"]]
     dings = insights.dings_from(levels, by_kind["level"])
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     checkpoints = [{"_time": r["_time"], "items": items} for r, items in zip(gear_rows, sheets, strict=True)]
     reconstructed = history.build(ref, gear_rows[-1], by_kind["turnin"], by_kind["loot"], by_kind["craft"],
                                   dings, checkpoints)

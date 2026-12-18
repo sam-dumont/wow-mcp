@@ -25,7 +25,7 @@ import pytest
 
 from tests import degraded as D
 from wowstats import coverage, publish, redact, ui
-from wowstats import gear as gearmod
+from wowstats.gear import worn as gearworn
 from wowstats.mcp import tools as T
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -55,7 +55,7 @@ class Built:
     def __init__(self, tmp: Path, rows: list[dict], bnet):
         self.mp = pytest.MonkeyPatch()
         self.mp.setenv("WOW_ITEMS", "off")
-        self.mp.setattr(gearmod, "armory_worn", lambda store, char: gearmod.worn_stats(WORN))
+        self.mp.setattr(gearworn, "armory_worn", lambda store, char: gearworn.worn_stats(WORN))
         self.mp.setattr(coverage, "bnet_of", lambda store, char: bnet())
         T._MISSING.clear()
         self.vl = D.VL(rows)

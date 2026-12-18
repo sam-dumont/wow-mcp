@@ -18,7 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import analysis, answerdeps, answertable, eventstore, gearmode, prebuilt, ui
+from wowstats import answerdeps, answertable, eventstore, gearmode, prebuilt, ui
+from wowstats.analysis import statefiles
 from wowstats.mcp import tools
 from wowstats.plan import store as plans
 
@@ -39,7 +40,7 @@ READS = {
     PREFIX + "plan_tool:" + A: lambda p: {"answer": {"plan": plans.latest(p.env, A)}},
     PREFIX + "plan_tool:" + B: lambda p: {"answer": {"plan": plans.latest(p.env, B)}},
     PREFIX + "gear_tool:" + A: lambda p: {"answer": {"pvp": gearmode.pvp(p.env, A)}},
-    PREFIX + "kept_tool:" + A: lambda p: {"answer": {"kept": bool(analysis.load_state(p.env, A))}},
+    PREFIX + "kept_tool:" + A: lambda p: {"answer": {"kept": bool(statefiles.load_state(p.env, A))}},
     PREFIX + "events_tool:" + A: lambda p: {"answer": {"n": _events(p, A)}},
     PREFIX + "events_tool:" + B: lambda p: {"answer": {"n": _events(p, B)}},
     PREFIX + "static_tool:" + A: lambda p: {"answer": {"x": 1}},
@@ -147,7 +148,7 @@ def test_every_answer_whose_output_moved_declared_the_input(person):
     before = person.answers_now()
     plan_for(person, A)
     gearmode.save_pvp(person.env, A, True)
-    analysis.save_state(person.env, A, {"schema": analysis.SCHEMA, "char": A, "findings": {}})
+    statefiles.save_state(person.env, A, {"schema": statefiles.SCHEMA, "char": A, "findings": {}})
     upload(person, A)
     got = stale(person)
     after = person.answers_now()

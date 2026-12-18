@@ -85,7 +85,7 @@ SCHEMA = 1
 LABELS = {"s": "seen in Forever", "c": "clue (unconfirmed)", "f": "Forever client", "k": "Classic data"}
 # A reputation source's standing is the client's ItemSparse RequiredReputationRank, which
 # counts from 0 (0 Hated .. 3 Neutral, 4 Friendly .. 7 Exalted); the game's own standing IDs
-# (GetFactionInfo, wowstats.gear.STANDING_IDS) count from 1. Read as 1-based, every vendor
+# (GetFactionInfo, wowstats.gear.tables.STANDING_IDS) count from 1. Read as 1-based, every vendor
 # item came out one standing low (Talisman of Arathor at Neutral, Wowhead: Friendly).
 STANDINGS = {3: "Neutral", 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted"}
 # (source kind, field) pairs no reader needs: wowstats.gear zones a quest forever-db lacks by its giver's map

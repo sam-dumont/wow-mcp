@@ -12,14 +12,18 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from wowstats import crafting, gear  # noqa: E402
+from wowstats import (
+    craftdata,
+    crafting,  # noqa: E402
+)
+from wowstats.gear import refdata as gearrefdata
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tables", type=Path)
     args = parser.parse_args()
-    spells = {s["spell"]: s for sources in gear.reference().data["sources"].values() for s in sources
+    spells = {s["spell"]: s for sources in gearrefdata.reference().data["sources"].values() for s in sources
               if s.get("kind") == "craft" and s.get("spell")}
     out = csv.writer(sys.stdout)
     out.writerow(("spell", "profession", "addon_method", "gear_skill", "pattern_skills", "verified_trainer_skill"))
@@ -32,8 +36,8 @@ def main():
         if src.get("skill") == int(m[2]):
             continue
         changed += 1
-        state = crafting.recipe_state(crafting.line_of(src["profession"]), int(m[1]), crafting.Who())
-        pats = crafting.reference()["patterns"]
+        state = crafting.recipe_state(craftdata.line_of(src["profession"]), int(m[1]), craftdata.Who())
+        pats = craftdata.reference()["patterns"]
         out.writerow((m[1], src["profession"], m[3] or "unknown", src.get("skill"),
                       "/".join(str(pats[str(i)][1]) for i in state["patterns"]), state.get("trainer_skill")))
     print(f"{checked} matched spells, {changed} differences", file=sys.stderr)

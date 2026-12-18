@@ -15,7 +15,7 @@ Four things, for every character (owner, 2026-11-18, after v0.2.0 showed
 4. the level snapshots: the gear (and the 3D look) at each past level.
 
 Plus each worn slot's BiS standing on the paperdoll (owner, 2026-11-23):
-the badge only, its rank, percent and label (wowstats.gear.standing_out),
+the badge only, its rank, percent and label (wowstats.gear.bis.standing_out),
 never the gear advice behind it (the upgrades, what to wear, where to get it).
 
 Plus one state under the equipment: whether it may be out of date
@@ -37,10 +37,10 @@ this list.
 
 from __future__ import annotations
 
-# Every item's badge (wowstats.gear.bis_badge): its share of BiS and the
+# Every item's badge (wowstats.gear.bis.bis_badge): its share of BiS and the
 # change from the worn one. /zogzog/ only: the public view has no advice,
 # only the worn slots' standing (STANDING).
-from wowstats.gear import BADGE
+from wowstats.gear.bis import BADGE
 
 SCALAR = (str, int, float, bool, type(None))
 
@@ -50,9 +50,9 @@ ITEM = {k: None for k in ("slot", "slot_name", "item_id", "name", "quality", "it
 # player. A bundle holds the cards of the items its own answers name.
 CARD = {**{k: None for k in ("id", "n", "q", "i", "b", "u", "s", "t", "ar", "sp", "dps", "rl", "il", "set", "de")},
         "w": [None], "g": [None]}
-# A worn slot's standing against BiS (wowstats.gear.standing_out), the
+# A worn slot's standing against BiS (wowstats.gear.bis.standing_out), the
 # doll's badge: public since 2026-11-23 (owner), numbers and the label only.
-# A negligible slot (wowstats.gear.mark_negligible) has no label, so no
+# A negligible slot (wowstats.gear.bis.mark_negligible) has no label, so no
 # badge; its line carries the advice's points and stays out.
 STANDING = {k: None for k in ("slot", "rank", "pct", "label", "badge", "tier")}
 # What the badges measure against and their colours (wowstats.gear
@@ -507,7 +507,7 @@ ZOGZOG: dict[str, dict] = {
         "scoring": {**_keys("mode", "label", "note", "source", "style"),
                     "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "source": _keys("name", "url", "text"),
-        # Whose weights the scores use (wowstats.gear.score_source).
+        # Whose weights the scores use (wowstats.gear.weights.score_source).
         "score_source": {**_keys("name", "url", "text"),
                          "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "spec": SPEC, "weights": {}, "talents": [{}],
@@ -516,7 +516,7 @@ ZOGZOG: dict[str, dict] = {
         "export": {**_keys("class", "spec", "mode", "setup", "setup_label", "name", "how", "flb", "pawn"),
                    "credit": _keys("name", "url", "text"), "notes": [None], "pawn_notes": [None]},
         # negligible: the slot's line when nothing for it matters much
-        # (wowstats.gear.mark_negligible), shown in place of BiS and percents.
+        # (wowstats.gear.bis.mark_negligible), shown in place of BiS and percents.
         "badges": {**_keys("title", "caption"), "legend": [_keys("tier", "label", "says")]},
         "slots": [{**_keys("slot", "slot_name", "negligible"),
                    "standing": _keys("rank", "pct", "label", "badge", "tier", "negligible"),
@@ -656,7 +656,7 @@ TIERS = {"public": public, "zogzog": zogzog}
 
 def worn_standing(advice: dict | None) -> list[dict]:
     """The worn slots' standing against BiS from a gear advice answer
-    (wowstats.gear.advise: slots[].standing), for the public doll's badges
+    (wowstats.gear.advice.advise: slots[].standing), for the public doll's badges
     (owner, 2026-11-23). Nothing else of the advice: the shape (STANDING)
     keeps the slot, rank, percent and label."""
     out = []

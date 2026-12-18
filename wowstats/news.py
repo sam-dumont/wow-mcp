@@ -41,6 +41,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 
 from wowstats import favor, forever
+from wowstats.kb import statements as kbstatements
 
 from . import classguide, kbcache, kbrows
 from .kb import api
@@ -638,7 +639,7 @@ def statement(sid: str) -> dict | None:
         for n in api.names("research/"):
             if not n.endswith(".json"):
                 continue
-            for s in kbrows.with_statements(classmeta._read(n)).get("statements") or []:
+            for s in kbstatements.with_statements(classmeta._read(n)).get("statements") or []:
                 if s.get("id"):
                     _index[s["id"]] = s
     return _index.get(sid)

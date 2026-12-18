@@ -19,11 +19,11 @@ from wowstats import (
     crafting,
     endgame,
     forever,
+    itemdata,
     questwork,
 )
 from wowstats.gear.refdata import _SIDE, Reference, _rule_value, _seen_words
 from wowstats.gear.tables import (
-    BASIS,
     DROP_EASY,
     DROP_HARD,
     DROP_SOME,
@@ -604,7 +604,7 @@ def _basis(s: dict) -> dict:
                 "basis": f"uncertain: Polestar's Codex names {codex['boss']} ({codex['from']}); "
                          "ForeverDB.net saw it from " + "; ".join(_seen_words({**x, "npc_name": x["boss"]}) for x in o),
                 "observed": o, **({"kills": s["kills"]} if s.get("kills") else {})}
-    out = {"via": "foreverdb", "label": s.get("label"), "basis": BASIS.get(s.get("label") or "")}
+    out = {"via": "foreverdb", "label": s.get("label"), "basis": itemdata.BASIS.get(s.get("label") or "")}
     if s.get("reviewed"):
         out["basis"] = "earlier ForeverDB.net sighting, independently corroborated"
     if s.get("kills"):

@@ -14,8 +14,7 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_lanes import demo  # noqa: F401 - the fixture
-from wowstats import analysis
-from wowstats.analysis import drive, routing, synthesis, verify
+from wowstats.analysis import drive, routing, statefiles, synthesis, verify
 from wowstats.mcp import tools
 
 
@@ -162,7 +161,7 @@ def test_a_focused_run_holds_its_lanes_keeps_the_others_findings_and_renders_the
          "uses": ["deaths"]},
         {"do": "Die 3 times less", "when": "now", "why": "typed", "uses": []}])
     assert done["accepted"] and done["retired"] == []
-    state = analysis.load_state(env, D.CHAR)
+    state = statefiles.load_state(env, D.CHAR)
     assert "purse-in" in state["findings"] and "lanes_run" not in state  # a focused run isn't the first whole one
     deaths = next(i for i in syn["plan_items"] if i["id"] == "deaths")
     assert done["prescription"][0]["why"] == f"{verify.fmt(deaths['value'], None)} deaths on record"

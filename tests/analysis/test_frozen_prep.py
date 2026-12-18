@@ -14,7 +14,8 @@ import pytest
 
 from tests.test_layer_pages import CHAR, seed_rows
 from wowstats import prebuilt
-from wowstats.analysis import TABLES, copies, duck, prep
+from wowstats.analysis import copies, duck, prep
+from wowstats.analysis.readable import TABLES
 from wowstats.stores import event_seconds
 
 KEY = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))

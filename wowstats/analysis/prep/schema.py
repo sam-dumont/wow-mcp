@@ -82,7 +82,7 @@ KINDS = {
 # or query_metric that reads one carries the `untrusted` note of the People
 # list's answers (drive.names_note), and the profile says so beside the values
 # it quotes; a finding whose evidence reads one says so wherever its text is
-# shown (wowstats.analysis.names_mark). A creature's or a damage source's
+# shown (wowstats.analysis.served.names_mark). A creature's or a damage source's
 # `name` counts: a pet's is its owner's choice.
 NAME_COLUMNS = {"fight_players": frozenset({"player", "kill_player"}),
                 "fight_creatures": frozenset({"kill_player", "name"}),

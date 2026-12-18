@@ -8,7 +8,7 @@ import demo3d
 import golden3d as g
 import roster
 
-from wowstats import gear
+from wowstats.gear import refdata as gearrefdata
 
 # Each race has its own proportions and skin. Additional blocks give the
 # Tauren its muzzle and horns, the Troll and Orc their tusks, the Skyborne wings.
@@ -77,7 +77,7 @@ def item_looks():
             iid = it["item_id"]
             if iid in g.ITEMS or iid in out:
                 continue
-            info = gear.reference().item(iid)
+            info = gearrefdata.reference().item(iid)
             if info["class"] == 2:
                 kind = by_weapon[info["subclass"]]
             else:

@@ -11,7 +11,14 @@ import pytest
 
 from tools.game_items import export as items_export
 from tools.level_weights import sim60
-from wowstats import gear, gearfit
+from wowstats import gearfit
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.mcp import tools as mcp_tools
 from wowstats.plan import estimate as E
 
@@ -23,7 +30,7 @@ MELEE = ("WARRIOR/arms", "WARRIOR/fury", "WARRIOR/protection", "PALADIN/retribut
 
 @pytest.fixture(scope="module")
 def ref():
-    return gear.reference()
+    return gearrefdata.reference()
 
 
 # ---------------------------------------------------------------- 657: expertise at 60
@@ -43,12 +50,12 @@ def test_the_simulator_weighs_expertise_for_every_melee_spec_with_its_standard_e
 
 
 def test_shoulders_of_glory_count_their_expertise_at_60(ref):
-    w = gear.weights_for(ref, "WARRIOR", "arms", "pve", 60)[0]
+    w = gearweights.weights_for(ref, "WARRIOR", "arms", "pve", 60)[0]
     assert w["expertise"] > 0
     glory = ref.item(273946)  # str 17, agi 11, expertise 9
     f = gearfit.fit(ref, glory, "WARRIOR", "arms", "set", 60, w, mode="pve")
     assert not f.get("wasted_stats"), f  # read "about half its stats do nothing" with expertise at 10 a point
-    assert gear.score_with(glory, w) > gear.score_with({**glory, "stats": {**glory["stats"], "expertise": 0}}, w)
+    assert gearweights.score_with(glory, w) > gearweights.score_with({**glory, "stats": {**glory["stats"], "expertise": 0}}, w)
 
 
 # ---------------------------------------------------------------- 658: a quartermaster's buy
@@ -78,7 +85,7 @@ def test_a_vendor_behind_an_unmet_standing_is_no_buy_today():
 def test_shadow_spell_power_is_built_for_an_affliction_warlock(ref):
     legs = ref.item(253943)  # int 6, Shadow damage 11, spi 4, sta 5
     def label(cls, key, level=23):
-        w = gearfit.spec_weights(ref, cls, key, gear.DEFAULT_MODE, level)
+        w = gearfit.spec_weights(ref, cls, key, geartables.DEFAULT_MODE, level)
         return gearfit.fit(ref, legs, cls, key, "set", level, w)["for_you"]
     assert label("WARLOCK", "affliction") == "yes"
     assert label("PRIEST", "shadow") == "yes"
@@ -99,9 +106,9 @@ def test_binding_comes_from_the_clients_bonding():
 
 
 def test_a_bind_on_equip_drop_names_the_auction_house_priced_or_not():
-    assert gear.tradeable({"bind": "equip"}) and not gear.tradeable({"bind": "pickup"}) and not gear.tradeable({})
+    assert gearsources.tradeable({"bind": "equip"}) and not gearsources.tradeable({"bind": "pickup"}) and not gearsources.tradeable({})
     drop = {"kind": "drop", "boss": "Zanzil Hunter", "zone": "Stranglethorn Vale", "auction": "unpriced"}
-    assert "auction house" in gear.source_text(drop)
+    assert "auction house" in gearbis.source_text(drop)
     u = {"name": "Bow", "item_id": 2825, "slot_name": "Ranged", "level": 34, "now": True, "gain": 5.0, "value": 5.0,
          "sources": [drop]}
     row = E.gear_options({"level": 34, "zone": None, "upgrades": [u]}, {}, [], {})[0]["options"][0]
@@ -112,10 +119,10 @@ def test_a_bind_on_equip_drop_names_the_auction_house_priced_or_not():
 
 
 def test_gear_rows_name_the_weapon_and_armour_type(ref):
-    assert gear.item_type(ref.item(6448)) == "dagger"  # Tail Spike
-    assert gear.item_type(ref.item(273946)) == "plate"
-    assert gear.item_type({"class": 4, "subclass": 0}) is None  # a ring
-    row = gear._item_out(ref, 6448, ref.item(6448))
+    assert gearrows.item_type(ref.item(6448)) == "dagger"  # Tail Spike
+    assert gearrows.item_type(ref.item(273946)) == "plate"
+    assert gearrows.item_type({"class": 4, "subclass": 0}) is None  # a ring
+    row = gearrows._item_out(ref, 6448, ref.item(6448))
     assert row["type"] == "dagger"
     assert mcp_tools._gear_item({**row, "sources": []})["type"] == "dagger"
 
@@ -126,10 +133,10 @@ def test_gear_rows_name_the_weapon_and_armour_type(ref):
 def test_craft_until_looks_at_later_crafts_only_in_the_full_list(ref):
     sheet = {"class": "PALADIN", "race": "Human", "faction": "Alliance", "spec": "Retribution", "items": [],
              "professions": [{"name": "Blacksmithing", "skill_id": 164, "rank": 300}]}
-    plain = gear.advise(ref, sheet, level=53, every=True)
-    wide = gear.advise(ref, sheet, level=53, every=True, craft_until=60)
+    plain = gearadvice.advise(ref, sheet, level=53, every=True)
+    wide = gearadvice.advise(ref, sheet, level=53, every=True, craft_until=60)
     late = [u for u in wide["upgrades_all"] if u.get("late")]
-    assert late and all(u["level"] > 53 + gear.SOON_LEVELS and not u["now"] for u in late)
+    assert late and all(u["level"] > 53 + geartables.SOON_LEVELS and not u["now"] for u in late)
     assert all(any(s["kind"] == "craft" for s in u["sources"]) for u in late)
     assert not any(u.get("late") for u in plain["upgrades_all"])
     assert not any(u.get("late") for u in wide["upgrades"])

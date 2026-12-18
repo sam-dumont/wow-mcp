@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from wowstats import (
     ahsource,
     classguide,
+    craftdata,
     crafting,
     forever,
     quests,
@@ -155,7 +156,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
               professions={str(p.get("name") or "").lower(): p.get("rank") for p in sheet.get("professions") or []
                            if p.get("name") and isinstance(p.get("rank"), (int, float))},
               skill_ranks={int(sid): int(p["rank"]) for p in sheet.get("professions") or []
-                          if (sid := _num(p.get("skill_id")) or crafting.line_of(p.get("name")))
+                          if (sid := _num(p.get("skill_id")) or craftdata.line_of(p.get("name")))
                           and isinstance(p.get("rank"), (int, float))},
               done=set(done or ()), zone=zone, recipes=recipe_lists(sheet.get("recipes")),
               reps=sheet.get("reps"), pvp_rank=sheet.get("pvp_rank"), pvp=bool(pvp), pvp_mode=mode == "pvp",
@@ -303,7 +304,7 @@ def _start(ref: Reference, sheet: dict, level, zone, done, spec, weights, mode, 
     # character, and the crafter's whole state.
     return _Run(ref=ref, cx=cx, zone=zone, held=held, market=market, holding=holding,
                 sale=(market or {}).get("items") or {}, money=(market or {}).get("money_copper"), crafter=crafter,
-                bind_on_pickup=crafting.reference().get("_bop", set()), who_pvp=who_pvp, pvp_off=pvp_off, memo=memo,
+                bind_on_pickup=craftdata.reference().get("_bop", set()), who_pvp=who_pvp, pvp_off=pvp_off, memo=memo,
                 wk=_who_key(ref, who) if on else "", wkey=_digest(cx.w) if on else "",
                 uk=(cx.cls, cx.level, who.side, tuple(sorted((who.skill_ranks or {}).items()))) if on else (),
                 ck=_digest(crafter) if on else "", wk_pvp=_who_key(ref, who_pvp) if on and pvp_off else "")

@@ -2,9 +2,9 @@
 2026-11-25): ForeverDB's formula counts on-use and procs as zero, so a
 levelling trinket scores 0-1 points and the best of almost nothing read
 "BiS", "empty → 100%" and "BiS, and within reach" (Lookie's Spyglass, a
-healer trinket, on a level 37 Shadow priest). Under gear.NEGLIGIBLE_SHARE of
+healer trinket, on a level 37 Shadow priest). Under geartables.NEGLIGIBLE_SHARE of
 the worn gear's score a slot shows one plain line instead, the same on every
-view, decided in one place (gear.mark_negligible). Real items at the real 1%:
+view, decided in one place (gearbis.mark_negligible). Real items at the real 1%:
 the test priest at 15 wears Lookie's Spyglass (1 spirit) and no helm, and
 the best helm in reach is Red Winter Hat (0.05 points). Our levelling
 weights price spirit, so the 6-spirit trinkets of the 20s and 30s matter
@@ -19,8 +19,10 @@ import pytest
 
 from tests import degraded as D
 from tests.test_gear import sheet
-from wowstats import gear, redact
+from wowstats import redact
+from wowstats.gear import advice as gearadvice
 from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
 from wowstats.mcp import tools
 
 LOOKIES_SPYGLASS = 273298  # healer trinket, worn in slot 13 by tests/test_gear.py's priest
@@ -32,13 +34,13 @@ TRINKET = "No trinket matters much at your level: +0.5 points at best."
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
 
 def advise(ref, level: int) -> dict:
-    return gear.advise(ref, sheet(), level=level, every=True, held={"bags": [], "bank": []})
+    return gearadvice.advise(ref, sheet(), level=level, every=True, held={"bags": [], "bank": []})
 
 
 def trinkets(a: dict) -> tuple[dict, dict]:
@@ -64,7 +66,7 @@ def test_level_15_slots_say_one_plain_line(ref):
     assert best["item_id"] == RED_WINTER_HAT and best["gain"] == 0.05
     assert (best["bis_pct"], best["bis_pct_worn"], best["delta_pct"], best["bis"]) == (None, None, None, None)
     assert best["negligible"] == HELM
-    assert gear.gain_words(best) == "+0.1 points, no helm matters much at your level"
+    assert gearbis.gain_words(best) == "+0.1 points, no helm matters much at your level"
     # Nothing in reach for the other trinket slot: nothing to say there.
     assert empty["negligible"] is None and empty["best"] is None
     # Rows scored elsewhere (dungeon loot) read the same flag.
@@ -89,7 +91,7 @@ def test_the_share_decides(ref):
         b = advise(ref, 15)
     helm = slot(b, 1)
     assert not helm["negligible"]
-    assert gear.gain_words(helm["best"]) == "empty → 100% on your head"
+    assert gearbis.gain_words(helm["best"]) == "empty → 100% on your head"
     assert helm["pick"]["says"] == "BiS, and within reach."
 
 
@@ -122,14 +124,14 @@ def test_trinkets_that_score_keep_their_badges(ref, level):
 
 
 def test_the_demo_has_nothing_negligible():
-    a = gear.advise_rows(D.rows_for("full", short=True))
+    a = gearadvice.advise_rows(D.rows_for("full", short=True))
     assert not [s["slot_name"] for s in a["slots"] if s["negligible"]]
     assert all(st.get("negligible") is None for st in a["bis_by_slot"].values())
 
 
 def test_the_mcp_marks_the_slot(ref):
-    real = gear.advise
-    with mock.patch.object(gear, "advise", lambda r, _s, level, **kw: real(r, sheet(), level=15, **kw)):
+    real = gearadvice.advise
+    with mock.patch.object(gearadvice, "advise", lambda r, _s, level, **kw: real(r, sheet(), level=15, **kw)):
         from tests.mcp import fakes
         from wowstats.mcp.store import Store
 
@@ -163,11 +165,11 @@ def test_zogzog_says_it_and_the_public_doll_shows_no_badge(ref):
 
 
 def test_the_page_says_the_same_item_line():
-    """web/app.js upShort/upText (under node) against gear.gain_words."""
+    """web/app.js upShort/upText (under node) against gearbis.gain_words."""
     from tests.test_bis_words_node import NODE, words
 
     if NODE is None:
         pytest.skip("node is not installed")
     u = {"slot_name": "Head", "slot": 1, "gain": 0.05, "bis_pct": None, "bis_pct_worn": None,
          "delta_pct": None, "negligible": HELM}
-    assert words([u]) == [("+0.1", gear.gain_words(u))]
+    assert words([u]) == [("+0.1", gearbis.gain_words(u))]

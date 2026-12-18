@@ -82,9 +82,10 @@ import mechanics  # noqa: E402
 import researchfacts  # noqa: E402
 
 import web  # noqa: E402
-from wowstats import kbrows, news  # noqa: E402
+from wowstats import news  # noqa: E402
 from wowstats.kb import api  # noqa: E402
 from wowstats.kb import schema as kbschema  # noqa: E402
+from wowstats.kb import statements as kbstatements
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = "watch.json"  # the watchers' state; `verified` is the re-verification's
@@ -251,9 +252,9 @@ def _day(v) -> date | None:
 
 
 def statements(tree: dict) -> dict[str, tuple[str, dict]]:
-    """{group id: (lane, the group as the guides read it)} over every lane (wowstats.kbrows.statements),
+    """{group id: (lane, the group as the guides read it)} over every lane (wowstats.kb.statements),
     expired ones too: what contradictions, digests and supersedes name."""
-    return {s["id"]: (lane, s) for lane, d in tree["lanes"].items() for s in kbrows.statements(d, date.min)}
+    return {s["id"]: (lane, s) for lane, d in tree["lanes"].items() for s in kbstatements.statements(d, date.min)}
 
 
 def open_rows(tree: dict) -> list[tuple[str, str, dict]]:

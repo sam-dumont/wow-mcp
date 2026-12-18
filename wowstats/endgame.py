@@ -34,7 +34,7 @@ import re
 import threading
 from collections import defaultdict
 
-from wowstats import forever, kbcache
+from wowstats import forever, itemdata, kbcache
 from wowstats.kb import facts as kbfacts
 
 KINDS = ("raid", "dungeon", "chain", "world-boss", "event")
@@ -143,9 +143,7 @@ def raid_places() -> set[str]:
         # and the client's Emerald Dream and Naxxramas maps carry areas named
         # after world zones (Feralas, Eastern Plaguelands), which aren't raids.
         names = {a["name"] for a in forever.instance_areas("raid").values() if a.get("name")}
-        from wowstats import gear
-
-        fdb = gear.sources_data() or {}
+        fdb = itemdata.sources_data() or {}
         names |= {i["name"] for i in (fdb.get("instances") or {}).values() if i.get("kind") == "raid" and i.get("name")}
         _cache["raids"] = names
     return _cache["raids"]
@@ -153,9 +151,7 @@ def raid_places() -> set[str]:
 
 def _raid_maps() -> set[int]:
     if "raid_maps" not in _cache:
-        from wowstats import gear
-
-        fdb = gear.sources_data() or {}
+        fdb = itemdata.sources_data() or {}
         maps = {int(k) for k, i in (fdb.get("instances") or {}).items() if i.get("kind") == "raid" and k.isdigit()}
         maps |= {int(a["map"]) for a in (forever.data().get("areas") or {}).values()
                  if a.get("instance") == "raid" and a.get("map") is not None}

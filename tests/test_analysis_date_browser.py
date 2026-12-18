@@ -2,7 +2,7 @@
 WebKit): it says when the analysis ran and who ran it, the player's model
 or the server's (owner, 2026-11-21). The demo character on
 tests/degraded.py's VictoriaLogs stand-in; the analysis answer is a fixed
-one (wowstats.analysis.answer's shape).
+one (wowstats.analysis.served.answer's shape).
 
 Needs the `browser` group."""
 
@@ -17,8 +17,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import show  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 
 RUNS = {"server": "2026-11-19T21:05:00+00:00", "client": "2026-11-20T08:30:00+00:00"}
 
@@ -51,18 +51,18 @@ def _analysis(kind: str) -> dict:
 
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
-    from wowstats import analysis
+    from wowstats.analysis import served
 
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
     vl = D.VL(D.rows_for("full"))
     tmp = tmp_path_factory.mktemp("asof")
     kind = {"v": "server"}
-    mp.setattr(analysis, "answer", lambda env, name, tier, **kwargs: kind.get("answer") or _analysis(kind["v"]))
+    mp.setattr(served, "answer", lambda env, name, tier, **kwargs: kind.get("answer") or _analysis(kind["v"]))
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
            "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c")}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)
@@ -71,7 +71,7 @@ def site(tmp_path_factory):
     srv.shutdown()
     srv.server_close()
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 

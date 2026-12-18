@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import wowstats.mcp.common as C
 from wowstats import alt as A
-from wowstats import crafting, farm, options, profcaps
-from wowstats import gear as G
+from wowstats import craftdata, crafting, farm, options, profcaps
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import tables as geartables
 from wowstats.mcp.geartools import _gear_item
 from wowstats.mcp.proftools import _mats_out, _route_out, _target, _trainers
 from wowstats.options import horizon
@@ -73,15 +76,15 @@ def professions(a: A.Alt, block: dict, args: dict) -> dict:
                                                               C.offset_arg(args), C.limit_arg(args, 3, 25),
                                                               a.faction)})
             continue
-        if line not in crafting.NAMES:
+        if line not in craftdata.NAMES:
             row["route"] = "a gathering profession: no craft route (farm: true lists where reagents drop)"
             out.append(row)
             continue
         start = rank or 1
         target = _target(line, start, reach, args.get("target"))
         if target > start:
-            who = crafting.Who(ranks={line: start}, caps={line: reach}, known={line: set()} if rank is None else {},
-                               side=a.faction)
+            who = craftdata.Who(ranks={line: start}, caps={line: reach}, known={line: set()} if rank is None else {},
+                                side=a.faction)
             led = crafting.Ledger(who)
             rt = crafting.cheapest_route(line, start, target, who, led)
             rows = led.rows()
@@ -137,11 +140,12 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
 
 
 def gear(a: A.Alt, block: dict, args: dict) -> dict:
-    sheet = G.sheet({"class": a.cls, "race": a.race, "faction": a.faction}, {})
+    sheet = gearsheets.sheet({"class": a.cls, "race": a.race, "faction": a.faction}, {})
     try:
-        adv = G.advise(G.reference(), sheet, level=a.level, spec=args.get("spec") or None,
-                       limit=C.limit_arg(args, 10, 40), mode=args.get("mode") or None, pvp=C.truthy(args.get("pvp")))
-    except G.GearError as e:
+        adv = gearadvice.advise(gearrefdata.reference(), sheet, level=a.level, spec=args.get("spec") or None,
+                                limit=C.limit_arg(args, 10, 40), mode=args.get("mode") or None,
+                                pvp=C.truthy(args.get("pvp")))
+    except geartables.GearError as e:
         raise C.ToolError(str(e)) from None
     sp = adv["spec"]
     return {"level": adv["level"], "class": adv["class"], "spec": sp["label"], "spec_from": sp.get("why"),

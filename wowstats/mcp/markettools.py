@@ -18,6 +18,8 @@ from wowstats import (
     eventstore,
     holdings,
 )
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import worn as gearworn
 from wowstats.mcp.chartools import local_range
 from wowstats.mcp.common import Ctx, ToolError, cf, item_terms, limit_arg, offset_arg, one_row, page_info
 from wowstats.mcp.geartools import t_gear
@@ -26,7 +28,6 @@ from wowstats.plan.facts import card_lookup
 from wowstats.stores import opt_num
 
 from .. import ahsource, forever, storemodels
-from .. import gear as gearmod
 from ..crafting import AH_RATES
 from ..stores import public_error as stores_public_error
 from .store import SourceError, iso, parse_t
@@ -386,8 +387,8 @@ COUNTS_UNLOCK = ("Counts come with a newer shipper: it updates itself within 2 h
 def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: datetime | None = None,
                      offset: int = 0, valued: dict | None = None, sort: str = "name",
                      group: str | None = None) -> dict:
-    """The inventory tool's answer from gear.newest_bags' read: one row per
-    item (gear.held_items) matching `want` (part of a name, or an id), when
+    """The inventory tool's answer from gearsheets.newest_bags' read: one row per
+    item (gearsheets.held_items) matching `want` (part of a name, or an id), when
     each container was read, and what to do when the counts or the bank are
     missing or old. `sort` "value": the worthiest first; `group`: only that
     worth group (sell, material, upgrade, keep), with its total (#710)."""
@@ -399,10 +400,10 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
         return {**page_info(offset, 0, None), "items": [], "total_items": None,
                 "counts_known": False, "bags_at": None, "bank_at": None,
                 "note": "no bags read yet (feed wow-bags, from Altoholic or Syndicator): unknown, not 0",
-                "unlock": gearmod.SHEET_UNLOCK}
+                "unlock": gearworn.SHEET_UNLOCK}
     want = (want or "").strip().lower()
     terms = item_terms(want)
-    rows = [r for r in gearmod.held_items(held)
+    rows = [r for r in gearsheets.held_items(held)
             if (want == str(r["item_id"]) if want.isdecimal() else all(w in (r["name"] or "").casefold()
                                                                        for w in terms))]
     rows.sort(key=lambda r: ((r["name"] or "").casefold() != want, (r["name"] or "~").casefold(), r["item_id"]))
@@ -488,11 +489,11 @@ def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> 
     fights, the whole market): on a real account that was 59 s of a cold inventory and 5.6 s of a warm one,
     the market's latest prices over 250k scan rows for 74 items (2026-12-07)."""
     read = one_row(ctx.store)
-    held = held if held is not None else gearmod.newest_bags(gearmod.held_rows(read, cf(char)))
+    held = held if held is not None else gearsheets.newest_bags(gearsheets.held_rows(read, cf(char)))
     if not held:
         return None
-    row = gearmod.pick_sheet(gearmod.sheet_rows(read, cf(char))) or {}
-    sheet = gearmod.sheet(row) if row else {}
+    row = gearsheets.pick_sheet(gearsheets.sheet_rows(read, cf(char))) or {}
+    sheet = gearsheets.sheet(row) if row else {}
     ids = set(held.get("bags") or ()) | set(held.get("bank") or ())
     ids = sorted(ids | holdings.cooldown_outputs(ids))
     days = max(ahsource.HISTORY_DAYS, ahsource.WINDOW_DAYS)
@@ -510,9 +511,9 @@ INVENTORY_GROUPS = ("sell", "material", "upgrade", "keep")
 
 def t_inventory(ctx: Ctx, args: dict) -> dict:
     """What the character holds: the bags and the bank in force (wow-bags,
-    gear.held_rows), with counts from a shipper that sends them."""
+    gearsheets.held_rows), with counts from a shipper that sends them."""
     char = R.resolve_char(ctx, args)
-    held = gearmod.newest_bags(gearmod.held_rows(one_row(ctx.store), cf(char)))
+    held = gearsheets.newest_bags(gearsheets.held_rows(one_row(ctx.store), cf(char)))
     try:
         valued = held_valued(ctx, char, held=held) if held else None
     except SourceError:

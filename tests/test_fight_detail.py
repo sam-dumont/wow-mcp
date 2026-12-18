@@ -968,8 +968,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     the prep with a name in it is declared (prep.NAME_COLUMNS): a new one
     fails here until it is, and a declared one read without the note
     fails here too."""
-    import wowstats.analysis as analysis
-    from wowstats.analysis import drive
+    from wowstats.analysis import drive, readable, runner, served
     from wowstats.mcp import tools
 
     stored, bad = ingest.parse(json.dumps(named_fight()).encode(), datetime(2026, 11, 20, tzinfo=UTC))
@@ -984,11 +983,11 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     holds = {(t, c[1]) for t in tables for c in db.execute(f'PRAGMA table_info("{t}")')
              if any(names_in(v) for (v,) in db.execute(f'SELECT "{c[1]}" FROM "{t}"'))}
     assert holds == {(t, c) for t, cols in prep.NAME_COLUMNS.items() for c in cols}
-    assert set(prep.NAME_COLUMNS) <= set(analysis.TABLES)
+    assert set(prep.NAME_COLUMNS) <= set(readable.TABLES)
     assert (tools.OUTSIDER_FIELD, tools.OUTSIDER_NOTE) == ("untrusted", prep.NAMES_NOTE)
 
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-    monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
+    monkeypatch.setattr(runner, "other_players", lambda store, stream, char: set())
     drive._WS.clear()
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "DEFAULT_CHAR": CHAR, "VL_URL": "http://vl.invalid",
            "KB_GAME_TABLES": "off"}
@@ -1023,7 +1022,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     assert drive.names_note({"sem_people"}) == {"untrusted": prep.NAMES_NOTE} and drive.names_note({"fights"}) == {}
     monkeypatch.undo()
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-    monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
+    monkeypatch.setattr(runner, "other_players", lambda store, stream, char: set())
     # A finding's text is rendered from its row: one that reads a table with
     # names carries the note wherever the text is shown (the answer of
     # propose_finding, play_analysis, the judge's listing), one that doesn't
@@ -1039,10 +1038,10 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
                         "next_step": "Type /combatlog at the next login"}}
     kept = drive.propose(env, CHAR, plain)
     assert kept["stored"] and "untrusted" not in kept
-    assert "untrusted" not in analysis.answer(env, CHAR) and "untrusted" not in drive.brief(env, CHAR, "synthesis")
+    assert "untrusted" not in served.answer(env, CHAR) and "untrusted" not in drive.brief(env, CHAR, "synthesis")
     kept = drive.propose(env, CHAR, named)
     assert kept["stored"] and next(iter(kept)) == "untrusted" and "Helper-Alpha" in kept["finding"]["text"]
-    shown = analysis.answer(env, CHAR)  # what play_analysis returns
+    shown = served.answer(env, CHAR)  # what play_analysis returns
     assert next(iter(shown)) == "untrusted" and shown["untrusted"] == prep.NAMES_NOTE
     by = {f["key"]: f for f in shown["findings"]}
     assert next(iter(by["beside-a-player"])) == "untrusted" and "Helper-Alpha" in by["beside-a-player"]["text"]
@@ -1053,8 +1052,8 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
         out = drive.submit(env, CHAR, "lane", {"lane": out["next"]["lane"], "read": "r", "findings": []})
     assert next(iter(drive.brief(env, CHAR, "synthesis")["synthesis"])) == "untrusted"
     # Through a metric of a model on such a table, the same.
-    assert analysis.names_mark({"metric_query": {"metrics": ["players_met"]}}) == {"untrusted": prep.NAMES_NOTE}
-    assert analysis.names_mark({"metric_query": {"metrics": ["xp_gained"]}}) == {}
+    assert served.names_mark({"metric_query": {"metrics": ["players_met"]}}) == {"untrusted": prep.NAMES_NOTE}
+    assert served.names_mark({"metric_query": {"metrics": ["xp_gained"]}}) == {}
     drive._WS.clear()
 
 

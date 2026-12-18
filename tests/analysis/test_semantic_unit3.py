@@ -21,8 +21,9 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_prep_slice import CHAR, Rec
-from wowstats import analysis, route
-from wowstats.analysis import TABLES, definitions, prep, semantic
+from wowstats import route
+from wowstats.analysis import definitions, prep, runner, semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.kb import rules as kbrules
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
@@ -41,7 +42,7 @@ NEW_SQL = ("sem_dings", "sem_revives", "sem_zone_levels", "sem_offers", "sem_que
 
 
 def _built(rows, char=D.CHAR, **kw):
-    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=analysis.advice_for(rows, char, {}), **kw)
+    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=runner.advice_for(rows, char, {}), **kw)
     layer, ro = semantic.local(db)
 
     def ask(**q):

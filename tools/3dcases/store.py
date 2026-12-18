@@ -34,7 +34,7 @@ DEFAULT_STORE = Path(os.environ.get("WOW_3D_CASES") or Path.home() / "wow-3d-cas
 MAX_AGE_DAYS = 30
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-# Battle.net's slot types -> inventory slots (wowstats.gear.BNET_SLOTS plus
+# Battle.net's slot types -> inventory slots (wowstats.gear.worn.BNET_SLOTS plus
 # the two it doesn't score: the shirt and the tabard show on the model).
 SLOTS = {"head": 1, "neck": 2, "shoulder": 3, "shirt": 4, "chest": 5, "waist": 6, "legs": 7, "feet": 8,
          "wrist": 9, "hands": 10, "finger_1": 11, "finger_2": 12, "trinket_1": 13, "trinket_2": 14,

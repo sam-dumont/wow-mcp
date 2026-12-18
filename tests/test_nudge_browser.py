@@ -22,8 +22,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled, show  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 
 H = 3600
 
@@ -46,7 +46,7 @@ def site(tmp_path_factory):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
            "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c")}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)
@@ -55,7 +55,7 @@ def site(tmp_path_factory):
     srv.shutdown()
     srv.server_close()
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 

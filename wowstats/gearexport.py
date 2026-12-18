@@ -18,7 +18,7 @@ profile. Pawn carries one scale for the requested level.
 Units. On Forever the gear's hit, crit, expertise, dodge, parry and block
 are flat "+X%" lines. ForeverDB weighs them per point of rating and scores a
 1% line as 10 hit, 14 crit, 10 expertise, 12 dodge, 15 parry or 5 block
-rating (wowstats.gear.PCT_RATING); the addon weighs the line per 1%. So its
+rating (wowstats.gear.tables.PCT_RATING); the addon weighs the line per 1%. So its
 weight is ours times that rating. Item stats map one to one otherwise:
 ForeverDB's "+X damage and healing" (dmgheal) is the addon's spell power
 (splpwr), its spell damage only (sp) the addon's spldmg, healing only
@@ -29,18 +29,20 @@ hunters shoot bows and guns with a weight; only casters shoot wands).
 
 tests/test_gearexport.py checks every ForeverDB key has an entry here and
 that the addon's sum over the exported weights ranks real items as
-wowstats.gear.score_with does.
+wowstats.gear.weights.score_with does.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wowstats import gear, levelweights
+from wowstats import levelweights
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 FORMATS = ("pawn", "flb")
 MAX_LEVEL = 60
-CREDIT = gear.CREDIT
+CREDIT = geartables.CREDIT
 
 # The addon's weapon setups, by the names its strings carry.
 SETUPS = {"twohand": "Two-hander", "dualwield": "Dual wield", "shield": "One-hander and shield",
@@ -120,7 +122,8 @@ MAPPING: dict[str, Map] = {
     "dmgheal": Map((("splpwr", 1),), (("SpellPower", 1),),
                    "+X damage and healing is the addon's splpwr; in Pawn, SpellPower = ours - sp - heal"),
     **{k: _same(f, p, why="school damage on top of spell power") for k, (f, p) in SCHOOLS.items()},
-    "dps": Map((("dps", 1), ("ohDps", gear.OFFHAND_DPS)), (("MeleeDps", 1), ("OffHandDps", gear.OFFHAND_DPS - 1)),
+    "dps": Map((("dps", 1), ("ohDps", geartables.OFFHAND_DPS)),
+               (("MeleeDps", 1), ("OffHandDps", geartables.OFFHAND_DPS - 1)),
                "melee weapon DPS, the off hand's at half; a hunter's goes on ranged weapons (rangedDps / RangedDps)"),
     "wand": Map((("rangedDps", 1),), (("RangedDps", 1),),
                 "a wand's DPS: the ranged weapon DPS of a class that shoots only wands"),
@@ -168,7 +171,7 @@ def _fmt(v: float) -> str:
 
 def bracket_weights(cls: str, spec: str, mode: str, level: int | None) -> dict:
     level = 60 if level is None else level
-    profile = levelweights.profile(cls, spec, level, gear.mode_at_level(mode, level))
+    profile = levelweights.profile(cls, spec, level, gearweights.mode_at_level(mode, level))
     if not profile:
         raise ExportError(f"no gear weights for {cls} {spec}")
     weights = dict(profile["weights"])
@@ -235,13 +238,13 @@ def default_setup(cls: str, spec: str) -> str:
 
 def profile_name(mode: str) -> str:
     """Profile label for the addon import dialog."""
-    return f"wow-stats {gear.MODES[mode]}"
+    return f"wow-stats {geartables.MODES[mode]}"
 
 
 def flb_string(cls: str, spec: str, mode: str, setup: str | None = None) -> str:
     """Every bracket (`upTo:key=value,...`, separated by "/"): the addon
     picks the one for the character's level as it levels."""
-    mode = gear.mode_key(mode)
+    mode = gearweights.mode_key(mode)
     setup = setup or default_setup(cls, spec)
     if setup not in SETUPS:
         raise ExportError("setup is " + ", ".join(SETUPS))
@@ -254,7 +257,7 @@ def flb_string(cls: str, spec: str, mode: str, setup: str | None = None) -> str:
 
 def pawn_string(cls: str, spec: str, mode: str, level: int | None = None) -> str:
     """One scale (Pawn has no levels): the weights for `level`."""
-    mode = gear.mode_key(mode)
+    mode = gearweights.mode_key(mode)
     _flb, pawn, _notes = addon_weights(cls, spec, mode, bracket_weights(cls, spec, mode, level or MAX_LEVEL))
     head = [f"Class={cls[:1]}{cls[1:].lower()}"]
     if PAWN_SPECS.get(cls, {}).get(spec):
@@ -268,7 +271,7 @@ def export(cls: str, spec: str, mode: str, fmt: str | None = None, setup: str | 
     """Both strings (or the one `fmt` names) for the spec and mode, with what
     each loses and where to paste it."""
     cls = str(cls or "").upper()
-    mode = gear.mode_key(mode)
+    mode = gearweights.mode_key(mode)
     setup = setup or default_setup(cls, spec)
     _flb, _pawn, notes = addon_weights(cls, spec, mode)
     out = {"class": cls, "spec": spec, "mode": mode, "setup": setup, "setup_label": SETUPS.get(setup, setup),

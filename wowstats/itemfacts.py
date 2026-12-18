@@ -329,7 +329,7 @@ class Facts:
         return None if avg is None else avg / (f["speed"] / 1000)
 
     def info(self, item_id) -> dict | None:
-        """The item as Polestar's gear data shapes one (gear.Reference.item):
+        """The item as Polestar's gear data shapes one (gearrefdata.Reference.item):
         what wowstats.gearfit reads. None when it isn't here."""
         f = self.get(item_id)
         if f is None:
@@ -513,9 +513,9 @@ def default_dir(env: dict) -> Path:
 def has_reference(item_id: int) -> bool:
     """The bundled gear data has the item (and its stats, from the game's
     own tables): it wins."""
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     return bool(ref.available and (ref.data.get("items") or {}).get(str(item_id)))
 
 

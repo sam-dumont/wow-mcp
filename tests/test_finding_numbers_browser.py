@@ -3,7 +3,7 @@
 types a number nothing binds is held (its marker in the player's words, the
 reasons on hover, its action waiting), a finding rechecked says when it was, and the section says how the nightly recheck
 works (external review, 2026-11-22). The state goes through the real
-wowstats.analysis.answer, migration included.
+wowstats.analysis.served.answer, migration included.
 
 Needs the `browser` group."""
 
@@ -18,9 +18,9 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import show  # noqa: E402
-from wowstats import analysis, ui  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
-from wowstats.analysis import verify  # noqa: E402
+from wowstats import ui  # noqa: E402
+from wowstats.analysis import served, statefiles, verify  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 
 
 def _state() -> dict:
@@ -31,7 +31,7 @@ def _state() -> dict:
             "first_seen": checked, "title_template": "Deaths", "title": "Deaths"}
     act = {"do": "Rest before each pull in the Wetlands", "where": "Wetlands", "blocked_by": "",
            "next_step": "Sit down after every fight"}
-    return {"schema": analysis.SCHEMA, "char": D.CHAR, "nudges": [], "patterns": [],
+    return {"schema": statefiles.SCHEMA, "char": D.CHAR, "nudges": [], "patterns": [],
             "runs": [{"at": checked, "kind": "client", "new": 2}],
             "findings": {
                 "typed": {**base, "key": "typed", "text": "You died 3 times.", "claim_template": "You died 3 times.",
@@ -55,8 +55,8 @@ def url(tmp_path_factory):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
            "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c")}
-    analysis.save_state(env, D.CHAR, _state())
-    planmod._CACHE.clear()
+    statefiles.save_state(env, D.CHAR, _state())
+    planner._CACHE.clear()
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)
@@ -65,7 +65,7 @@ def url(tmp_path_factory):
     srv.shutdown()
     srv.server_close()
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -88,22 +88,22 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
         pg.goto(url)
         show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
-        # The finding still judged is a to-do; the held ones wait apart (analysis.rank).
+        # The finding still judged is a to-do; the held ones wait apart (keeping.rank).
         bound = pg.locator("#analysis ol.todos:not(.held) > li").first.inner_text()
         held = pg.locator("#analysis ol.held > li")
         assert held.count() == 2
         typed = held.filter(has_text="You died 3 times.")
         # A held finding says so in the player's words; the reasons are the marker's hover, its action waits.
-        assert analysis.HELD in typed.inner_text() and "Sit down" not in typed.inner_text()
+        assert served.HELD in typed.inner_text() and "Sit down" not in typed.inner_text()
         assert "Sit down after every fight" in bound and "You died 5 times." in bound
         assert typed.locator(".ftitle .tag").get_attribute("title") == f"{verify.UNBOUND_WHY} (3)"
         assert pg.locator("#analysis h3", has_text="On hold until the next analysis").count() == 1
         # The live finding of 2026-12-01: its title and the marker are two elements, a space between.
         old = held.filter(has_text="Level 28 ran furthest").locator(".ftitle")
         assert old.locator(".fname").inner_text() == "Level 28 ran furthest over plan, with little fighting"
-        assert old.locator(".tag").inner_text() == analysis.HELD
+        assert old.locator(".tag").inner_text() == served.HELD
         # A space between them in the text (copied, read aloud); WebKit's innerText drops it beside an inline-block.
-        assert old.text_content().startswith("Level 28 ran furthest over plan, with little fighting " + analysis.HELD)
+        assert old.text_content().startswith("Level 28 ran furthest over plan, with little fighting " + served.HELD)
         shown = pg.locator("#analysis").inner_text()
         assert "prep version" not in shown and "->" not in shown and "forever_db" not in shown
         # Only the finding rechecked says it was: a held one isn't.

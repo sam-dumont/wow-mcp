@@ -14,7 +14,8 @@ import warnings
 
 import pytest
 
-from wowstats.analysis import TABLES, duck, prep, semantic
+from wowstats.analysis import duck, prep, semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.analysis.sql import QueryError
 from wowstats.mcp import tools
 

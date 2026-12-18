@@ -17,6 +17,7 @@ from wowstats import (
     crafting,
     forever,
     gearsets,
+    itemdata,
     itemeffects,
     levelweights,
     questwork,
@@ -29,12 +30,7 @@ _HERE = Path(__file__).resolve().parent  # wowstats/gear: its parent is wowstats
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
 BUNDLED = (_HERE.parent / "data" / "gear-reference.json", _HERE.parents[1] / "data" / "gear-reference.json")
 WEIGHTS_FILES = (_HERE.parent / "data" / "foreverdb-weights.json", _HERE.parents[1] / "data" / "foreverdb-weights.json")
-ITEMS_FILES = (_HERE.parent / "data" / "game-items.json", _HERE.parents[1] / "data" / "game-items.json")
 SETS_FILES = (_HERE.parent / "data" / "item-sets.json", _HERE.parents[1] / "data" / "item-sets.json")
-# Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution
-# term): tools/foreverdb_sources/export.py, docs/gear-reference.md.
-SOURCES_FILES = (_HERE.parent / "data" / "foreverdb" / "item-sources.json",
-                 _HERE.parents[1] / "data" / "foreverdb" / "item-sources.json")
 
 
 @dataclass
@@ -101,7 +97,7 @@ def reference() -> Reference:
                     ref = Reference(False, "no gear scoring profiles (data/level-weights.json) in this install")
                     break
                 fdb = _read_weights(sets_only=True) or {}  # Optional item-set facts.
-                game = game_items()
+                game = itemdata.game_items()
                 if game is None:
                     ref = Reference(False, "no item data file (data/game-items.json) in this install")
                     break
@@ -166,7 +162,7 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
     def live(ss: list[dict]) -> list[dict]:
         return [s for s in ss if s.get("quest") not in unavailable]
 
-    fdb_items, fdb_meta = foreverdb_sources(items, quests, gear_quests, sources_data(), npc_zone)
+    fdb_items, fdb_meta = foreverdb_sources(items, quests, gear_quests, itemdata.sources_data(), npc_zone)
     fdb_items = {iid: kept for iid, ss in fdb_items.items() if (kept := live(ss))}
     sources = dict(fdb_items)
     for iid, ss in (polestar.get("sources") or {}).items():
@@ -420,7 +416,6 @@ def _vendor_side(srcs: list[dict]) -> str | None:
     return next(iter(sides)) if len(sides) == 1 else None
 
 
-_SOURCES: list = []
 _CODEX: list = []
 CODEX_FILES = (_HERE.parent / "data" / "codex-drops.json", _HERE.parents[1] / "data" / "codex-drops.json")
 # The two-sided 95% normal quantile: a Codex rate outside the Wilson interval
@@ -542,24 +537,8 @@ def codex_over(iid: str, raw: list[dict]) -> list[dict]:
     return out
 
 
-def sources_data() -> dict | None:
-    """data/foreverdb/item-sources.json (tools/foreverdb_sources/), read once."""
-    with _WLOCK:
-        if not _SOURCES:
-            got = None
-            for p in SOURCES_FILES:
-                try:
-                    d = json.loads(p.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(d, dict) and d.get("schema") == 1 and d.get("items"):
-                    got = d
-                    break
-            _SOURCES.append(got)
-        return _SOURCES[0]
 
 
-_GAME: list = []
 _SETS: list = []
 
 
@@ -587,21 +566,6 @@ def fdb_share(share: dict) -> dict:
     return {k: round(v * per.get(k, 1), 4) for k, v in share.items()}
 
 
-def game_items() -> dict | None:
-    """data/game-items.json (tools/game_items/export.py), read once."""
-    with _WLOCK:
-        if not _GAME:
-            got = None
-            for p in ITEMS_FILES:
-                try:
-                    d = json.loads(p.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(d, dict) and d.get("schema") == 1 and d.get("items"):
-                    got = d
-                    break
-            _GAME.append(got)
-        return _GAME[0]
 
 
 def _read_weights(*, sets_only: bool) -> dict | None:

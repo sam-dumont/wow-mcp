@@ -9,13 +9,17 @@ from __future__ import annotations
 from tests.test_advice_truth import advise, caster
 from tests.test_ahsource import market, sale
 from tests.test_obtainability import EARTHEN_ROD, EASY_CHEST, NECROTIC_WAND, RARE_CHEST, two_chests
-from wowstats import gear
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import rows as gearrows
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.mcp import tools as T
 
 
 def chest(level, mkt=None, mode=None):
     ref = two_chests()
-    a = gear.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []}, market=mkt)
+    a = gearadvice.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []}, market=mkt)
     return next(s for s in a["slots"] if s["slot_name"] == "Chest")
 
 
@@ -26,7 +30,7 @@ def test_same_item_shows_once():
     for s in same:
         assert s["bis"]["item_id"] == s["best"]["item_id"]
         assert s["pick"]["behind_bis_pct"] == 0
-        if gear.needs_partner(s["best"]):
+        if gearrows.needs_partner(s["best"]):
             assert not s["pick"]["within_reach"] and s["best"]["with"]["name"] in s["pick"]["says"]
             continue
         assert s["pick"]["reasons"] == []
@@ -40,9 +44,9 @@ def test_hard_bis_against_easy_pick():
     s = chest(59)
     b, p = s["bis"], s["pick"]
     assert b["item_id"] == RARE_CHEST and b["effort"] == "long shot"
-    assert gear.odds(b) == {"chance_pct": 0.03, "runs": 3333}
+    assert gearbis.odds(b) == {"chance_pct": 0.03, "runs": 3333}
     assert s["best"]["item_id"] == EASY_CHEST and p["item_id"] == EASY_CHEST and not p["same"]
-    assert p["behind_bis_pct"] == gear.behind_pct(b["score"], s["best"]["score"]) and 0 < p["behind_bis_pct"] < 10
+    assert p["behind_bis_pct"] == gearweights.behind_pct(b["score"], s["best"]["score"]) and 0 < p["behind_bis_pct"] < 10
     assert p["reasons"][0] == "easy where BiS is a long shot (about 3,333 runs)"
     assert p["says"] == f"{p['behind_bis_pct']}% behind BiS: easy where BiS is a long shot (about 3,333 runs)."
 
@@ -91,7 +95,7 @@ def test_worn_bis_has_no_pick():
     for s in a["slots"]:
         if s["bis"] and s["bis"].get("worn"):
             assert s["pick"] is None and s["bis"]["item_id"] == s["current"]["item_id"]
-        if s["slot"] == gear.OFF:
+        if s["slot"] == geartables.OFF:
             assert s["bis"] is None and s["pick"] is None
 
 
@@ -116,7 +120,7 @@ def test_gear_nobody_says_where_to_get_is_never_bis():
 def test_the_overview_names_the_bis_beside_the_pick():
     from wowstats import insights
 
-    a = gear.advise(two_chests(), caster(), level=59, every=True, held={"bags": [], "bank": []})
+    a = gearadvice.advise(two_chests(), caster(), level=59, every=True, held={"bags": [], "bank": []})
     u = next(x for x in a["upgrades"] if x["item_id"] == EASY_CHEST)
     assert insights._bis_text(a, u) == " BiS: Alanna's Embrace, a long shot (about 3,333 runs)."
     rare = {**u, "item_id": RARE_CHEST}

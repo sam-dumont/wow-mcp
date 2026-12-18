@@ -17,7 +17,8 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import analysis, redact, ui
+from wowstats import redact, ui
+from wowstats.analysis import runner, statefiles
 from wowstats.settings import settings_from_env
 from wowstats.stores import IncompleteRead
 
@@ -69,19 +70,19 @@ def test_one_characters_store_failure_leaves_the_others_rechecked(monkeypatch, t
         if char == "Bbb-Realm":
             raise IncompleteRead({"2026-11-18T09:00:00Z": 600}, 500)
 
-    monkeypatch.setattr(analysis, "characters", lambda env: list(chars))
-    monkeypatch.setattr(analysis, "run", run)
+    monkeypatch.setattr(statefiles, "characters", lambda env: list(chars))
+    monkeypatch.setattr(runner, "run", run)
     failed: list[str] = []
-    done = analysis.run_all({"ANALYSIS_STATE_DIR": str(tmp_path)}, failed=failed)
+    done = runner.run_all({"ANALYSIS_STATE_DIR": str(tmp_path)}, failed=failed)
     assert seen == chars
     assert done == ["Aaa-Realm", "Ccc-Realm"] and failed == ["Bbb-Realm"]
     assert "Bbb-Realm: not rechecked" in capsys.readouterr().err
     # The command says so too: the schedule records a failed night.
-    monkeypatch.setattr(analysis, "run_all", lambda env=None, failed=None: failed.append("Bbb-Realm") or [])
-    assert analysis.main([]) == 1
+    monkeypatch.setattr(runner, "run_all", lambda env=None, failed=None: failed.append("Bbb-Realm") or [])
+    assert runner.main([]) == 1
 
 
 def test_the_analysis_scores_gear_for_the_pages_weights():
     env = {"WEIGHTS": "Nibbet-Gearholt:holy, Other-Realm:shadow"}
     page = settings_from_env(env).weights
-    assert page and all(analysis.weights_for(env, c) == page.get(c) for c in [*page, "Nobody-Here"])
+    assert page and all(runner.weights_for(env, c) == page.get(c) for c in [*page, "Nobody-Here"])

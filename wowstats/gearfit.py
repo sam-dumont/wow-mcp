@@ -7,7 +7,7 @@ your class/role' or 'this is maybe not the best for you'"):
 - armour: the types the class can wear and the best one at its level
   (gear PROFICIENCY: mail at 40 for hunters and shamans, plate at 40 for
   warriors and paladins);
-- weapons: the types it can train (gear.usability already says);
+- weapons: the types it can train (gearweights.usability already says);
 - stats, at two levels (owner, 2026-11-20):
   1. against the class: what the class gets nothing from counts zero
      (CLASS_ZERO: healing power for a class with no heals, Intellect and
@@ -20,7 +20,7 @@ your class/role' or 'this is maybe not the best for you'"):
      gear-fit:capstone-at-40) the labels say such an item is fine while
      levelling.
 
-Fit compares the same generated profiles used by gear.weights_for, at the
+Fit compares the same generated profiles used by gearweights.weights_for, at the
 character's level and with its level-60 PvE or PvP selection.
 
 From it, per item:
@@ -37,7 +37,7 @@ From it, per item:
   the group-loot tip; and the factor the ranking applies.
 
 Nothing is hidden: an off-spec upgrade keeps its gain and stays listed. The
-ranking (gear.advise) multiplies the gain by `factor`, so between two close
+ranking (gearadvice.advise) multiplies the gain by `factor`, so between two close
 options the one built for the spec comes first, and an item that a group
 usually hands to someone else (a dungeon drop) comes after an equal one from
 a quest, a craft or the auction house. The KB's gear-fit lane
@@ -50,7 +50,10 @@ from __future__ import annotations
 from functools import lru_cache
 from functools import partial as bind
 
-from wowstats import gear as gm
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear import weapons as gearweapons
+from wowstats.gear import weights as gearweights
 
 ROLES = {
     ("WARRIOR", "arms"): "melee", ("WARRIOR", "fury"): "melee", ("WARRIOR", "protection"): "tank",
@@ -96,7 +99,7 @@ SPEC_PARTIAL = (
     ("ap", ("caster", "healer"), "gear-fit:casters-no-ap"),
 )
 # The 31-point talent's level and points when the KB has no
-# talents.points rule (gear.capstone_rule reads it).
+# talents.points rule (gearweapons.capstone_rule reads it).
 CAPSTONE = (40, 31)
 
 # Rough item budget per point of each stat (how much of an item's stat
@@ -165,7 +168,7 @@ ROLE_NEAR = 0.65
 # levels in them too; a damage dealer doesn't count a tank's piece as his.
 KIN = {"melee": {"melee", "ranged"}, "ranged": {"melee", "ranged"}, "tank": {"tank", "melee"},
        "caster": {"caster"}, "healer": {"healer"}}
-# The ranking's factors (gear.advise): an item built for someone else, and
+# The ranking's factors (gearadvice.advise): an item built for someone else, and
 # one more when it only drops in a group (the others usually roll first).
 OTHER = 0.9   # level 2: built for another spec of the class
 CLASS = 0.75  # level 1: made for another class
@@ -181,7 +184,7 @@ def capstone(level: int, points: int | None = None) -> bool:
     """Has the spec its 31-point talent (Shadowform...)? The level it can
     come at the earliest (one point a level from 10: 40), and when the
     talents are known, 31 points in the tree."""
-    lv, need = gm.capstone_rule() or CAPSTONE
+    lv, need = gearweapons.capstone_rule() or CAPSTONE
     return level >= lv and (points is None or points >= need)
 
 
@@ -202,13 +205,13 @@ def partial(cls: str, key: str | None) -> dict[str, str]:
     return {stat: kb for stat, roles, kb in SPEC_PARTIAL if role in roles and stat not in z}
 
 
-def spec_points(ref: gm.Reference, cls: str, key: str, sheet: dict | None) -> int | None:
+def spec_points(ref: gearrefdata.Reference, cls: str, key: str, sheet: dict | None) -> int | None:
     """Talent points in the spec's tree, as the sheet holds them (views.sheet_talents); None
     when unknown."""
     rows = [t for t in (sheet or {}).get("talents") or [] if isinstance(t, dict) and t.get("tree")]
     if not rows:
         return None
-    return sum(int(t.get("points") or 0) for t in rows if gm.spec_key(ref, cls, t["tree"]) == key)
+    return sum(int(t.get("points") or 0) for t in rows if gearweights.spec_key(ref, cls, t["tree"]) == key)
 
 
 def parts(stats: dict) -> dict[str, float]:
@@ -235,7 +238,7 @@ def _part_weight(w: dict, part: str) -> float:
         return w.get("sp") or 0
     if part in ("dps", "rdps"):
         return 0
-    return gm.stat_weight(w, part)
+    return gearweights.stat_weight(w, part)
 
 
 def _top(w: dict) -> float:
@@ -289,12 +292,13 @@ def best_armor(prof: dict | None, level: int) -> int:
 def armor_of(info: dict) -> int | None:
     """The item's armour type (1 cloth .. 4 plate), None when every class
     wears it the same (cloaks, rings, necks, trinkets, off-hand pieces)."""
-    if info.get("class") == 4 and info.get("inv") not in gm.ANY_ARMOR_INV and 1 <= (info.get("subclass") or 0) <= 4:
+    if (info.get("class") == 4 and info.get("inv") not in geartables.ANY_ARMOR_INV
+        and 1 <= (info.get("subclass") or 0) <= 4):
         return info["subclass"]
     return None
 
 
-def _cache(ref: gm.Reference) -> dict:
+def _cache(ref: gearrefdata.Reference) -> dict:
     c = getattr(ref, "_fit", None)
     if c is None:
         c = {}
@@ -302,22 +306,22 @@ def _cache(ref: gm.Reference) -> dict:
     return c
 
 
-def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str, level: int) -> dict | None:
+def spec_weights(ref: gearrefdata.Reference, cls: str, key: str, mode: str, level: int) -> dict | None:
     """Compare every spec at the same level with the weights used on its own page."""
     c = _cache(ref)
-    mode = gm.mode_key(mode)
+    mode = gearweights.mode_key(mode)
     k = ("w", cls, key, mode, level)
     if k not in c:
-        c[k] = gm.weights_for(ref, cls, key, mode, level)[0]
+        c[k] = gearweights.weights_for(ref, cls, key, mode, level)[0]
     return c[k]
 
 
-def _credits(ref: gm.Reference, cls: str, key: str, mode: str, level: int, w: dict) -> dict[str, float]:
+def _credits(ref: gearrefdata.Reference, cls: str, key: str, mode: str, level: int, w: dict) -> dict[str, float]:
     """credit() of every budget part for one spec's weights (spec_weights'),
     worked out once per process like them: _built_for asked use() for it per
     item and spec, 17M weight reads in one person's build (2026-12-09)."""
     c = _cache(ref)
-    k = ("credits", cls, key, gm.mode_key(mode), level)
+    k = ("credits", cls, key, gearweights.mode_key(mode), level)
     if k not in c:
         top = _top(w)
         c[k] = {part: credit(w, part, top) for part in BUDGET}
@@ -335,26 +339,26 @@ def _share(cr: dict[str, float], ps: dict[str, float]) -> float:
     return got / core if core > 0 else 1.0
 
 
-def all_specs(ref: gm.Reference) -> list[tuple[str, str]]:
+def all_specs(ref: gearrefdata.Reference) -> list[tuple[str, str]]:
     return [(cls, s["key"]) for cls, meta in (ref.gear.get("CLASSES") or {}).items()
             for s in meta.get("specs") or []]
 
 
-def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
-              mode: str = gm.DEFAULT_MODE) -> list[dict]:
+def built_for(ref: gearrefdata.Reference, info: dict, level: int, armour: bool = True,
+              mode: str = geartables.DEFAULT_MODE) -> list[dict]:
     """The specs that get the most out of the item at this level:
     [{cls, key, role, share}], the best first. armour: only among those who
     wear its armour type as their best, when any of them can use it (who
     usually has first pick in a group); without, every spec that can wear it
     (who its stats are made for). [] when the item has no stat a spec could
     prefer (only Stamina, armour or damage: fits anyone). mode: the weights'
-    mode (gear.mode_key), the one the character scores in."""
+    mode (gearweights.mode_key), the one the character scores in."""
     cache = _cache(ref)
     if "built_for" not in cache:
         cache["built_for"] = lru_cache(maxsize=8192)(bind(_built_for, ref))
     fields = tuple(info.get(k) for k in ("class", "subclass", "inv", "ilvl", "req", "allow"))
     return cache["built_for"](fields, bool(info.get("quest_supply")), tuple(sorted((info.get("stats") or {}).items())),
-                              level, armour, gm.mode_at_level(mode, level))
+                              level, armour, gearweights.mode_at_level(mode, level))
 
 
 def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
@@ -367,7 +371,7 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
     defining = role_defining(ps)
     rows = []
     for cls, key in all_specs(ref):
-        usable, _, min_level = gm.usability(ref, info, cls, level)
+        usable, _, min_level = gearweights.usability(ref, info, cls, level)
         if not usable or min_level > max(level, info.get("req") or 0):
             continue
         w = spec_weights(ref, cls, key, mode, level)
@@ -407,12 +411,12 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
     return out
 
 
-def _label(ref: gm.Reference, cls: str, key: str) -> str:
-    lab = next((s["label"] for s in gm.specs_of(ref, cls) if s["key"] == key), key)
+def _label(ref: gearrefdata.Reference, cls: str, key: str) -> str:
+    lab = next((s["label"] for s in gearweights.specs_of(ref, cls) if s["key"] == key), key)
     return lab.split(" (")[0]
 
 
-def who_words(ref: gm.Reference, rows: list[dict], by_role: bool = False) -> str:
+def who_words(ref: gearrefdata.Reference, rows: list[dict], by_role: bool = False) -> str:
     """'healers', 'hunters and Enhancement shamans', 'warriors and paladins'.
     by_role: one role across several classes is named by the role (what
     an item is built for); else by class, up to three (who rolls first)."""
@@ -424,7 +428,7 @@ def who_words(ref: gm.Reference, rows: list[dict], by_role: bool = False) -> str
         return ROLE_WORDS[next(iter(roles))]
     words = []
     for cls, keys in classes.items():
-        every = [s["key"] for s in gm.specs_of(ref, cls)]
+        every = [s["key"] for s in gearweights.specs_of(ref, cls)]
         noun = CLASS_WORDS[cls] + "s"
         # A class whose specs share one role is named whole (rogues, mages).
         if set(keys) >= set(every) or len({role_of(cls, k) for k in every}) == 1:
@@ -436,13 +440,13 @@ def who_words(ref: gm.Reference, rows: list[dict], by_role: bool = False) -> str
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
-def known_role(ref: gm.Reference, cls: str, key: str, how: str) -> str | None:
+def known_role(ref: gearrefdata.Reference, cls: str, key: str, how: str) -> str | None:
     """The character's role, None when it's unknown: no spec picked and no
     talents (the class's leveling default), for a class whose specs don't
     all share one role."""
     if how != "default":
         return role_of(cls, key)
-    roles = {role_of(cls, s["key"]) for s in gm.specs_of(ref, cls)}
+    roles = {role_of(cls, s["key"]) for s in gearweights.specs_of(ref, cls)}
     return roles.pop() if len(roles) == 1 else None
 
 
@@ -462,8 +466,8 @@ def group_drop(sources: list[dict]) -> bool:
                                  for s in sources)
 
 
-def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int, w: dict,
-        sources: list[dict] | None = None, points: int | None = None, mode: str = gm.DEFAULT_MODE) -> dict:
+def fit(ref: gearrefdata.Reference, info: dict, cls: str, key: str, how: str, level: int, w: dict,
+        sources: list[dict] | None = None, points: int | None = None, mode: str = geartables.DEFAULT_MODE) -> dict:
     """How the item fits this character (see the module's docstring).
     points: talent points in the spec's tree, when known (capstone()).
     mode: the weights' mode `w` is in; who the item is built for is read in

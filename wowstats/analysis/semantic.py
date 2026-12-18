@@ -32,6 +32,7 @@ from pathlib import Path
 
 from wowstats import answerdeps, classguide, riding, timebounds
 from wowstats.analysis import duck, prep
+from wowstats.analysis.readable import TABLES
 from wowstats.fightmix import CHANGE_MIN_KILLS
 from wowstats.kb import rules as kbrules
 
@@ -222,7 +223,7 @@ VIEWS = {
     "sem_inventory": "SELECT i.*, {who} FROM inventory i",
     # The worn items on the newest sheet, as the gear advice scores them.
     # weak_rank 1 is the item an upgrade replaces: the slot's only one, or
-    # the weaker of two rings or trinkets (wowstats.gear.bis_badge's rule).
+    # the weaker of two rings or trinkets (wowstats.gear.bis.bis_badge's rule).
     "sem_gear": ("SELECT *, ROW_NUMBER() OVER (PARTITION BY slot_name ORDER BY score ASC NULLS LAST, slot) "
                  "AS weak_rank, slot AS inv_slot, {who} FROM gear WHERE name IS NOT NULL"),
     # The level over time (the plan's review reads it): each XP bar reading
@@ -882,8 +883,6 @@ def local(db, tz: str | None = None):
     (the seeded evaluation's facts, tests). The workspace keeps its own."""
     import warnings
 
-    from . import TABLES
-
     con = duck.mirror(db, TABLES)
     prepare(con, tz)
     with warnings.catch_warnings():
@@ -1231,8 +1230,6 @@ def views() -> dict[str, dict]:
     view's models, and the columns with what each one means. A metric's
     rules (eligibility, min_evidence, time_meaning) hold in the view: it is
     the same compiled measure."""
-    from . import TABLES
-
     cat = catalogue()
     by_name = {m["name"]: m for m in cat["metrics"]}
     dims = {d["name"]: d for d in cat["dimensions"]}
@@ -1325,14 +1322,12 @@ def relations_in(sql: str) -> set[str]:
     """The relations a query's text names: prep tables, model views (sem_*)
     and views per grain, string literals left out. For SQL no runner has
     read (a kept finding's); a runner's `last_read` is exact."""
-    from . import TABLES
-
     words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", re.sub(r"'(?:[^']|'')*'", "''", sql or "")))
     return {w for w in words if w in TABLES or w in VIEWS or w in views()}
 
 
 def reads(names) -> set[str]:
-    """The prep tables (wowstats.analysis.TABLES) the relations `names` stand
+    """The prep tables (wowstats.analysis.readable.TABLES) the relations `names` stand
     on, transitively: a prep table itself, a model view (sem_*) the tables
     and views its SQL names, a view per grain its models' views. The one
     dependency resolver: the run's coverage (drive._count_query), the
@@ -1341,8 +1336,6 @@ def reads(names) -> set[str]:
     is seen through everywhere (external review, 2026-11-22: each kept its
     own list of names, and none knew the per_* views). A name it doesn't
     know (a CTE, a store model) stands on nothing."""
-    from . import TABLES
-
     per = views()
     out: set[str] = set()
     seen: set[str] = set()

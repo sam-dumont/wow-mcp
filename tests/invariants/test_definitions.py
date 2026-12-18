@@ -15,8 +15,7 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis import test_analysis as A
-from wowstats import analysis
-from wowstats.analysis import manifest, prep, semantic
+from wowstats.analysis import keeping, manifest, prep, runner, semantic, served, statefiles
 
 # The run-manifest tests' fixtures: the analysis events, the KB, the drive module.
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
@@ -99,7 +98,7 @@ def test_a_finding_rechecks_as_before_only_while_its_definitions_hold(driven, ro
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    w0 = analysis.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
+    w0 = statefiles.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
     want = change(which)
     for _night in range(2):
         out = recheck_night(env, rows, knowledge)
@@ -110,7 +109,7 @@ def test_a_finding_rechecks_as_before_only_while_its_definitions_hold(driven, ro
         assert info["revalidate"] == 1 and info["still"] == info["confirmed"] == info["faded"] == 0
         assert _why_matches(f["revalidate"]["why"], want), (f["revalidate"]["why"], want)
         assert f["weight"] == w0  # neither gained nor lost on a definition it wasn't judged under
-    a = analysis.answer(env, CHAR)
+    a = served.answer(env, CHAR)
     assert (a["to_revalidate"], a["checked"]) == ((1, 0) if which else (0, 1))
 
 
@@ -145,14 +144,14 @@ HOLY, SHADOW = {"WEIGHTS": f"{CHAR}:holy"}, {"WEIGHTS": f"{CHAR}:shadow"}
 
 
 def _night(env, rows, knowledge, extra=None):
-    return analysis.run({**env, **(extra or {})}, CHAR, rows=[dict(r) for r in rows], players=set(),
-                        knowledge=knowledge)
+    return runner.run({**env, **(extra or {})}, CHAR, rows=[dict(r) for r in rows], players=set(),
+                      knowledge=knowledge)
 
 
 def _upgrades(rows, env) -> int:
     from wowstats import route
 
-    db = prep.build([dict(r) for r in rows], CHAR, route.reference(), advice=analysis.advice_for(rows, CHAR, env))
+    db = prep.build([dict(r) for r in rows], CHAR, route.reference(), advice=runner.advice_for(rows, CHAR, env))
     return db.execute("SELECT COUNT(*) FROM upgrade_candidates").fetchone()[0]
 
 
@@ -172,7 +171,7 @@ def test_changing_weights_marks_findings_to_revalidate_never_more_confident(driv
     assert n_holy != n_shadow  # the fixture's candidates do move with the spec
     assert drive.propose(judged, CHAR, finding())["stored"]
     assert drive.propose(judged, CHAR, upgrades_finding(n_holy))["stored"]
-    w0 = {k: f["weight"] for k, f in analysis.load_state(env, CHAR)["findings"].items()}
+    w0 = {k: f["weight"] for k, f in statefiles.load_state(env, CHAR)["findings"].items()}
     assert _night(env, rows, knowledge, HOLY)["runs"][-1]["still"] == 2  # same play, same scoring: as before
     for _night_n in range(2):
         out = _night(env, rows, knowledge, SHADOW)
@@ -187,7 +186,7 @@ def test_changing_weights_marks_findings_to_revalidate_never_more_confident(driv
     drive._WS.clear()
     drive.brief({**env, **SHADOW}, CHAR, restart=True)
     assert drive.propose({**env, **SHADOW}, CHAR, upgrades_finding(n_shadow))["stored"]
-    f = analysis.load_state(env, CHAR)["findings"]["upgrades"]
+    f = statefiles.load_state(env, CHAR)["findings"]["upgrades"]
     assert "revalidate" not in f and f["weight"] == w0["upgrades"] and f["confirmations"] == 0
     out = _night(env, rows, knowledge, SHADOW)
     assert out["runs"][-1]["still"] == 2 and out["findings"]["upgrades"]["weight"] == w0["upgrades"]
@@ -201,9 +200,9 @@ def test_the_manifest_holds_the_resolved_scoring(rows, knowledge):
 
     def scoring(env):
         ref = route.reference()
-        advice = analysis.advice_for(rows, CHAR, env)
+        advice = runner.advice_for(rows, CHAR, env)
         db = prep.build([dict(r) for r in rows], CHAR, ref, advice=advice)
-        return manifest.build(db, rows, knowledge, ref, scoring=analysis.scoring_for(advice))["settings"]
+        return manifest.build(db, rows, knowledge, ref, scoring=runner.scoring_for(advice))["settings"]
 
     picked = scoring({})  # the fixture's add-on picked Shadow
     assert picked["scoring"]["spec"] == "shadow"
@@ -218,13 +217,13 @@ def test_scored_findings_track_effective_pvp_and_not_a_foreverdb_refresh(rows, t
     from wowstats import dataversions, gearmode
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
-    before = analysis.advice_for(rows, CHAR, env)
+    before = runner.advice_for(rows, CHAR, env)
     gearmode.save_pvp(env, CHAR, True)
-    after = analysis.advice_for(rows, CHAR, env)
+    after = runner.advice_for(rows, CHAR, env)
     assert len(after["upgrades_all"]) > len(before["upgrades_all"])
 
     def build(advice):
-        return {"settings": {"scoring": analysis.scoring_for(advice)}, "reference": {},
+        return {"settings": {"scoring": runner.scoring_for(advice)}, "reference": {},
                 "prep_version": prep.PREP_VERSION, "semantic_hash": manifest.semantic_hash()}
 
     base, pvp = build(before), build(after)
@@ -256,21 +255,21 @@ def test_a_definition_that_moves_prepared_rows_adds_no_weight(driven, rows, know
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    w0 = analysis.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
+    w0 = statefiles.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
     change((what,))
-    real = analysis.advice_for
+    real = runner.advice_for
 
     def fewer(*a):  # the new prep's tables differ
         got = real(*a)
         return {**got, "upgrades_all": got["upgrades_all"][:-3]}
 
-    monkeypatch.setattr(analysis, "advice_for", fewer)
+    monkeypatch.setattr(runner, "advice_for", fewer)
     out = _night(env, rows, knowledge)
     assert out["runs"][-1]["revalidate"] == 1 and out["findings"]["sessions-online"]["weight"] == w0
     drive._WS.clear()
     drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, finding())["stored"]
-    f = analysis.load_state(env, CHAR)["findings"]["sessions-online"]
+    f = statefiles.load_state(env, CHAR)["findings"]["sessions-online"]
     assert "revalidate" not in f and f["weight"] == w0 and f["confirmations"] == 0
     assert _night(env, rows, knowledge)["findings"]["sessions-online"]["weight"] == w0
     # New play does count, once.
@@ -284,12 +283,12 @@ def test_the_support_mark_reads_the_source_events_only(rows):
     from wowstats import route
 
     ref = route.reference()
-    a = prep.build([dict(r) for r in rows], CHAR, ref, advice=analysis.advice_for(rows, CHAR, HOLY))
+    a = prep.build([dict(r) for r in rows], CHAR, ref, advice=runner.advice_for(rows, CHAR, HOLY))
     b = prep.build([dict(r) for r in reversed(rows)] + [dict(rows[0])], CHAR, ref, advice=None)
-    assert analysis.data_mark(a) == analysis.data_mark(b)  # same events, other order, a duplicate, other tables
+    assert keeping.data_mark(a) == keeping.data_mark(b)  # same events, other order, a duplicate, other tables
     last = max(rows, key=lambda r: r["_time"])
     c = prep.build([dict(r) for r in rows] + [{**last, "_time": last["_time"][:4] + "-12-31T23:00:00Z"}], CHAR, ref)
-    assert analysis.data_mark(c) != analysis.data_mark(a)
+    assert keeping.data_mark(c) != keeping.data_mark(a)
 
 
 def test_a_support_mark_from_before_counts_todays_play_as_seen(driven, rows, knowledge):
@@ -301,14 +300,14 @@ def test_a_support_mark_from_before_counts_todays_play_as_seen(driven, rows, kno
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     st["findings"]["sessions-online"]["support_mark"] = "0123456789abcdef"  # the old kind
     st_file.write_text(json.dumps(st))
     w0 = st["findings"]["sessions-online"]["weight"]
     out = _night(env, rows, knowledge)
     f = out["findings"]["sessions-online"]
-    assert out["runs"][-1]["still"] == 1 and f["weight"] == w0 and f["support_mark"].startswith(analysis.MARK_PREFIX)
+    assert out["runs"][-1]["still"] == 1 and f["weight"] == w0 and f["support_mark"].startswith(keeping.MARK_PREFIX)
     last = max(rows, key=lambda r: r["_time"])
     grown = _night(env, [dict(r) for r in rows] + [{**last, "_time": last["_time"][:4] + "-12-31T23:00:00Z"}],
                    knowledge)

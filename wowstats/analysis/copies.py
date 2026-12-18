@@ -50,6 +50,7 @@ from collections import OrderedDict
 
 from wowstats import __version__, calltrace, eventcache, forever, priority, route
 from wowstats.analysis import budget, duck, prep, semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.stores import SemanticError
 
 # The tables gear advice is scored into (prep.build's `advice`): the rest of
@@ -546,8 +547,6 @@ def _mirror(db, path: str | None, fz: _Frozen | None, walk, work) -> tuple:
     path it wrote (None for none): from the character's last build's mirror
     when there is one (duck.mirror_since), and that build's files replaced
     by this one's for the next (`fz`)."""
-    from . import TABLES
-
     con = held = None
     where = work("built.duckdb")
     try:
@@ -718,8 +717,6 @@ _EMPTY: list[Copy] = []
 def empty() -> Copy:
     """A copy of an empty prep, built once and never evicted: what the page
     reads for a character with no events (every metric NULL, never 0)."""
-    from . import TABLES
-
     with _LOCK:
         if not _EMPTY:
             db = prep.build([], "", route.reference())
@@ -734,8 +731,6 @@ def empty() -> Copy:
 def temporary(db):
     """A copy of a prep build of the caller's own (no events of a character:
     the gear answer of a character the stores never saw), closed after."""
-    from . import TABLES
-
     con = duck.mirror(db, TABLES)
     cp = Copy(("temporary",), (), con, None)
     try:

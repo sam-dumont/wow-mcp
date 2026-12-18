@@ -31,14 +31,13 @@ import scenarios  # noqa: E402
 
 def serve_events(rows: list[dict]) -> None:
     """Point the analysis at `rows` (this process only)."""
-    from wowstats import analysis
-    from wowstats.analysis import prep
+    from wowstats.analysis import prep, runner
 
     def query(store, stream: str, char: str) -> list[dict]:
         return scenarios.analysis_rows(rows, char)
 
     prep.query = query
-    analysis.other_players = lambda store, stream, char: set()
+    runner.other_players = lambda store, stream, char: set()
 
 
 KEEP = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL")

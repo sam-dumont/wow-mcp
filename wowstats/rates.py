@@ -25,7 +25,7 @@ MIN_DROP_KILLS = 5
 def drop_rate(pct, kills) -> float | None:
     """A drop's chance in percent as every reader sees it: `pct`, or None
     (unknown) when it was counted over fewer than MIN_DROP_KILLS kills.
-    Applied where a rate enters (wowstats.gear.foreverdb_sources,
+    Applied where a rate enters (wowstats.gear.refdata.foreverdb_sources,
     wowstats.ownobs.rates), so no reader meets a thin one."""
     if pct is None or (kills is not None and kills < MIN_DROP_KILLS):
         return None

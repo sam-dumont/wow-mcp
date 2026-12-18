@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats import gear, gearmode
+from wowstats import gearmode
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 
 TODAY, OPENING = "2026-11-25", "2026-12-09"  # Onyxia, Barrow Deeps and Hyjal Summit open on the 9th
 ARENA_MASTER = 18706
@@ -33,7 +37,7 @@ WORN = {2: "Giantstone Medallion", 3: "Palm Frond Mantle", 5: "Robes of the Disg
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -51,8 +55,8 @@ def ids(a: dict) -> set[int]:
 
 
 def advice(ref, level=36, faction="Alliance", **kw) -> dict:
-    return gear.advise(ref, sheet(ref, faction), level=level, zone="Desolace", spec="shadow", limit=40, every=True,
-                       **kw)
+    return gearadvice.advise(ref, sheet(ref, faction), level=level, zone="Desolace", spec="shadow", limit=40, every=True,
+                             **kw)
 
 
 def test_arena_rewards_are_never_proposed(ref):
@@ -76,7 +80,7 @@ def zone(s):
 def shut(ref, iid: int, today: str = TODAY) -> list:
     """Why each of the item's sources is shut; [] when the data gives it none (forever-db 2026.12.1 removed the
     Classic copies of Lord Valthalak's chain, so the Dungeon Set 2 rewards below have none: not offered either)."""
-    return [gear.closed_content(s, today, zone(s)) for s in ref.data["sources"].get(str(iid)) or []]
+    return [gearsources.closed_content(s, today, zone(s)) for s in ref.data["sources"].get(str(iid)) or []]
 
 
 HEROISM = 21999  # Helm of Heroism: Saving the Best for Last (9006/9013), the end of Lord Valthalak's chain
@@ -98,21 +102,21 @@ def test_endgame_is_shut_unless_the_section_opens_it(ref):
     assert shut(ref, KAZZAK) == ["World bosses (world-boss, not open)"]
     # A source players saw in Forever counts whatever the section says.
     chest = ref.data["sources"][str(ARENA_MASTER)][0]
-    assert gear.closed_content({**chest, "label": "s"}, TODAY) is None
+    assert gearsources.closed_content({**chest, "label": "s"}, TODAY) is None
 
 
 def test_an_announced_day_reopens_by_itself(ref):
     ony = {"kind": "drop", "instance_map": 249, "zone": 2159, "zone_name": "Onyxia's Lair", "npc": 10184,
            "label": "k"}
-    assert gear.closed_content(ony, "2026-12-08") == "Onyxia's Lair (raid, opens 9 Dec 2026, tomorrow)"
-    assert gear.closed_content(ony, OPENING) is None
+    assert gearsources.closed_content(ony, "2026-12-08") == "Onyxia's Lair (raid, opens 9 Dec 2026, tomorrow)"
+    assert gearsources.closed_content(ony, OPENING) is None
     q = {"kind": "quest", "quest": ONY_HEAD, "label": "k"}
-    assert gear.closed_content(q, TODAY, zone(q)) and gear.closed_content(q, OPENING, zone(q)) is None
+    assert gearsources.closed_content(q, TODAY, zone(q)) and gearsources.closed_content(q, OPENING, zone(q)) is None
     # Forever's new raids: no loot in our data yet, so a drop shaped like one.
     for raid in ("Barrow Deeps", "Hyjal Summit"):
         drop = {"kind": "drop", "zone_name": raid, "npc": 1, "label": "k"}
-        assert gear.closed_content(drop, TODAY).startswith(f"{raid} (raid, opens 9 Dec 2026, in ")
-        assert gear.closed_content(drop, OPENING) is None
+        assert gearsources.closed_content(drop, TODAY).startswith(f"{raid} (raid, opens 9 Dec 2026, in ")
+        assert gearsources.closed_content(drop, OPENING) is None
     # A raid nobody announced stays shut after the 9th.
     assert all(shut(ref, MC, OPENING)) and all(shut(ref, HEROISM, OPENING))
 
@@ -124,25 +128,25 @@ def test_a_raid_no_entry_names_is_shut_by_structure(ref, monkeypatch):
 
     monkeypatch.setattr(endgame, "section", lambda: {})
     ony = {"kind": "drop", "instance_map": 249, "zone": 2159, "zone_name": "Onyxia's Lair", "label": "k"}
-    assert "not in the endgame section" in gear.closed_content(ony, OPENING)
+    assert "not in the endgame section" in gearsources.closed_content(ony, OPENING)
     assert all(shut(ref, MC)) and all(shut(ref, KAZZAK))
-    assert gear.closed_content(RAMTUSK, TODAY) is None
+    assert gearsources.closed_content(RAMTUSK, TODAY) is None
 
 
 def test_levelling_and_level_60_dungeons_still_count(ref):
     # A level-30 dungeon drop only Classic's data knows (Overlord Ramtusk, k).
-    assert gear.closed_content(RAMTUSK, TODAY) is None
+    assert gearsources.closed_content(RAMTUSK, TODAY) is None
     # Level-60 five-mans are open (Forever launched with every Classic
     # dungeon): their Classic-only drops count, Lord Valthalak's summons don't.
     assert not any(shut(ref, STRAT))
     valthalak = {"kind": "drop", "instance_map": 229, "zone": 1583, "zone_name": "Blackrock Spire", "npc": 16042,
                  "label": "k"}
-    assert gear.closed_content(valthalak, TODAY).startswith("Dungeon Set 2")
+    assert gearsources.closed_content(valthalak, TODAY).startswith("Dungeon Set 2")
     drakkisath = {**valthalak, "npc": 10363}
-    assert gear.closed_content(drakkisath, TODAY) is None
+    assert gearsources.closed_content(drakkisath, TODAY) is None
     # Ivus is a level-63 boss summoned in Alterac Valley, a live battleground: no world boss.
     ivus = next(s for s in ref.data["sources"]["19109"] if s.get("npc") == 13419)
-    assert gear.closed_content(ivus, TODAY) is None
+    assert gearsources.closed_content(ivus, TODAY) is None
 
 
 def test_only_endgame_goes(ref):
@@ -152,7 +156,7 @@ def test_only_endgame_goes(ref):
     Onyxia on 9 Dec. Nothing under level 45 goes but the arena's chest."""
     def gone(day):
         return {int(sid) for sid, ss in ref.data["sources"].items()
-                if ss and all(gear.closed_content(s, day, zone(s)) for s in ss)}
+                if ss and all(gearsources.closed_content(s, day, zone(s)) for s in ss)}
 
     now, later = gone(TODAY), gone(OPENING)
     unsourced = {i for i in (HEROISM, SPAULDERS) if not ref.data["sources"].get(str(i))}
@@ -211,7 +215,7 @@ def test_a_neutral_towns_gear_is_everyones(ref):
     for faction in ("Alliance", "Horde"):
         s = sheet(ref, faction)
         s["items"] = [i for i in s["items"] if i["slot"] != 2]
-        a = gear.advise(ref, s, level=32, zone="Desolace", spec="shadow", limit=40, every=True)
+        a = gearadvice.advise(ref, s, level=32, zone="Desolace", spec="shadow", limit=40, every=True)
         shell = next((u for u in a["upgrades_all"] if u["item_id"] == SEA_SHELL), None)
         assert shell, faction
         assert {s["kind"] for s in shell["sources"]} == {"vendor", "reputation"}
@@ -252,11 +256,11 @@ def test_a_pvp_vendor_is_a_pvp_reward(ref):
     no rank: the KB's pvp_rewards.sources names the PvP vendors, so the axe
     is no free "easy" pick for a character who never queued."""
     axe = ref.data["sources"]["272593"]  # Premier High Warlord's Battle Axe
-    assert all(gear.is_pvp(s) for s in axe)
-    who = gear.Who(cls="WARRIOR", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
-    assert [gear._source(ref, s, who, ref.item(272593), 272593) for s in axe] == [None] * len(axe)
+    assert all(gearsources.is_pvp(s) for s in axe)
+    who = gearsources.Who(cls="WARRIOR", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
+    assert [gearsources._source(ref, s, who, ref.item(272593), 272593) for s in axe] == [None] * len(axe)
     who.pvp = True
-    src = gear._source(ref, axe[0], who, ref.item(272593), 272593)
-    assert src["pvp"] and gear.source_effort(src) == gear.LONG_SHOT  # honor and rank unknown
+    src = gearsources._source(ref, axe[0], who, ref.item(272593), 272593)
+    assert src["pvp"] and gearsources.source_effort(src) == geartables.LONG_SHOT  # honor and rank unknown
     who.pvp_mode = True
-    assert gear.source_effort(gear._source(ref, axe[0], who, ref.item(272593), 272593)) == gear.EASY
+    assert gearsources.source_effort(gearsources._source(ref, axe[0], who, ref.item(272593), 272593)) == geartables.EASY

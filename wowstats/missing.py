@@ -76,7 +76,7 @@ def signals_of(r: dict) -> list[str]:
     # Polestar's item tables lack them: items all the same.
     if ((feed == "wow-gear" and (opt_num(r.get("ilvl")) or r.get("source") == "altoholic"))
             or (feed == "wow-foreverdb" and kind == "gear")):
-        out.append(GEAR_ITEMS)  # worn items from Syndicator, Altoholic or ForeverDB (wowstats.gear.worn_rows)
+        out.append(GEAR_ITEMS)  # worn items from Syndicator, Altoholic or ForeverDB (wowstats.gear.sheets.worn_rows)
     if feed == "wow-quests" and r.get("source"):
         out.append(f"quests:{r['source']}")
     elif feed == "wow-character" and kind == "played":

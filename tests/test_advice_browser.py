@@ -372,7 +372,7 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
             "els => els.filter(e => e.checkVisibility()).map(e => [e.closest('.slot').dataset.slot, e.textContent])")
         assert dict(got) == want
-        # The badge's colour is the server's (gear.bis_tier: the addon's 97,
+        # The badge's colour is the server's (gearbis.bis_tier: the addon's 97,
         # 85, 50), with its legend and words under the doll.
         tier = {k: st["tier"] or "" for k, st in ((str(s["slot"]), s["standing"]) for s in gear["slots"]) if k in want}
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
@@ -431,7 +431,9 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
     from datetime import date, timedelta
 
     from tests.conftest import Running
-    from wowstats import gear, insights
+    from wowstats import insights
+    from wowstats.gear import advice as gearadvice
+    from wowstats.gear import refdata as gearrefdata
 
     day = date.today().isoformat()
     old_day = (date.today() - timedelta(days=2)).isoformat()
@@ -441,7 +443,7 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
     market = {"items": {1980: {"price_copper": 245500, "seen_day": day, "seen_days_ago": 0}},
               "money_copper": 300000, "mount": {"level": 40, "left_copper": 700000},
               "latest": {249144: {"price_copper": 17000, "days_ago": 2, "seen_day": old_day}}}
-    a = gear.advise(gear.reference(), sheet, level=46, spec="shadow", every=True, market=market)
+    a = gearadvice.advise(gearrefdata.reference(), sheet, level=46, spec="shadow", every=True, market=market)
     # Four actual candidate records from the level-46 report; two have only hard drops.
     a.update(available=True, char=CHAR, upgrades=[u for u in a.pop("upgrades_all")
                                                    if u["item_id"] in (1980, 249144, 2549, 1713)])

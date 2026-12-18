@@ -18,7 +18,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from wowstats import gear
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 FILE = "gear-modes.json"
 SCHEMA = 1
@@ -62,7 +63,7 @@ def for_publish(env: dict) -> dict:
 
 def _modes(s: dict) -> dict[str, str]:
     if isinstance(s.get("chars"), dict):
-        return {str(k): gear.mode_key(v) for k, v in s["chars"].items()}
+        return {str(k): gearweights.mode_key(v) for k, v in s["chars"].items()}
     return {}
 
 
@@ -85,7 +86,7 @@ def _write(p: Path, chars: dict[str, str], pvp: set[str]) -> None:
 
 def saved(env: dict, char: str) -> str:
     """The character's mode: what the page saved, else Leveling."""
-    return _modes(_doc(env)).get(_name(char), gear.DEFAULT_MODE)
+    return _modes(_doc(env)).get(_name(char), geartables.DEFAULT_MODE)
 
 
 def save(env: dict, char: str, mode) -> str:
@@ -94,13 +95,13 @@ def save(env: dict, char: str, mode) -> str:
     p = path(env)
     if p is None:
         raise ModeError("this install keeps no settings (no ANALYSIS_STATE_DIR or WOW_STATE_DIR)")
-    if str(mode or "").strip().lower() not in gear.MODE_NAMES:
+    if str(mode or "").strip().lower() not in geartables.MODE_NAMES:
         raise ModeError("mode: lvl, pvp or pve")
-    key, name = gear.mode_key(mode), _name(char)
+    key, name = gearweights.mode_key(mode), _name(char)
     with _LOCK:
         doc = _doc(env)
         chars = _modes(doc)
-        if key == gear.DEFAULT_MODE:
+        if key == geartables.DEFAULT_MODE:
             chars.pop(name, None)
         else:
             chars[name] = key

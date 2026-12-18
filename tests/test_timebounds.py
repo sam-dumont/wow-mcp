@@ -69,7 +69,8 @@ def test_weeks_are_iso_weeks_in_local_time():
 
 
 def test_the_nightly_recheck_counts_local_days(monkeypatch):
-    from wowstats.analysis import due, prep
+    from wowstats.analysis import prep
+    from wowstats.analysis.schedule import due
 
     monkeypatch.setattr(prep.base, "TZ", BXL)
     env = {"ANALYSIS_HOUR": "4"}

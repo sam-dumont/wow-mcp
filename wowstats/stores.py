@@ -1323,7 +1323,7 @@ class Store:
         """What Battle.net says a character wears, from the exporter's gauges
         (read live, never kept: 23 days in vm-wow): {slot type ("back"):
         {"item_id", "stats": {"INTELLECT": 5, ...}}}, for scoring a worn
-        random-suffix item on its real stats (wowstats.gear.worn_stats).
+        random-suffix item on its real stats (wowstats.gear.worn.worn_stats).
         Empty without vm-wow."""
         if not self.profile_vm_url or self.bnet_read_at(name) is None:
             return {}

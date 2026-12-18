@@ -43,7 +43,7 @@ A talent learned is free and makes no row.
 
 from __future__ import annotations
 
-from wowstats import crafting, trainers
+from wowstats import craftdata, crafting, trainers
 
 RIDING = 762
 CLASS, RECIPE, RANK, RIDE, FLIGHT, OTHER = ("class training", "recipe", "profession rank", "riding", "flight",
@@ -97,7 +97,7 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
     a class spell also table ("forever" or "classic"), classic_copper and
     shown (its (t, copper, source, day), when a window showed it)."""
     prices, talents = _class_prices(cls)
-    recipes = crafting.reference().get("recipes") or {}
+    recipes = craftdata.reference().get("recipes") or {}
     lines = {int(k): str(v.get("name") or "") for k, v in (trainers.data().get("professions") or {}).items()}
     tiers = (trainers.data().get("riding") or {}).get("tiers") or {}
     out: list[dict] = []

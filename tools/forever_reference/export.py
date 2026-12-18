@@ -530,7 +530,7 @@ def faction_sides(rows: list[dict]) -> dict[str, dict]:
     `side` for a neutral one (the Steamwheedle Cartel's towns, Timbermaw
     Hold). A reputation's quartermaster sells to its side only: ForeverDB.net
     gives a vendor a side but no reputation one, and had Theramore's
-    quartermaster as the Horde's (wowstats.gear.foreverdb_sources)."""
+    quartermaster as the Horde's (wowstats.gear.refdata.foreverdb_sources)."""
     by_id = {r["ID"]: r for r in rows}
     out: dict[str, dict] = {}
     for fid, r in by_id.items():

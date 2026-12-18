@@ -464,11 +464,11 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
 
 def served(files: dict[str, dict], today) -> dict[str, str]:
     """{statement id: its lane} the loader serves (retired ones left out): a lane's statements, or the groups
-    its fact rows and notes came from (wowstats.kbrows.statements)."""
-    from wowstats import kbrows
+    its fact rows and notes came from (wowstats.kb.statements)."""
+    from wowstats.kb import statements as kbstatements
 
     every = [(name, r) for name, doc in files.items() if name.startswith("research/") and isinstance(doc, dict)
-             for r in list(doc.get("statements") or []) + kbrows.statements(doc, today) if isinstance(r, dict)]
+             for r in list(doc.get("statements") or []) + kbstatements.statements(doc, today) if isinstance(r, dict)]
     gone = kbschema.retired_ids([r for _, r in every], today)
     return {r.get("id"): Path(name).stem for name, r in every if r.get("id") not in gone}
 

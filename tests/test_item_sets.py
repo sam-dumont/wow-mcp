@@ -11,7 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear
+from wowstats import itemdata
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear import weapons as gearweapons
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("game_items_sets", ROOT / "tools" / "game_items" / "sets.py")
@@ -21,7 +27,7 @@ _spec.loader.exec_module(sets)
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -56,22 +62,22 @@ def test_the_pieces_of_issue_677_carry_the_clients_share(ref, iid, share):
 
 
 def test_the_share_is_scored_with_the_weights(ref):
-    w, _ = gear.weights_for(ref, "WARRIOR", "arms", "lvl", 60)
+    w, _ = gearweights.weights_for(ref, "WARRIOR", "arms", "lvl", 60)
     info = ref.item(273946)
     assert w.get("haste") and w.get("ap")
-    gain = gear.score_with(info, w) - gear.score_with({**info, "set": None}, w)
+    gain = gearweights.score_with(info, w) - gearweights.score_with({**info, "set": None}, w)
     assert gain == pytest.approx(w["haste"] * 1.6667 + w["ap"] * 4.0)
 
 
 def test_foreverdb_fills_only_items_the_client_has_no_row_for(ref):
-    game = gear.game_items()["items"]
-    client = gear.item_sets()["items"]
+    game = itemdata.game_items()["items"]
+    client = gearrefdata.item_sets()["items"]
     fdb = ref.weights["sets"]
     for iid, e in ref.data["items"].items():
         if iid in client:
             assert e.get("set") == client[iid]
         elif e.get("set"):
-            assert game[iid].get("from") == "era" and e["set"] == gear.fdb_share(fdb[iid])
+            assert game[iid].get("from") == "era" and e["set"] == gearrefdata.fdb_share(fdb[iid])
     # Defiler's Lamellar Girdle: in ForeverDB's sets, in none in the client.
     assert "20177" in fdb and not ref.data["items"]["20177"].get("set")
 
@@ -83,12 +89,12 @@ def test_dreadmist_third_piece_gained_kept_and_lost(ref):
     belt, bracers, wraps, dreamweave = 16702, 16703, 16705, 10019
 
     def wearing(*items):
-        return gear.worn_from(ref, [{"slot": gear.SLOTS_OF[ref.item(i)["inv"]][0], "item_id": i} for i in items], w)
+        return gearworn.worn_from(ref, [{"slot": geartables.SLOTS_OF[ref.item(i)["inv"]][0], "item_id": i} for i in items], w)
 
     two = wearing(belt, bracers, dreamweave)
     three = wearing(belt, bracers, wraps)
-    before = gear.compare(ref.item(wraps), wraps, two, w, False)
-    after = gear.compare(ref.item(dreamweave), dreamweave, three, w, False)
+    before = gearworn.compare(ref.item(wraps), wraps, two, w, False)
+    after = gearworn.compare(ref.item(dreamweave), dreamweave, three, w, False)
     assert before["delta"] == after["delta"] == 0  # Dreamweave's own +18, Wraps' third-piece +18
     gain, = before["set_changes"]
     loss, = after["set_changes"]
@@ -100,8 +106,8 @@ def test_dreadmist_third_piece_gained_kept_and_lost(ref):
         lost, = three.changes((slot,))["set_changes"]
         assert (lost["change"], lost["stats"]) == ("lost", {"dmgheal": 18})
     assert three.sets.value(tuple(three.ids), *three.ids.values()) == 18
-    assert not gear.compare(ref.item(wraps), wraps, three, w, False).get("set_changes")
-    assert not gear.compare(ref.item(wraps), wraps, wearing(belt), w, False)["new"]
+    assert not gearworn.compare(ref.item(wraps), wraps, three, w, False).get("set_changes")
+    assert not gearworn.compare(ref.item(wraps), wraps, wearing(belt), w, False)["new"]
     # Two distinct rings can complete a set; moving the same piece to the other slot cannot.
     rings = wearing(19893)
     assert not rings.bonus((12,), 19893)
@@ -111,12 +117,12 @@ def test_dreadmist_third_piece_gained_kept_and_lost(ref):
 def test_weapon_set_pair_compares_the_whole_setup(ref):
     w = {"ap": 1.0}
     cands = [{"id": i, "info": ref.item(i), "at": 1} for i in (12939, 12940)]
-    worn = gear.worn_from(ref, [], w)
-    setups = gear.WeaponSetups(cands, worn, w, True, 60)
+    worn = gearworn.worn_from(ref, [], w)
+    setups = gearweapons.WeaponSetups(cands, worn, w, True, 60)
     best = setups.best_setup(60, raw=True)
-    stats = next(b["stats"] for b in gear.item_sets()["sets"]["41"]["bonuses"] if b.get("stats"))
+    stats = next(b["stats"] for b in gearrefdata.item_sets()["sets"]["41"]["bonuses"] if b.get("stats"))
     assert best["total"] == sum(p["score"] for p in (best["main"], best["off"])) + stats["ap"]
-    equipped = gear.worn_from(ref, [{"slot": 16, "item_id": 12940}, {"slot": 17, "item_id": 12939}], w)
+    equipped = gearworn.worn_from(ref, [{"slot": 16, "item_id": 12940}, {"slot": 17, "item_id": 12939}], w)
     assert equipped.hands() == best["total"]
     assert equipped.changes((16, 17), 1317)["set_changes"][0]["change"] == "lost"
 
@@ -127,7 +133,7 @@ def test_upcoming_wraps_in_the_shadow_priests_advice(ref):
 
     sheet = {"class": "PRIEST", "spec": "Shadow", "race": "Gnome", "faction": "Alliance",
              "items": [{"slot": 6, "item_id": 16702}, {"slot": 9, "item_id": 16703}, {"slot": 10, "item_id": 10019}]}
-    advice = gear.advise(ref, sheet, level=53, every=True, held={"bags": {16705: 1}})
+    advice = gearadvice.advise(ref, sheet, level=53, every=True, held={"bags": {16705: 1}})
     group, = advice["equipped_sets"]
     assert group["equipped_count"] == 2
     assert {b["pieces"] for b in group["bonuses"] if b["active"]} == {2}

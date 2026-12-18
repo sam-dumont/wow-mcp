@@ -717,7 +717,7 @@ def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str], cond: d
 
 def gates(r: dict) -> dict:
     """Who may buy or wear an item (ItemSparse): `rep` [MinFactionID, MinReputation], a reputation (0 for
-    Warsong Gulch's, each side's own: wowstats.gear.client_gates) at a standing (0 Hated .. 7 Exalted);
+    Warsong Gulch's, each side's own: wowstats.gear.refdata.client_gates) at a standing (0 Hated .. 7 Exalted);
     `pvp_rank`, RequiredPVPRank 5 .. 18 as rank 1 .. 14."""
     out: dict = {}
     if i(r.get("MinReputation")) > 0:
@@ -729,7 +729,7 @@ def gates(r: dict) -> dict:
 
 # ItemSparse Bonding: who may trade the item once it is had. A bind-on-equip
 # drop (Bow of Searing Arrows) also sells on the auction house; a
-# bind-on-pickup one never does (wowstats.gear.tradeable).
+# bind-on-pickup one never does (wowstats.gear.sources.tradeable).
 BONDING = {1: "pickup", 2: "equip", 3: "use", 4: "quest"}
 
 

@@ -10,10 +10,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import kbcheck, kbrows
+from wowstats import kbcheck
 from wowstats.analysis import kb
 from wowstats.kb import api
 from wowstats.kb import schema as kbschema
+from wowstats.kb import statements as kbstatements
 
 # The research lanes, by name (research/<lane>.json in the KB, one level).
 RESEARCH = sorted(n.removeprefix("research/").removesuffix(".json") for n in api.names("research/")
@@ -81,7 +82,7 @@ def test_lists_and_builds_have_two_sources_or_say_single_source(allow):
     for name in RESEARCH:
         doc = lane(name)
         paths = doc.get("paths") or {}
-        for key, recs in (("statements", kbrows.statements(doc)), ("builds", doc.get("builds") or []),
+        for key, recs in (("statements", kbstatements.statements(doc)), ("builds", doc.get("builds") or []),
                           ("paths", list(paths.values()) if isinstance(paths, dict) else paths)):
             bad += [f"{name}: {r.get('id') or r.get('spec')}: {why}" for r in recs
                     if kbschema.is_list_or_build(r, key) and (why := kbschema.multi_source(r, allow))]

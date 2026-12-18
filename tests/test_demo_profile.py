@@ -77,13 +77,13 @@ def test_demo_gear_at_46():
     of the best his level can hold on average, two pieces BiS (the pieces
     were picked on ForeverDB's table; on our levelling weights the necklace
     and the slippers stay BiS)."""
-    from wowstats import gear
+    from wowstats.gear import advice as gearadvice
 
     rows = generate.build_demo(END)
     sheet = [r for r in rows if r["feed"] == "wow-gear"][-1]
     items = json.loads(sheet["items"])
     assert all((it.get("req_level") or 0) <= 46 for it in items)
-    a = gear.advise_rows(rows)
+    a = gearadvice.advise_rows(rows)
     pct = {s["slot"]: s["standing"]["pct"] for s in a["slots"] if s.get("standing") and s["slot"] != 17}
     assert len(pct) == 16
     avg = sum(pct.values()) / len(pct)
@@ -105,9 +105,10 @@ def test_demo_gear_at_46():
 
 
 def test_every_saved_nibbet_outfit_fits_his_class_and_level():
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import weights as gearweights
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     level = 22
     for row in generate.build_demo(END):
         if row.get("kind") == "level":
@@ -120,7 +121,7 @@ def test_every_saved_nibbet_outfit_fits_his_class_and_level():
                 # The scoring reference omits the linen shirt and the guild tabard.
                 assert (it["slot"], it["item_id"]) in ((4, 2576), (19, 5976))
                 continue
-            usable, why, required = gear.usability(ref, info, "PRIEST", level, owned=True)
+            usable, why, required = gearweights.usability(ref, info, "PRIEST", level, owned=True)
             assert usable and required <= level, (level, it["name"], why, required)
 
 
@@ -142,12 +143,9 @@ def test_the_demo_stays_live_when_ForeverDB_drops_the_crafts_it_dropped_on_2026_
     Woolen Dress). The demo wore Greater Adept's Robe with no other source, so
     the watch refused the data; his chest is now a craft with a learn route
     of its own (crafting.gear_sources)."""
-    from wowstats import gear
-    from wowstats.gear import refdata
+    from wowstats import itemdata
 
-    data = gear.sources_data()
+    data = itemdata.sources_data()
     dropped = {k: v for k, v in data["items"].items() if k not in ("4244", "6264", "6787")}
-    # The reference reads it in refdata; crafting reads it as gear.sources_data.
-    for mod in (gear, refdata):
-        monkeypatch.setattr(mod, "sources_data", lambda: {**data, "items": dropped})
+    monkeypatch.setattr(itemdata, "sources_data", lambda: {**data, "items": dropped})
     generate.in_forever(generate.build_demo(END))

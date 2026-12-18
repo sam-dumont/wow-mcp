@@ -12,7 +12,11 @@ import json
 import pytest
 
 from tests.test_gear import sheet as priest_sheet
-from wowstats import gear, ingest, insights, redact
+from wowstats import ingest, insights, redact
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sheets as gearsheets
 from wowstats.plan import estimate
 
 VEST = 821  # Riverpaw Leather Vest: a vendor/world item, no source in Polestar's data
@@ -68,49 +72,49 @@ def stored(shipper, tmp_path):
 def _priest_upgrade() -> dict:
     """The priest's best non-weapon upgrade that comes from a quest: held in
     the bank, that quest is no errand any more."""
-    a = gear.advise(gear.reference(), priest_sheet(), level=32, every=True)
+    a = gearadvice.advise(gearrefdata.reference(), priest_sheet(), level=32, every=True)
     return next(u for u in a["upgrades_all"] if u["slot"] not in (16, 17, 18)
                 and any(s["kind"] == "quest" for s in u["sources"]))
 
 
 def test_newest_bags_reads_the_stored_lists(stored):
     rows, up = stored
-    assert gear.newest_bags(rows["Hunter-Fixture"])["bags"] == sorted([HEARTH, VEST])
-    p = gear.newest_bags(rows["Priest-Fixture"])
+    assert gearsheets.newest_bags(rows["Hunter-Fixture"])["bags"] == sorted([HEARTH, VEST])
+    p = gearsheets.newest_bags(rows["Priest-Fixture"])
     assert p["bags"] == [HEARTH] and p["bank"] == [up["item_id"]]
-    assert gear.newest_bags([]) is None
+    assert gearsheets.newest_bags([]) is None
 
 
 def test_a_held_item_is_an_equip_away(stored):
     """Testhunter's shape: a vest no source lists, in the bags, fills his empty
     chest; the Hearthstone isn't gear and stays out."""
     rows, _ = stored
-    a = gear.advise(gear.reference(), HUNTER, level=8, every=True, held=gear.newest_bags(rows["Hunter-Fixture"]))
+    a = gearadvice.advise(gearrefdata.reference(), HUNTER, level=8, every=True, held=gearsheets.newest_bags(rows["Hunter-Fixture"]))
     vest = next(u for u in a["upgrades"] if u["item_id"] == VEST)
     assert (vest["name"], vest["slot_name"], vest["fills_empty"], vest["now"]) == (
         "Riverpaw Leather Vest", "Chest", True, True)
-    assert vest["sources"] == [{"kind": "bags"}] and vest["gates"] == [] and gear.is_held(vest)
+    assert vest["sources"] == [{"kind": "bags"}] and vest["gates"] == [] and gearrows.is_held(vest)
     assert HEARTH not in {u["item_id"] for u in a["upgrades_all"]}
     # Without the bags it is only the drop ForeverDB saw in Forever (Riverpaw
     # Mongrels, no rate measured: hard), never "equip it".
-    bare = next(u for u in gear.advise(gear.reference(), HUNTER, level=8, every=True)["upgrades_all"]
+    bare = next(u for u in gearadvice.advise(gearrefdata.reference(), HUNTER, level=8, every=True)["upgrades_all"]
                 if u["item_id"] == VEST)
-    assert [s["kind"] for s in bare["sources"]] == ["drop"] and bare["effort"] == "hard" and not gear.is_held(bare)
+    assert [s["kind"] for s in bare["sources"]] == ["drop"] and bare["effort"] == "hard" and not gearrows.is_held(bare)
 
 
 def test_a_banked_quest_reward_loses_its_quest(stored):
     """Testpriest's shape: an upgrade a quest would give is in the bank; its
     only way is the bank, and it stays listed past the per-slot cap."""
     rows, up = stored
-    a = gear.advise(gear.reference(), priest_sheet(), level=32, every=True,
-                    held=gear.newest_bags(rows["Priest-Fixture"]))
+    a = gearadvice.advise(gearrefdata.reference(), priest_sheet(), level=32, every=True,
+                          held=gearsheets.newest_bags(rows["Priest-Fixture"]))
     got = next(u for u in a["upgrades"] if u["item_id"] == up["item_id"])
     assert got["sources"] == [{"kind": "bank"}] and got["gain"] == up["gain"]
 
 
 def test_the_overview_says_equip(stored):
     rows, _ = stored
-    a = gear.advise(gear.reference(), HUNTER, level=8, held=gear.newest_bags(rows["Hunter-Fixture"]))
+    a = gearadvice.advise(gearrefdata.reference(), HUNTER, level=8, held=gearsheets.newest_bags(rows["Hunter-Fixture"]))
     moves = insights.next_moves(8, a, {}, {}, {}, [], {})["moves"]
     m = next(m for m in moves if m.get("item_id") == VEST)
     assert m["text"].startswith("Equip Riverpaw Leather Vest from your bags (") and "% on your chest" in m["text"]
@@ -119,7 +123,7 @@ def test_the_overview_says_equip(stored):
 
 def test_the_plan_puts_the_held_one_first(stored):
     rows, _ = stored
-    a = gear.advise(gear.reference(), HUNTER, level=8, every=True, held=gear.newest_bags(rows["Hunter-Fixture"]))
+    a = gearadvice.advise(gearrefdata.reference(), HUNTER, level=8, every=True, held=gearsheets.newest_bags(rows["Hunter-Fixture"]))
     opts = estimate.gear_options({"upgrades": a["upgrades_all"], "level": 8, "route_ahead": []}, {}, [], {})
     chest = next(s for s in opts if s["slot"] == "Chest")["options"]
     assert (chest[0]["item_id"], chest[0]["kind"], chest[0]["cost"]) == (VEST, "bags", "equip it")
@@ -129,7 +133,7 @@ def test_zogzog_keeps_where_it_is_public_has_no_advice(stored):
     """zogzog allows gear advice (the source's kind is on its list); the
     public tier has no gear answer at all."""
     rows, _ = stored
-    a = gear.advise(gear.reference(), HUNTER, level=8, held=gear.newest_bags(rows["Hunter-Fixture"]))
+    a = gearadvice.advise(gearrefdata.reference(), HUNTER, level=8, held=gearsheets.newest_bags(rows["Hunter-Fixture"]))
     z = redact.zogzog("gear", {"char": "Hunter-Fixture", "available": True, **a})
     vest = next(u for u in z["upgrades"] if u["item_id"] == VEST)
     assert vest["sources"][0]["kind"] == "bags"
@@ -144,12 +148,13 @@ def test_the_full_view_reads_them_from_the_store(shipper, tmp_path, monkeypatch,
     drop that is an upgrade, put in the bags: the advice says equip it, the
     dungeon marks it as his."""
     from tests import test_bounded_reads as br
-    from wowstats import eventcache, plan, stores, ui
+    from wowstats import eventcache, stores, ui
+    from wowstats.plan import planner
 
     def app_with(rows):
         monkeypatch.setattr(stores, "http_get", br.FakeVL(rows))
         monkeypatch.setattr(eventcache, "_SHARED", {})
-        monkeypatch.setattr(plan, "_CACHE", {})  # the planner's inputs, kept two minutes
+        monkeypatch.setattr(planner, "_CACHE", {})  # the planner's inputs, kept two minutes
         return run_app(ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": "http://vl.invalid",
                                "MODEL3D": "off", "DEFAULT_CHAR": br.CHAR, "HOME": str(tmp_path)}))
 

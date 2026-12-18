@@ -14,8 +14,8 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_analysis import env_for
-from wowstats import ahsource, analysis, route
-from wowstats.analysis import drive, lanes, manifest, prep, semantic
+from wowstats import ahsource, route
+from wowstats.analysis import drive, lanes, manifest, prep, readable, runner, semantic
 from wowstats.mcp import auto
 from wowstats.plan.facts import store_for
 
@@ -33,9 +33,9 @@ def demo(tmp_path_factory):
     rows = D.base_rows()
     with D.clock():
         env, _vl = D.store_env("sqlite", rows, tmp_path_factory.mktemp("ah"))
-        prices = analysis.prices_for(store_for(env), env, D.CHAR)  # its own house, as the lanes read it
+        prices = runner.prices_for(store_for(env), env, D.CHAR)  # its own house, as the lanes read it
         mine = _mine(rows)
-        db = prep.build(mine, D.CHAR, route.reference(), advice=analysis.advice_for(mine, D.CHAR, {}), prices=prices)
+        db = prep.build(mine, D.CHAR, route.reference(), advice=runner.advice_for(mine, D.CHAR, {}), prices=prices)
         layer, ro = semantic.local(db)
         yield {"rows": rows, "prices": prices, "db": db, "layer": layer, "ro": ro, "env": env,
                "ah": lanes.facts_of(lanes.pack(db, layer, ro))["gear.auction_house"]}
@@ -111,7 +111,7 @@ def test_one_query_answers_the_cheapest_upgrade_on_the_ah(demo):
 def test_the_judge_can_cite_them():
     # verify.history_read counts "game" tables only: a finding on the auction
     # house must stand on them; a WEIGHTS change revalidates the join.
-    assert analysis.TABLES["ah_prices"] == analysis.TABLES["ah_upgrades"] == "game"
+    assert readable.TABLES["ah_prices"] == readable.TABLES["ah_upgrades"] == "game"
     assert semantic.reads({"sem_ah_upgrades"}) == {"ah_upgrades"}
     assert semantic.reads({"sem_ah_prices"}) == {"ah_prices"}
     assert manifest.reads_scoring({"sql": "SELECT MIN(price_copper) FROM ah_upgrades"})
@@ -128,8 +128,8 @@ def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
     assert prices == sorted(prices)
     rows, got = _mine(demo["rows"]), demo["prices"]
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-    monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
-    monkeypatch.setattr(analysis, "prices_for", lambda store, env, char: got)
+    monkeypatch.setattr(runner, "other_players", lambda store, stream, char: set())
+    monkeypatch.setattr(runner, "prices_for", lambda store, env, char: got)
     drive._WS.clear()
     env = {**env_for(tmp_path), "DEFAULT_CHAR": D.CHAR}
     with D.clock():
@@ -148,7 +148,7 @@ def test_without_scans_the_tables_are_empty_and_the_line_says_so():
         def vl_direct(self, *a, **k):
             raise OSError("down")
 
-    assert analysis.prices_for(None, {}) == [] and analysis.prices_for(Down(), {}) == []
+    assert runner.prices_for(None, {}) == [] and runner.prices_for(Down(), {}) == []
     db = prep.build([], "Nobody", None)
     assert db.execute("SELECT (SELECT COUNT(*) FROM ah_prices) + (SELECT COUNT(*) FROM ah_upgrades)").fetchone() == (0,)
     ah = lanes.facts_of(lanes.pack(db, *semantic.local(db)))["gear.auction_house"]
@@ -189,12 +189,12 @@ def test_the_lane_pack_reads_the_copy_with_advice_and_prices_swapped_in(demo, mo
     mine = _mine(demo["rows"])
     with D.clock():
         ref = prep.build([dict(r) for r in mine], D.CHAR, route.reference(), map_sizes=copies.map_sizes(),
-                         advice=analysis.advice_for(mine, D.CHAR, {}), prices=demo["prices"])
+                         advice=runner.advice_for(mine, D.CHAR, {}), prices=demo["prices"])
         want = lanes.pack(ref, *semantic.local(ref))
         cp = copies.build([dict(r) for r in mine], D.CHAR)
         try:
             own = {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.PRICED}
-            with cp.priced(analysis.advice_for(mine, D.CHAR, {}), demo["prices"], D.CHAR,
+            with cp.priced(runner.advice_for(mine, D.CHAR, {}), demo["prices"], D.CHAR,
                            prep.ruleset_of(mine, D.CHAR)) as (layer, ro):
                 assert cp.con.execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0] == on_sale
                 got = lanes.pack(cp, layer, ro)

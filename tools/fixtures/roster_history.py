@@ -12,7 +12,8 @@ from pathlib import Path
 import roster
 from generate import DEMO_REALM, MAPS, SEED, XP_MAX, Game, Player, _epoch, dungeon, shifted, shipper_shapes
 
-from wowstats import forever, gear
+from wowstats import forever, itemdata
+from wowstats.gear import refdata as gearrefdata
 from wowstats.plan import tripcost
 
 # The first level is when this character installed the Recorder. Before it,
@@ -277,7 +278,7 @@ def save(p, c, outfit, final, cap_sessions):
             continue
         if it["item_id"] in rewards and rewards[it["item_id"]] not in p.done:
             continue
-        src = gear.reference().data["sources"].get(str(it["item_id"]), [])
+        src = gearrefdata.reference().data["sources"].get(str(it["item_id"]), [])
         gates = [(forever.quest(s["quest"]) or {}).get("min_level") or 0 if s.get("quest") else 0 for s in src]
         if level < max(it["req_level"] or 1, min(gates, default=1)):
             continue
@@ -332,7 +333,7 @@ def save(p, c, outfit, final, cap_sessions):
         completed = set(p.done)
         # Questie also knows the quests that awarded the equipment, including pre-Recorder quests.
         for it in items:
-            sources = gear.sources_data()["items"].get(str(it["item_id"]), {}).get("sources", [])
+            sources = itemdata.sources_data()["items"].get(str(it["item_id"]), {}).get("sources", [])
             if sources and all(s["kind"] == "quest" for s in sources):
                 candidates = [s["quest"] for s in sources if tripcost.eligible(*forever.quest_gates(s["quest"]),
                               tripcost.SIDE_BIT[c.faction], tripcost.race_bit(c.race, c.faction),

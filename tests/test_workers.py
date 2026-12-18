@@ -11,7 +11,8 @@ import pytest
 from tests.test_prebuilt import CountingStore
 from tests.test_public_view import CHAR
 from tests.test_stored_answers import app_on
-from wowstats import gear, insights, workers
+from wowstats import insights, workers
+from wowstats.gear import tables as geartables
 
 
 @pytest.fixture
@@ -47,7 +48,7 @@ def test_a_task_no_worker_started_is_the_caller_s():
     assert workers.taken(done) == (True, 1)
     failed = cf.Future()
     failed.set_running_or_notify_cancel()
-    failed.set_exception(gear.GearError("no class"))
+    failed.set_exception(geartables.GearError("no class"))
     assert workers.taken(failed) == (False, None)  # worked out again where it is said
 
 

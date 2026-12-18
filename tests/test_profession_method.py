@@ -7,7 +7,7 @@ on the committed craft data (data/craft-reference.json)."""
 
 import pytest
 
-from wowstats import ahsource, crafting
+from wowstats import ahsource, craftdata, crafting
 
 TAILORING = 197
 BELT, CORD = 18402, 1257462  # Runecloth Belt (known at 226), Ghostweave Cord (Pattern 254074)
@@ -48,16 +48,16 @@ def test_deposit_and_cut_follow_the_client_table():
     # Red Mageweave Bag at its vendor price (the client's SellPrice in the craft data): a 24 h listing at a
     # faction house holds 12 two-hour spans at 5%.
     v = crafting.vendor_sell(10051)
-    assert v == crafting.reference()["sell"]["10051"] > 0
+    assert v == craftdata.reference()["sell"]["10051"] > 0
     assert crafting.deposit(10051) == v * 12 * 5 // 100
     assert crafting.deposit(10051, 2, "neutral", 2) == v * 2 * 25 // 100
-    who = crafting.Who(prices={10051: {"median_copper": 18700, "listed": 25}}, auction_faction="Alliance")
+    who = craftdata.Who(prices={10051: {"median_copper": 18700, "listed": 25}}, auction_faction="Alliance")
     sale = crafting.sale_value(10051, who)
     assert (sale["proceeds_copper"], sale["ah_room"]) == (18700 - 935 - v * 12 * 5 // 100, 7)  # 30% of 25 listed
 
 
 def test_the_auction_house_takes_ten_at_most_and_a_vendor_the_rest():
-    who = crafting.Who(prices={10051: {"median_copper": 18700, "listed": 100}}, auction_faction="Alliance")
+    who = craftdata.Who(prices={10051: {"median_copper": 18700, "listed": 100}}, auction_faction="Alliance")
     assert crafting.ah_room(10051, who) == 10
     back = crafting.resale(10051, who, 14)
     assert (back["ah"], back["vendor"]) == (10, 4)
@@ -65,14 +65,14 @@ def test_the_auction_house_takes_ten_at_most_and_a_vendor_the_rest():
     assert back["copper"] == 10 * (18700 - 935 - crafting.deposit(10051)) + 4 * v
     assert crafting.resale(10051, who, 3, already=10)["copper"] == 3 * v
     # Unknown units listed: nothing goes to the auction house.
-    assert crafting.ah_room(10051, crafting.Who(prices={10051: {"median_copper": 18700}})) == 0
+    assert crafting.ah_room(10051, craftdata.Who(prices={10051: {"median_copper": 18700}})) == 0
 
 
-def who(**kw) -> crafting.Who:
+def who(**kw) -> craftdata.Who:
     base = {"ranks": {TAILORING: 226}, "caps": {TAILORING: 300}, "known": {TAILORING: {BELT, 18401}},
             "side": "Alliance", "held": {"bags": {}, "bank": {}}, "auction_faction": "Alliance",
             "prices": {14047: {"price_copper": 500, "median_copper": 500}}, "money": 10**6}
-    return crafting.Who(**{**base, **kw})
+    return craftdata.Who(**{**base, **kw})
 
 
 def test_polestars_patterns_are_recipes_to_learn_with_their_price():
@@ -80,7 +80,7 @@ def test_polestars_patterns_are_recipes_to_learn_with_their_price():
     rt = crafting.route(TAILORING, 226, 300, w)
     got = {e["pattern_item_id"]: (e["copper"], e["kind"]) for e in rt["learn"] if e.get("pattern_item_id")}
     # Runecloth Gloves and Cuffs at Polestar's vendor prices, Runecloth Shoulders on the auction house.
-    pv = crafting.reference()["pattern_vendor"]
+    pv = craftdata.reference()["pattern_vendor"]
     assert got == {14481: (pv["14481"]["copper"], "vendor"), 254124: (pv["254124"]["copper"], "vendor"),
                    14504: (11000, "ah")}
     shoulders = rt["steps"][-1]
@@ -101,7 +101,7 @@ def test_the_route_counts_no_auction_sale():
     (step,) = rt["steps"]
     made = step["crafts"]
     assert step["vendor_copper"] == made * crafting.vendor_sell(13856) == rt["vendor_copper"]
-    take = min(made, crafting.ah_room(13856, crafting.Who(prices=prices)))
+    take = min(made, crafting.ah_room(13856, craftdata.Who(prices=prices)))
     proceeds = crafting.sale_value(13856, who(prices=prices))["proceeds_copper"]
     assert step["ah_could_take"] == take
     assert step["ah_could_copper"] == take * proceeds + (made - take) * crafting.vendor_sell(13856)
@@ -125,7 +125,7 @@ def test_a_profit_counts_in_full_up_to_five_crafts_a_point():
     other 5 weigh 5 copper each, so a near-grey profitable recipe doesn't win every point."""
     r = {"p": TAILORING, "y": 0, "g": 100, "r": [[14047, 1]], "i": 13856, "n": 1}
     cand = crafting._Cand(BELT, r, 0, 0, 100, {}, None, vendor=300)
-    w = crafting.Who()
+    w = craftdata.Who()
     cost, crafts = crafting._point_cost(cand, 90, w, 0)  # chance 10/100: 10 crafts
     assert crafts == pytest.approx(10)
     risk = 0.5 * (0.9 ** 0.5) / 0.1 * 100
@@ -135,15 +135,15 @@ def test_a_profit_counts_in_full_up_to_five_crafts_a_point():
 def test_a_craft_costs_its_cast_time_at_the_players_gold_per_hour():
     """A craft's cast time (SpellMisc / SpellCastTimes, in the craft data) at the player's gold per hour; a
     transmute waits for its cooldown; without a measured rate, nothing."""
-    cast = crafting.recipe(BELT)["c"] / 1000
+    cast = craftdata.recipe(BELT)["c"] / 1000
     assert crafting.craft_s(BELT) == cast > 0
-    assert crafting.time_copper(BELT, crafting.Who(gold_per_hour=3600)) == cast
-    assert crafting.time_copper(BELT, crafting.Who()) == 0
-    iron_to_gold = crafting.recipe(11479)
+    assert crafting.time_copper(BELT, craftdata.Who(gold_per_hour=3600)) == cast
+    assert crafting.time_copper(BELT, craftdata.Who()) == 0
+    iron_to_gold = craftdata.recipe(11479)
     assert crafting.craft_s(11479) == max(iron_to_gold["c"], iron_to_gold["cd"]) / 1000
     r = {"p": TAILORING, "y": 0, "g": 100, "r": [[14047, 1]], "i": 13856, "n": 1}
     cand = crafting._Cand(BELT, r, 0, 0, 100, {}, None, vendor=0, tc=60)
-    cost, crafts = crafting._point_cost(cand, 90, crafting.Who(), 0)  # chance 1/10: 10 crafts
+    cost, crafts = crafting._point_cost(cand, 90, craftdata.Who(), 0)  # chance 1/10: 10 crafts
     assert cost == pytest.approx(10 * 100 + 10 * 60 + 0.5 * (0.9 ** 0.5) / 0.1 * (100 + 60))
 
 
@@ -174,7 +174,7 @@ def test_a_route_that_needs_more_cash_than_the_purse_gives_way_to_one_that_fits(
     """Two recipes for the same four points: A nets less a point (a vendor pays back most of it) but needs more
     gold at once than B. A purse between their needs takes B and says A was skipped; a purse short of both
     keeps A and says how much is missing."""
-    belt, bolt = crafting.recipe(BELT), crafting.recipe(18401)
+    belt, bolt = craftdata.recipe(BELT), craftdata.recipe(18401)
     va, vb = crafting.vendor_sell(belt["i"]), crafting.vendor_sell(bolt["i"])
     assert va - vb > 150  # the data's vendor prices make A the bigger outlay
     a = crafting._Cand(BELT, {**belt, "y": 300, "g": 320}, 0, 0, va + 50, {}, None, vendor=va)
@@ -189,10 +189,10 @@ def test_a_route_that_needs_more_cash_than_the_purse_gives_way_to_one_that_fits(
 
 
 def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
-    belt = crafting.recipe(BELT)
+    belt = craftdata.recipe(BELT)
     reagents = {i: {"price_copper": 100, "median_copper": 100} for i, _n in belt["r"]}
     priced = who(prices=reagents)
-    cost = sum(crafting.unit_price(i, priced)["copper"] * n for i, n in belt["r"])  # a vendor's when it sells one
+    cost = sum(craftdata.unit_price(i, priced)["copper"] * n for i, n in belt["r"])  # a vendor's when it sells one
     out = {"price_copper": 50_000, "median_copper": 50_000, "listed": 100}
     sale = lambda w: crafting.sale_value(belt["i"], w)["proceeds_copper"]  # noqa: E731
 
@@ -219,16 +219,16 @@ def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
 SHOULDERS, TURBAN, TURBAN_PATTERN = 18449, 18450, 14505  # same thresholds (275 yellow, 305 grey)
 
 
-def turban_who(pattern_copper: int) -> crafting.Who:
+def turban_who(pattern_copper: int) -> craftdata.Who:
     """At 275 with Runecloth Shoulders known; Pattern: Wizardweave Turban only in a scan two days old (not on
     sale now, so not in `listings`), one listed. The turban's reagents cost less than the shoulders'."""
     prices = {14047: {"price_copper": 500}, 14227: {"price_copper": 9000}, 8170: {"price_copper": 1000},
               11176: {"price_copper": 2000}, 7910: {"price_copper": 5000},
               TURBAN_PATTERN: {"price_copper": pattern_copper, "seen_day": "2026-12-12", "days_ago": 2,
                                "listed": 1, "listed_day": "2026-12-12"}}
-    return crafting.Who(ranks={TAILORING: 275}, caps={TAILORING: 300}, known={TAILORING: {SHOULDERS, 18401}},
-                        side="Alliance", held={"bags": {}, "bank": {}}, auction_faction="Alliance", prices=prices,
-                        money=10**8)
+    return craftdata.Who(ranks={TAILORING: 275}, caps={TAILORING: 300}, known={TAILORING: {SHOULDERS, 18401}},
+                         side="Alliance", held={"bags": {}, "bank": {}}, auction_faction="Alliance", prices=prices,
+                         money=10**8)
 
 
 def test_a_pattern_seen_in_an_older_scan_is_an_auction_house_source():
@@ -240,7 +240,7 @@ def test_a_pattern_seen_in_an_older_scan_is_an_auction_house_source():
     assert "thin market" in ah["thin_market"]
     assert rs["selected"]["kind"] == "ah"
     # Without any price it stays without a source.
-    none = crafting.Who(**{**turban_who(540000).__dict__, "prices": {}})
+    none = craftdata.Who(**{**turban_who(540000).__dict__, "prices": {}})
     assert not [w for w in crafting.recipe_state(TAILORING, TURBAN, none, codex=False)["where"] if w["kind"] == "ah"]
 
 

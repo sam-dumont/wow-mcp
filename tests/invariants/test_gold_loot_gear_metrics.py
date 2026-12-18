@@ -22,8 +22,8 @@ from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
 from tests.invariants.test_views import SEED_CHAR
-from wowstats import analysis, route
-from wowstats.analysis import prep, semantic
+from wowstats import route
+from wowstats.analysis import prep, runner, semantic
 from wowstats.analysis.kb import RIDING
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
@@ -41,7 +41,7 @@ def built(request, tmp_path_factory):
         rows, char = D.base_rows(), D.CHAR
     else:
         rows, char = H.rows_of(7), H.CHAR
-    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=analysis.advice_for(rows, char, {}))
+    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=runner.advice_for(rows, char, {}))
     return {"name": request.param, "db": db, "sem": semantic.local(db)}
 
 

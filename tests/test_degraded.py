@@ -27,9 +27,9 @@ import pytest
 
 from tests import degraded as D
 from wowstats import coverage, ui
-from wowstats import plan as planmod
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+from wowstats.plan import planner
 
 # The demo days are fixed: read them on the demo's clock, not the wall clock.
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -269,7 +269,7 @@ def reset() -> None:
     list, the analysis workspace): every set-up here is the same character."""
     from wowstats.analysis import drive
 
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._MISSING.clear()
     T._HELD.clear()
     for w in list(drive._WS.values()):
@@ -423,11 +423,11 @@ def test_every_page_answers(stack, sc):
 @pytest.mark.parametrize("sc", list(WALKS))
 def test_every_mcp_tool_answers(stack, sc):
     """Every MCP tool answers, and every answer that shows a gear score,
-    standing, BiS or upgrade gain (wowstats.gear.scored) links ForeverDB.net
+    standing, BiS or upgrade gain (wowstats.gear.bis.scored) links ForeverDB.net
     (owner, 2026-11-24: "Their link every time as we reverse engineered the
     tables"); the gear page's answer carries the link it shows
     (tests/test_credit_surfaces.py checks the page's code)."""
-    from wowstats import gear as G
+    from wowstats.gear import bis as gearbis
 
     s = stack(sc, **WALKS[sc])
     seen = []
@@ -439,11 +439,11 @@ def test_every_mcp_tool_answers(stack, sc):
             args["hours"] = 2
         out = T.call(s.ctx, t.name, args)  # a ToolError fails the test
         assert out, f"{sc}: {t.name} answered nothing"
-        if G.scored({k: v for k, v in out.items() if k != "score_source"}):
+        if gearbis.scored({k: v for k, v in out.items() if k != "score_source"}):
             seen.append(t.name)
             assert out["score_source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md", f"{sc}: {t.name}"
         # Where an item comes from, when ForeverDB's data says it, links it too.
-        if G.sources_credited(out):
+        if gearbis.sources_credited(out):
             assert out["where_source"]["url"] == "https://foreverdb.net", f"{sc}: {t.name}"
     if sc == "full":
         assert {"gear", "next_moves", "plan_session"} <= set(seen), seen
@@ -503,13 +503,13 @@ def test_gear_known_from_another_addon_is_no_estimate(stack, sc, whose):
 def test_battlenet_linked_later(stack, monkeypatch):
     """No Syndicator sheet: before Battle.net, the best for the level
     (estimated); once linked, upgrades over what it says is worn."""
-    from wowstats import gear as gearmod
+    from wowstats.gear import worn as gearworn
 
     s = stack("no-syndicator")
     g0 = s.app.gear(D.CHAR, None)
     assert g0["estimated"] and g0["worn_from"] is None
     worn = {"head": {"item_id": 10504, "stats": {}}, "chest": {"item_id": 14152, "stats": {}}}
-    monkeypatch.setattr(gearmod, "armory_worn", lambda store, char: gearmod.worn_stats(worn))
+    monkeypatch.setattr(gearworn, "armory_worn", lambda store, char: gearworn.worn_stats(worn))
     g1 = s.app.views.gear(D.CHAR, None)  # the page's answer is cached a while; the view underneath
     assert g1["worn_from"] == "battle.net" and not g1["estimated"]
     m = s.tool("gear")
@@ -539,8 +539,8 @@ def switch(tmp_path_factory):
                 got |= {"journal": s.app.api_journal(D.CHAR)["sessions"], "timeline": s.app.timeline(D.CHAR)["events"],
                         "missing": " ".join(str(m) for m in (s.app.api_char(D.CHAR).get("missing") or [])),
                         "sessions": s.tool("sessions", limit=50), "summary": s.tool("character_summary")}
-                planmod._CACHE.clear()
-                got["plan"] = planmod.plan(s.env, D.CHAR, 2)
+                planner._CACHE.clear()
+                got["plan"] = planner.plan(s.env, D.CHAR, 2)
             out[sc] = got
         finally:
             s.close()

@@ -10,16 +10,12 @@ import json
 
 import wowstats.mcp.geartools as GT
 import wowstats.mcp.reads as R
-from wowstats import (
-    analysis,
-    coverage,
-    eventcache,
-    favor,
-    favorplan,
-    insights,
-)
-from wowstats.analysis import routeadvice
-from wowstats.gear import gear_args
+from wowstats import coverage, eventcache, favor, favorplan, insights
+from wowstats.analysis import routeadvice, served
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear.dungeons import gear_args
 from wowstats.mcp.common import Ctx
 from wowstats.mcp.reads import (
     _cached,
@@ -35,7 +31,6 @@ from wowstats.mcp.reads import (
 )
 from wowstats.plan import dungeonview
 
-from .. import gear as gearmod
 from .store import parse_t
 
 
@@ -102,8 +97,8 @@ def favor_plan(ctx: Ctx, char: str) -> dict | None:
         if g["early"]:
             return None
         try:
-            a = gearmod.advise(gearmod.reference(), g["sheet"], **gear_args(g))
-        except gearmod.GearError:
+            a = gearadvice.advise(gearrefdata.reference(), g["sheet"], **gear_args(g))
+        except geartables.GearError:
             return None
         return favorplan.brief(a.get("favor_plan"))
 
@@ -174,9 +169,9 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     """The play analysis' kept findings (wowstats.analysis), each with the
     SQL that showed it, re-run on the latest data every night."""
     char = R.resolve_char(ctx, args).replace(" ", "-")
-    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
-                        route_for=lambda state: routeadvice.live(ctx.store, char, state),
-                        professions=professions_now(ctx, char))
+    a = served.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
+                      route_for=lambda state: routeadvice.live(ctx.store, char, state),
+                      professions=professions_now(ctx, char))
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)

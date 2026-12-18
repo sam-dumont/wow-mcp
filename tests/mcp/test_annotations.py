@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 from tests.mcp import fakes
-from wowstats import plan
 from wowstats.analysis import drive, prep, semantic
 from wowstats.mcp import server, tools
 from wowstats.mcp.store import Store
+from wowstats.plan import planner
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 CHAR = fakes.CHAR
@@ -84,7 +84,7 @@ def lab(tmp_path, monkeypatch, derived):
         rows = [json.loads(x) for x in f]
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
     priest = derived("plan-inputs.json.gz")
-    monkeypatch.setattr(plan, "inputs", lambda env, char=None, store=None, battlenet=None, gear_inputs=None, mode=None, pvp=None, gear_key=None: {**priest, "who": {
+    monkeypatch.setattr(planner, "inputs", lambda env, char=None, store=None, battlenet=None, gear_inputs=None, mode=None, pvp=None, gear_key=None: {**priest, "who": {
         **priest["who"], "char": CHAR}})
     drive._WS.clear()
     # A cold process: views compiled by an earlier test in this worker hid a

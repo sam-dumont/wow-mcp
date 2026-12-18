@@ -15,7 +15,12 @@ from pathlib import Path
 
 from tests.test_advice_truth import advise, caster
 from tests.test_ahsource import market, sale
-from wowstats import gear
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "kb"))
 import watch  # noqa: E402
@@ -30,26 +35,26 @@ def drop(pct, label="s", **kw):
 
 
 def test_each_source_has_its_class():
-    e = gear.source_effort
-    assert [gear.EFFORT[e({"kind": k})] for k in ("quest", "vendor", "ah", "bags")] == ["easy"] * 4
-    assert gear.EFFORT[e(drop(30))] == "easy"
-    assert gear.EFFORT[e(drop(10))] == "some effort"
-    assert gear.EFFORT[e(drop(10, "k"))] == "hard"  # Classic's rate, never seen in Forever: one class harder
-    assert gear.EFFORT[e(drop(3))] == "hard"
-    assert gear.EFFORT[e(drop(None))] == "hard"  # seen dropping, no rate measured
-    assert gear.EFFORT[e(drop(None, "k", world=True))] == "long shot"  # Classic's alone, no rate
-    assert gear.EFFORT[e(drop(30, world=True))] == "hard"
-    assert gear.EFFORT[e(drop(0.5))] == "long shot"
-    assert gear.EFFORT[e(drop(0.03, "k"))] == "long shot"
-    assert gear.EFFORT[e({"kind": "reputation", "standing": "Honored", "met": True})] == "easy"
-    assert gear.EFFORT[e({"kind": "reputation", "standing": "Friendly", "met": False})] == "some effort"
-    assert gear.EFFORT[e({"kind": "reputation", "standing": "Revered", "met": False})] == "hard"
-    assert gear.EFFORT[e({"kind": "pvp", "rank": 3, "met": True})] == "some effort"
-    assert gear.EFFORT[e({"kind": "pvp", "rank": 3, "met": None})] == "long shot"
+    e = gearsources.source_effort
+    assert [geartables.EFFORT[e({"kind": k})] for k in ("quest", "vendor", "ah", "bags")] == ["easy"] * 4
+    assert geartables.EFFORT[e(drop(30))] == "easy"
+    assert geartables.EFFORT[e(drop(10))] == "some effort"
+    assert geartables.EFFORT[e(drop(10, "k"))] == "hard"  # Classic's rate, never seen in Forever: one class harder
+    assert geartables.EFFORT[e(drop(3))] == "hard"
+    assert geartables.EFFORT[e(drop(None))] == "hard"  # seen dropping, no rate measured
+    assert geartables.EFFORT[e(drop(None, "k", world=True))] == "long shot"  # Classic's alone, no rate
+    assert geartables.EFFORT[e(drop(30, world=True))] == "hard"
+    assert geartables.EFFORT[e(drop(0.5))] == "long shot"
+    assert geartables.EFFORT[e(drop(0.03, "k"))] == "long shot"
+    assert geartables.EFFORT[e({"kind": "reputation", "standing": "Honored", "met": True})] == "easy"
+    assert geartables.EFFORT[e({"kind": "reputation", "standing": "Friendly", "met": False})] == "some effort"
+    assert geartables.EFFORT[e({"kind": "reputation", "standing": "Revered", "met": False})] == "hard"
+    assert geartables.EFFORT[e({"kind": "pvp", "rank": 3, "met": True})] == "some effort"
+    assert geartables.EFFORT[e({"kind": "pvp", "rank": 3, "met": None})] == "long shot"
     # The auction house makes anything a purchase.
-    assert gear.item_effort([drop(0.03, "k"), {"kind": "ah"}]) == gear.EASY
-    assert gear.runs_for(0.03) == 3333
-    assert "about 3,333 runs" in gear.chance_words({"chance_pct": 0.03, "instance": "dungeon"})
+    assert gearsources.item_effort([drop(0.03, "k"), {"kind": "ah"}]) == geartables.EASY
+    assert gearsources.runs_for(0.03) == 3333
+    assert "about 3,333 runs" in gearsources.chance_words({"chance_pct": 0.03, "instance": "dungeon"})
 
 
 def test_an_easier_item_wins_a_near_tie():
@@ -60,7 +65,7 @@ def test_an_easier_item_wins_a_near_tie():
     a = advise(caster(), level=35)
     ups = a["upgrades_all"]
     ties = [(x, y) for x in ups for y in ups if x["slot"] == y["slot"] and 0 < x["score"] - y["score"] < 0.05 * x["score"]
-            and gear.EFFORT.index(y["effort"]) < gear.EFFORT.index(x["effort"])
+            and geartables.EFFORT.index(y["effort"]) < geartables.EFFORT.index(x["effort"])
             and x["fit"].get("factor") == y["fit"].get("factor") and x["now"] and y["now"]
             and abs((x["gain"] - y["gain"]) - (x["score"] - y["score"])) < 0.02]
     # (Against the same worn item only: a ring's or a weapon setup's gain isn't its score less the worn's.)
@@ -92,17 +97,17 @@ def test_a_long_shot_is_never_an_upgrade_while_levelling():
     # The standing measures against what can be got: the easy wand (Kodo
     # Brander's quest is 4 levels over, some effort, for 0.16 more).
     assert ranged["best"]["item_id"] == NECROTIC_WAND
-    assert ranged["standing"]["pct"] == gear._share(ranged["current"]["score"], ranged["best"]["score"])
+    assert ranged["standing"]["pct"] == gearbis._share(ranged["current"]["score"], ranged["best"]["score"])
 
 
 EASY_CHEST = 220535  # Garments of the Atal'ai Prophet, built for a shadow priest
 RARE_CHEST = 13314  # Alanna's Embrace, about 2% more for a shadow priest
 
 
-def two_chests() -> gear.Reference:
+def two_chests() -> gearrefdata.Reference:
     """The real items and weights with two sources only: the easy chest at a
     vendor, the slightly better one a 0.03% drop (a long shot)."""
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     vendor = {"via": "foreverdb", "label": "s", "kind": "vendor", "npc": 1, "npc_name": "A Vendor",
               "zone_name": "Stormwind City", "map": 1453, "x": 50.0, "y": 50.0, "price": 100}
     rare = {"via": "foreverdb", "label": "s", "kind": "drop", "npc": None, "npc_name": "A Rare", "pct": 0.03,
@@ -125,7 +130,7 @@ def test_at_60_the_score_alone_decides():
     ref = two_chests()
 
     def chest(level, mode=None):
-        a = gear.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []})
+        a = gearadvice.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []})
         return a, next(s for s in a["slots"] if s["slot_name"] == "Chest")
 
     a, s = chest(59)
@@ -142,15 +147,15 @@ def test_at_60_the_score_alone_decides():
     assert rare["value"] > easy["value"] and rare["effort"] == "long shot"
     src = rare["sources"][0]
     assert src["chance_pct"] == 0.03 and src["expected_runs"] == 3333
-    assert "0.03% over 20000 kills, about 3,333 kills" in gear.source_text(src)
+    assert "0.03% over 20000 kills, about 3,333 kills" in gearbis.source_text(src)
     assert (s["bis_unknown"] or {}).get("item_id") != RARE_CHEST
-    assert gear.effort_penalty(gear.HARD, 59) == gear.EFFORT_PENALTY[gear.HARD]
-    assert gear.effort_penalty(gear.HARD, 60) == 0.0
+    assert gearsources.effort_penalty(geartables.HARD, 59) == geartables.EFFORT_PENALTY[geartables.HARD]
+    assert gearsources.effort_penalty(geartables.HARD, 60) == 0.0
 
 
 def test_the_auction_house_lifts_a_long_shot():
-    a = gear.advise(gear.reference(), caster(), level=33, every=True, held={"bags": [], "bank": []},
-                    market=market({EARTHEN_ROD: sale(25000)}))
+    a = gearadvice.advise(gearrefdata.reference(), caster(), level=33, every=True, held={"bags": [], "bank": []},
+                          market=market({EARTHEN_ROD: sale(25000)}))
     rod = next(u for u in a["upgrades_all"] if u["item_id"] == EARTHEN_ROD)
     assert rod["effort"] == "easy" and rod["sources"][0]["kind"] == "ah"
     assert rod["sources"][0]["price_copper"] == 25000
@@ -162,23 +167,23 @@ def test_the_auction_house_lifts_a_long_shot():
 # --- reputations and PvP
 
 
-def who(reps=None, pvp=None) -> gear.Who:
-    return gear.Who(cls="PRIEST", level=33, side=2, race_id=8, professions={}, done=set(), zone=None,
-                    reps=reps, pvp_rank=pvp)
+def who(reps=None, pvp=None) -> gearsources.Who:
+    return gearsources.Who(cls="PRIEST", level=33, side=2, race_id=8, professions={}, done=set(), zone=None,
+                           reps=reps, pvp_rank=pvp)
 
 
 def test_a_reputation_against_the_standing():
     timbermaw = 576
-    assert gear.rep_check(who(), timbermaw, "Friendly") == {"met": None}
-    assert gear.rep_check(who({}), timbermaw, "Friendly") == {"met": False, "your_standing": None}
-    assert gear.rep_check(who({timbermaw: (6, 10000)}), timbermaw, "Honored") == {"met": True,
-                                                                                  "your_standing": "Honored"}
-    got = gear.rep_check(who({timbermaw: (5, 4500)}), timbermaw, "Revered")
+    assert gearsources.rep_check(who(), timbermaw, "Friendly") == {"met": None}
+    assert gearsources.rep_check(who({}), timbermaw, "Friendly") == {"met": False, "your_standing": None}
+    assert gearsources.rep_check(who({timbermaw: (6, 10000)}), timbermaw, "Honored") == {"met": True,
+                                                                                         "your_standing": "Honored"}
+    got = gearsources.rep_check(who({timbermaw: (5, 4500)}), timbermaw, "Revered")
     assert got == {"met": False, "your_standing": "Friendly", "rep_to_go": 16500}
-    words = gear.source_text({"kind": "reputation", "name": "Timbermaw Hold", "standing": "Revered", **got})
+    words = gearbis.source_text({"kind": "reputation", "name": "Timbermaw Hold", "standing": "Revered", **got})
     assert words == "reputation: Timbermaw Hold Revered (you're Friendly: 16,500 rep to go)"
-    honored = gear.source_text({"kind": "reputation", "name": "Timbermaw Hold", "standing": "Honored",
-                                "met": True, "your_standing": "Honored"})
+    honored = gearbis.source_text({"kind": "reputation", "name": "Timbermaw Hold", "standing": "Honored",
+                                   "met": True, "your_standing": "Honored"})
     assert honored == "reputation: Timbermaw Hold Honored (you're Honored)"
 
 
@@ -190,11 +195,11 @@ def test_standings_come_from_the_recorder_and_altoholic():
          "reaction": "5", "standing": "4100"},
         {"feed": "wow-altoholic", "kind": "stats", "_time": "2026-11-21T10:00:00Z", "honorable_kills": "0"},
     ]
-    reps, rank = gear.standings_of(rows)
+    reps, rank = gearsheets.standings_of(rows)
     assert reps == {54: (6, 10171), 576: (5, 4100)} and rank == 0
-    assert gear.standings_of([]) == (None, None)
+    assert gearsheets.standings_of([]) == (None, None)
     pvp = {"kind": "pvp", "rank": 3, "your_rank": 0, "met": False}
-    assert gear.source_text(pvp) == "PvP: rank 3 reward (rank 3 needed, you have no PvP rank)"
+    assert gearbis.source_text(pvp) == "PvP: rank 3 reward (rank 3 needed, you have no PvP rank)"
 
 
 # --- the weekly watch

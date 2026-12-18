@@ -116,14 +116,14 @@ def test_current_and_snapshot_actions_use_the_level_being_drawn(m3d, monkeypatch
 
 
 def test_equipped_ammo_reaches_the_model_from_its_own_gear_sheet(m3d):
-    from wowstats import gear as gearmod
+    from wowstats.gear import sheets as gearsheets
     from wowstats.views import build_gear
 
     row = {"_time": "2026-10-01T00:00:00Z", "items": "[]", "ammo_item_id": "18042"}
     skills_only = {"_time": "2026-10-02T00:00:00Z", "professions": "[]"}
-    current = build_gear(gearmod.pick_sheet([row, skills_only]))
+    current = build_gear(gearsheets.pick_sheet([row, skills_only]))
     assert current["items"] == [] and current["ammo_item_id"] == 18042
-    empty = build_gear(gearmod.pick_sheet([row, {**skills_only, "items": "[]"}]))
+    empty = build_gear(gearsheets.pick_sheet([row, {**skills_only, "items": "[]"}]))
     assert "ammo_item_id" not in empty
     older = {**current, "ammo_item_id": 2512}
     app = SimpleNamespace(char=lambda _: {"gear": current}, views=SimpleNamespace(snapshot=lambda _, lv: {

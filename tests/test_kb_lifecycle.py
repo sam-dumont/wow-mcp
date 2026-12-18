@@ -27,6 +27,7 @@ from tests import kbtest  # noqa: E402
 from wowstats import kbcheck, kbrows  # noqa: E402
 from wowstats.kb import api  # noqa: E402
 from wowstats.kb import schema as kbschema  # noqa: E402
+from wowstats.kb import statements as kbstatements  # noqa: E402
 
 ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
@@ -70,7 +71,7 @@ def tree(lanes=(), dated=(), digests=(), history=()):
 
 def ids(t, name, key="groups"):
     if key == "groups":
-        return [s["id"] for s in kbrows.statements(t["lanes"][name], date.min)]
+        return [s["id"] for s in kbstatements.statements(t["lanes"][name], date.min)]
     return [r["id"] for r in t["lanes"][name][key]]
 
 

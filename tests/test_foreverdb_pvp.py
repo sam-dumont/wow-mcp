@@ -14,7 +14,12 @@ import json
 import shutil
 from pathlib import Path
 
-from wowstats import gear, ingest
+from wowstats import ingest
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 
 DATA = Path(__file__).parent / "data" / "foreverdb"
 ROSTER = {"Testpriest-Fixture": {}, "Testhunter-Fixture": {}}
@@ -81,30 +86,30 @@ def rows(rank=None, hk=None):
 
 
 def test_standings_take_the_newest_foreverdb_rank():
-    assert gear.standings_of(rows(rank=3, hk=0))[1] == 3  # the game's number wins over the kill count
-    assert gear.standings_of(rows(hk=0))[1] == 0
-    assert gear.standings_of(rows(hk=12))[1] is None
-    assert gear.standings_of(rows(rank=0, hk=12))[1] == 0
+    assert gearsheets.standings_of(rows(rank=3, hk=0))[1] == 3  # the game's number wins over the kill count
+    assert gearsheets.standings_of(rows(hk=0))[1] == 0
+    assert gearsheets.standings_of(rows(hk=12))[1] is None
+    assert gearsheets.standings_of(rows(rank=0, hk=12))[1] == 0
 
 
 def who(rank):
     # PvP rewards counted (the toggle on): off, a rank source is no source at all.
-    return gear.Who(cls="PRIEST", level=33, side=2, race_id=8, professions={}, done=set(), zone=None, pvp_rank=rank,
-                    pvp=True)
+    return gearsources.Who(cls="PRIEST", level=33, side=2, race_id=8, professions={}, done=set(), zone=None, pvp_rank=rank,
+                           pvp=True)
 
 
 def test_rank_gear_held_is_some_effort_else_says_what_is_missing():
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     for rank, effort, words in (
-            (3, gear.SOME, "PvP: rank 3 reward (you hold rank 3)"),
-            (1, gear.LONG_SHOT, "PvP: rank 3 reward (rank 3 needed, you're rank 1)"),
-            (0, gear.LONG_SHOT, "PvP: rank 3 reward (rank 3 needed, you have no PvP rank)"),
-            (None, gear.LONG_SHOT, "PvP: rank 3 reward (your PvP rank isn't recorded yet)")):
-        s = gear._source(ref, {"kind": "pvp", "rank": 3}, who(rank), {})
-        assert gear.source_effort(s) == effort
-        assert gear.source_text(s) == words
-    assert gear._source(ref, {"kind": "pvp", "rank": 3}, gear.Who(cls="PRIEST", level=33, side=2, race_id=8,
-                                                                  professions={}, done=set(), zone=None), {}) is None
+            (3, geartables.SOME, "PvP: rank 3 reward (you hold rank 3)"),
+            (1, geartables.LONG_SHOT, "PvP: rank 3 reward (rank 3 needed, you're rank 1)"),
+            (0, geartables.LONG_SHOT, "PvP: rank 3 reward (rank 3 needed, you have no PvP rank)"),
+            (None, geartables.LONG_SHOT, "PvP: rank 3 reward (your PvP rank isn't recorded yet)")):
+        s = gearsources._source(ref, {"kind": "pvp", "rank": 3}, who(rank), {})
+        assert gearsources.source_effort(s) == effort
+        assert gearbis.source_text(s) == words
+    assert gearsources._source(ref, {"kind": "pvp", "rank": 3}, gearsources.Who(cls="PRIEST", level=33, side=2, race_id=8,
+                                                                                professions={}, done=set(), zone=None), {}) is None
 
 
 def test_its_kill_count_is_never_called_the_lifetime_one(shipper, tmp_path):

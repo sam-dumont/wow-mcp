@@ -18,7 +18,15 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear
+from wowstats import itemdata
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weapons as gearweapons
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 
 DATA = Path(__file__).parent / "data"
 SPECS = {"priest-shadow": ("PRIEST", "shadow"), "priest-holy": ("PRIEST", "holy"),
@@ -39,7 +47,7 @@ def ladders() -> dict:
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -107,7 +115,7 @@ def test_every_ladder_score(ref, ladders):
             w, _ = legacy_fixture_weights(ref, cls, key, mode, None)
             for entries in d["ladder"][mode].values():
                 for iid, _lv, sc in entries:
-                    got = gear.score_with(ours(d["items"][str(iid)]), w)
+                    got = gearweights.score_with(ours(d["items"][str(iid)]), w)
                     if abs(py_round(got) - sc) < 0.051:
                         same += 1
                     else:
@@ -143,8 +151,8 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     is Quel'Serrar (18348), raised in 1.60.1.71427's (item level 65 to 70, 75-114 to 82-124 damage, stamina 11 to 13;
     2026-12-15). The floor drops by their ladder rows."""
     newer_than_ladder = {273902, 18348}
-    game = gear.game_items()["items"]
-    block = gear.game_items()["source"]["shield_block"]["table"]
+    game = itemdata.game_items()["items"]
+    block = itemdata.game_items()["source"]["shield_block"]["table"]
     same = off = missing = added = skipped = 0
     off_from = set()
     for slug, (cls, key) in SPECS.items():
@@ -184,7 +192,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     if game[str(iid)].get("table_dps"):
                         # Nor the weapon damage the game cuts on a caster weapon (itemfacts.caster_damage).
                         info = {**info, "stats": {**info["stats"], "dps": game[str(iid)]["table_dps"]}}
-                    if abs(gear.score_with(info, w) - sc) <= 0.05 + 1e-6:
+                    if abs(gearweights.score_with(info, w) - sc) <= 0.05 + 1e-6:
                         same += 1
                     else:
                         off += 1
@@ -218,9 +226,9 @@ def test_ranged_hit_counts_for_hunters_only(ref):
     only (SpellEquippedItems): ForeverDB counts it for hunters, not warriors."""
     legs = ref.item(17754)
     assert legs["stats"].get("rangedHit") == 10
-    fury, _ = gear.weights_for(ref, "WARRIOR", "fury", "pve", None)
-    bm, _ = gear.weights_for(ref, "HUNTER", "beastmastery", "pve", None)
-    assert gear.stat_weight(fury, "rangedHit") == 0 and gear.stat_weight(bm, "rangedHit") == bm["hitRating"]
+    fury, _ = gearweights.weights_for(ref, "WARRIOR", "fury", "pve", None)
+    bm, _ = gearweights.weights_for(ref, "HUNTER", "beastmastery", "pve", None)
+    assert gearweights.stat_weight(fury, "rangedHit") == 0 and gearweights.stat_weight(bm, "rangedHit") == bm["hitRating"]
 
 
 def test_game_items_file_check():
@@ -255,7 +263,7 @@ def ranked(ref, d: dict, cls: str, key: str, mode: str, slot: str, level: int) -
     rows = []
     for iid, _lv, _sc in available(d, mode, slot, level):
         info = ours(d["items"][str(iid)])
-        rows.append((py_round(gear.score_with(info, w)), info["ilvl"] or 0, iid))
+        rows.append((py_round(gearweights.score_with(info, w)), info["ilvl"] or 0, iid))
     rows.sort(key=lambda r: (-r[0], -r[1], r[2]))
     return [(r[2], r[0]) for r in rows]
 
@@ -280,7 +288,7 @@ def test_picks_match_foreverdb(ref, ladders):
                 bad.append((case, slot, got[:1], exp["best"]))
                 continue
             if slot in SLOTS:
-                alts = [[i, gear.behind_pct(got[0][1], s)] for i, s in got[1:3]]
+                alts = [[i, gearweights.behind_pct(got[0][1], s)] for i, s in got[1:3]]
                 # Our score and theirs round apart on an x.x5 boundary: the
                 # percent then moves by one.
                 if [a[0] for a in alts] != [a[0] for a in exp["alts"]] or any(
@@ -308,22 +316,22 @@ def test_weapon_setups_match_foreverdb(ref, ladders):
                 if iid not in seen:
                     seen.add(iid)
                     cands.append({"id": iid, "info": ours(d["items"][str(iid)]), "at": lv, "sources": [{"kind": "x"}]})
-        dual = gear.can_dual_wield((ref.gear.get("PROFICIENCY") or {}).get(cls), level)
-        setups = gear.WeaponSetups(cands, gear.Worn(), w, dual, level, style=info["style"])
+        dual = gearweights.can_dual_wield((ref.gear.get("PROFICIENCY") or {}).get(cls), level)
+        setups = gearweapons.WeaponSetups(cands, gearworn.Worn(), w, dual, level, style=info["style"])
         best = setups.best_setup(level)
         exp = slots["weapons"]
         if best is None:
             if exp["main"] is not None:
                 bad.append((case, None, exp))
             continue
-        got = {"kind": "2h" if best["main"]["role"] == "two" else "1h", "main": gear._pid(best["main"]),
-               "off": gear._pid(best["off"]) if best["off"] else None}
+        got = {"kind": "2h" if best["main"]["role"] == "two" else "1h", "main": gearweapons._pid(best["main"]),
+               "off": gearweapons._pid(best["off"]) if best["off"] else None}
         if got != exp and got["off"] and exp["off"] and {**got, "off": None} == {**exp, "off": None}:
             # One deliberate difference: ForeverDB takes the off hand with the
             # best full score, then halves its weapon part; we take the one
             # worth most once halved. Ours must never be worth less.
             def half(i):
-                return gear.score_with(ours(d["items"][str(i)]), w, as_offhand=True)
+                return gearweights.score_with(ours(d["items"][str(i)]), w, as_offhand=True)
             if half(got["off"]) >= half(exp["off"]) - 1e-9:
                 continue
         if got != exp:
@@ -338,10 +346,10 @@ def test_shadow_34_reads_like_foreverdb(ref, ladders):
     d = ladders["priest-shadow"]
     w = {m: legacy_fixture_weights(ref, "PRIEST", "shadow", m, None)[0] for m in ("pve", "lvl")}
     by_name = {it["n"]: ours(it) for it in d["items"].values()}
-    assert py_round(gear.score_with(by_name["Filigreed Shadow Circlet"], w["pve"])) == 15.2
-    assert py_round(gear.score_with(by_name["Black Slippers"], w["pve"])) == 16.5
-    assert py_round(gear.score_with(by_name["Gravestone Scepter"], w["lvl"])) == 49.9
-    assert py_round(gear.score_with(by_name["Gravestone Scepter"], w["pve"])) == 6.6
+    assert py_round(gearweights.score_with(by_name["Filigreed Shadow Circlet"], w["pve"])) == 15.2
+    assert py_round(gearweights.score_with(by_name["Black Slippers"], w["pve"])) == 16.5
+    assert py_round(gearweights.score_with(by_name["Gravestone Scepter"], w["lvl"])) == 49.9
+    assert py_round(gearweights.score_with(by_name["Gravestone Scepter"], w["pve"])) == 6.6
 
 
 # --- the formula's pieces -----------------------------------------------------
@@ -350,65 +358,65 @@ def test_shadow_34_reads_like_foreverdb(ref, ladders):
 def test_percent_lines_count_as_ratings():
     w = {"hitRating": 1.2, "critRating": 0.5, "dodgeRating": 1.0}
     info = {"inv": 1, "class": 4, "stats": {"spellHit": 1, "crit": 1, "dodge": 1}}
-    assert gear.score_with(info, w) == pytest.approx(12 + 7 + 12)
+    assert gearweights.score_with(info, w) == pytest.approx(12 + 7 + 12)
 
 
 def test_damage_and_healing_is_one_stat():
     """Spell power equal to healing is "+X damage and healing" (one line);
     unequal ones are a healing line and a damage line."""
     w = {"dmgheal": 1.0, "heal": 0.5, "sp": 1.0}
-    assert gear.score_with({"inv": 6, "class": 4, "stats": {"sp": 11, "heal": 11}}, w) == pytest.approx(11)
-    assert gear.score_with({"inv": 6, "class": 4, "stats": {"sp": 11, "heal": 33}}, w) == pytest.approx(11 + 16.5)
+    assert gearweights.score_with({"inv": 6, "class": 4, "stats": {"sp": 11, "heal": 11}}, w) == pytest.approx(11)
+    assert gearweights.score_with({"inv": 6, "class": 4, "stats": {"sp": 11, "heal": 33}}, w) == pytest.approx(11 + 16.5)
 
 
 def test_school_damage_adds_uncapped():
     w = {"dmgheal": 1.0, "spShadow": 1.0, "spFire": 1.0}
     st = {"sp": 10, "heal": 10, "spShadow": 20, "spFire": 5}
-    assert gear.score_with({"inv": 1, "class": 4, "stats": st}, w) == pytest.approx(35)
+    assert gearweights.score_with({"inv": 1, "class": 4, "stats": st}, w) == pytest.approx(35)
 
 
 def test_weapon_dps_by_class_and_hand(ref):
     """Melee DPS for a warrior, never a bow's; ranged for a hunter, never a
     sword's; an off-hand weapon at half; a wand by the wand weight."""
-    fury, _ = gear.weights_for(ref, "WARRIOR", "fury", "pve", None)
-    bm, _ = gear.weights_for(ref, "HUNTER", "beastmastery", "pve", None)
-    shadow, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 35)
+    fury, _ = gearweights.weights_for(ref, "WARRIOR", "fury", "pve", None)
+    bm, _ = gearweights.weights_for(ref, "HUNTER", "beastmastery", "pve", None)
+    shadow, _ = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 35)
     sword = {"inv": 13, "class": 2, "subclass": 7, "stats": {"dps": 20}}
     bow = {"inv": 15, "class": 2, "subclass": 2, "stats": {"dps": 20}}
     wand = {"inv": 26, "class": 2, "subclass": 19, "stats": {"dps": 20}}
-    assert gear.score_with(sword, fury) == pytest.approx(20 * fury["dps"])
-    assert gear.score_with(sword, fury, as_offhand=True) == pytest.approx(20 * fury["ohdps"])
-    assert gear.score_with(bow, fury) == 0
-    assert gear.score_with(bow, bm) == pytest.approx(20 * bm["rdps"])
-    assert gear.score_with(sword, bm) == pytest.approx(20 * bm.get("dps", 0))
-    assert gear.score_with(wand, shadow) == pytest.approx(20 * shadow["wand"])
-    assert gear.score_with(wand, gear.weights_for(ref, "PRIEST", "shadow", "pve", None)[0]) == 0
+    assert gearweights.score_with(sword, fury) == pytest.approx(20 * fury["dps"])
+    assert gearweights.score_with(sword, fury, as_offhand=True) == pytest.approx(20 * fury["ohdps"])
+    assert gearweights.score_with(bow, fury) == 0
+    assert gearweights.score_with(bow, bm) == pytest.approx(20 * bm["rdps"])
+    assert gearweights.score_with(sword, bm) == pytest.approx(20 * bm.get("dps", 0))
+    assert gearweights.score_with(wand, shadow) == pytest.approx(20 * shadow["wand"])
+    assert gearweights.score_with(wand, gearweights.weights_for(ref, "PRIEST", "shadow", "pve", None)[0]) == 0
 
 
 def test_available_level():
     """The required level; else the item level minus 5; a quest reward
     once its quest is at most 5 levels above, never before its minimum."""
-    assert gear.available_level({"req": 28, "ilvl": 33}) == 28
-    assert gear.available_level({"req": 0, "ilvl": 63}) == 58
-    assert gear.available_level({"ilvl": 3}) == 1
-    assert gear._source_level({"kind": "quest", "level": 39, "req_level": 30}) == 34
-    assert gear._source_level({"kind": "quest", "level": 60, "req_level": 58}) == 58
-    assert gear._source_level({"kind": "drop"}) == 0
+    assert gearweights.available_level({"req": 28, "ilvl": 33}) == 28
+    assert gearweights.available_level({"req": 0, "ilvl": 63}) == 58
+    assert gearweights.available_level({"ilvl": 3}) == 1
+    assert gearsources._source_level({"kind": "quest", "level": 39, "req_level": 30}) == 34
+    assert gearsources._source_level({"kind": "quest", "level": 60, "req_level": 58}) == 58
+    assert gearsources._source_level({"kind": "drop"}) == 0
 
 
 def test_behind_pct():
     """ForeverDB's "-N% vs best": rounded half up, at least 1, 0 when equal."""
-    assert gear.behind_pct(28, 28) == 0
-    assert gear.behind_pct(100, 99.9) == 1
-    assert gear.behind_pct(100, 74.5) == 26
-    assert gear.behind_pct(0, 0) == 0
-    assert 100 - gear.behind_pct(100, 99.99) == 99  # never "100% of BiS" for a runner-up
-    assert math.isclose(gear.behind_pct(42, 28), 33)
+    assert gearweights.behind_pct(28, 28) == 0
+    assert gearweights.behind_pct(100, 99.9) == 1
+    assert gearweights.behind_pct(100, 74.5) == 26
+    assert gearweights.behind_pct(0, 0) == 0
+    assert 100 - gearweights.behind_pct(100, 99.99) == 99  # never "100% of BiS" for a runner-up
+    assert math.isclose(gearweights.behind_pct(42, 28), 33)
 
 
 def test_modes():
-    assert gear.mode_key(None) == "lvl" and gear.mode_key("Leveling") == "lvl"
-    assert gear.mode_key("PvP") == "pvp" and gear.mode_key("raid") == "pve" and gear.mode_key("junk") == "lvl"
+    assert gearweights.mode_key(None) == "lvl" and gearweights.mode_key("Leveling") == "lvl"
+    assert gearweights.mode_key("PvP") == "pvp" and gearweights.mode_key("raid") == "pve" and gearweights.mode_key("junk") == "lvl"
 
 
 def test_polestar_settings_change_nothing(ref):
@@ -419,9 +427,9 @@ def test_polestar_settings_change_nothing(ref):
            "faction": "Alliance"}
     old = {**row, "gear_adjust": '[{"spec": "shadow", "stat": "sta", "x": 3}]', "min_upgrade": "40",
            "polestar_spec": "holy"}
-    a, b = (gear.advise(ref, gear.sheet(r), level=30) for r in (row, old))
+    a, b = (gearadvice.advise(ref, gearsheets.sheet(r), level=30) for r in (row, old))
     assert a["weights"] == b["weights"] and a["spec"] == b["spec"] and a["upgrades"] == b["upgrades"]
-    assert a["spec"]["key"] == "shadow" and a["min_upgrade_pct"] == gear.MIN_UPGRADE
+    assert a["spec"]["key"] == "shadow" and a["min_upgrade_pct"] == geartables.MIN_UPGRADE
     assert "adjusted" not in a["spec"]
     # The class rules only: no Polestar weights in the gear data.
     assert set(ref.gear) == {"CLASSES", "PROFICIENCY"} and "weights" not in ref.data

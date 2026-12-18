@@ -18,8 +18,8 @@ import warnings
 import pytest
 
 from tests import degraded as D
-from wowstats import analysis, route
-from wowstats.analysis import prep, semantic
+from wowstats import route
+from wowstats.analysis import prep, runner, semantic
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -30,7 +30,7 @@ NEW = ("explore_xp", "kills_without_xp", "rides", "distance_yd", "gold_earned_co
 
 
 def _built(rows, char=D.CHAR):
-    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=analysis.advice_for(rows, char, {}))
+    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=runner.advice_for(rows, char, {}))
     layer, ro = semantic.local(db)
 
     def ask(**q):

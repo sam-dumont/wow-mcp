@@ -53,12 +53,13 @@ import threading
 import time
 from pathlib import Path
 
-from wowstats import crafting, forever, kbcache, kbrows, talent_hotfixes, upstream
+from wowstats import craftdata, forever, kbcache, kbrows, talent_hotfixes, upstream
 from wowstats.analysis import embed
 from wowstats.kb import api
 from wowstats.kb import facts as kbfacts
 from wowstats.kb import rules as kbrules
 from wowstats.kb import schema as kbschema
+from wowstats.kb import statements as kbstatements
 from wowstats.money import price_text
 from wowstats.upstream import Upstream, build_of, builds_url, table_url
 from wowstats.upstream import write_file as _write
@@ -584,7 +585,7 @@ class KB:
 
 def with_craft_docs(items: list[dict]) -> list[dict]:
     """Index the craft reference alongside the short item entries, even with live DB2 downloads off."""
-    ref = crafting.reference()
+    ref = craftdata.reference()
     build = ref.get("source", {}).get("client_tables", {}).get("build")
     if not build:
         return items
@@ -593,16 +594,16 @@ def with_craft_docs(items: list[dict]) -> list[dict]:
     for spell, r in ref["recipes"].items():
         ident = f"recipe:{spell}"
         title = r.get("name") or f"Spell {spell}"
-        profession = crafting.NAMES[r["p"]]
-        mats = ", ".join(f"{n} × {crafting.name(i)} ({i})" for i, n in r["r"])
+        profession = craftdata.NAMES[r["p"]]
+        mats = ", ".join(f"{n} × {craftdata.name(i)} ({i})" for i, n in r["r"])
         parts = [f"{profession} spell {spell}.", f"Yellow at {r['y']}, grey at {r['g']}.", f"Reagents: {mats}."]
         if iid := r.get("i"):
-            parts.append(f"Creates {r['n']} × {crafting.name(iid)} (item {iid}).")
+            parts.append(f"Creates {r['n']} × {craftdata.name(iid)} (item {iid}).")
             related.setdefault(iid, []).append(ident)
         for pattern in ref["_teaches"].get(int(spell), []):
             rank = ref["patterns"][str(pattern)][1]
             need = f" requires {profession} {rank}" if rank else ""
-            parts.append(f"{crafting.name(pattern)} (item {pattern}){need}.")
+            parts.append(f"{craftdata.name(pattern)} (item {pattern}){need}.")
             related.setdefault(pattern, []).append(ident)
             if (pattern, "Alliance") in ref["_favor"] or (pattern, "Horde") in ref["_favor"]:
                 parts.append(f"Recorded Merchant's Favor vendors: favor:{pattern}.")
@@ -622,7 +623,7 @@ def with_craft_docs(items: list[dict]) -> list[dict]:
         offers.setdefault(iid, []).append(f"{side}: {w['npc']} in {w['area']} ({w['x']}, {w['y']}), {w['price']}.")
     for iid, lines in offers.items():
         source = next(ref["_favor"][iid, s]["source"] for s in ("Alliance", "Horde") if (iid, s) in ref["_favor"])
-        docs.append({"id": f"favor:{iid}", "kind": "vendor", "title": crafting.name(iid), "body": " ".join(lines),
+        docs.append({"id": f"favor:{iid}", "kind": "vendor", "title": craftdata.name(iid), "body": " ".join(lines),
                      "source": "Data from ForeverDB.net (https://foreverdb.net)", "url": source,
                      "source_type": "recorded vendor offers", "scope": "forever", "confidence": "high",
                      "label": "vendor observation"})
@@ -758,9 +759,9 @@ def row_docs(lane: str, f: dict, allow: dict, today, bad: list, fname: str) -> l
 
 
 def research_groups() -> dict[str, dict]:
-    """{group id: the group as the guides read it (wowstats.kbrows.statements), with its lane}: kb_get's answer
+    """{group id: the group as the guides read it (wowstats.kb.statements), with its lane}: kb_get's answer
     for a statement id the guides and gear fit cite."""
-    return {g["id"]: {**g, "lane": lane} for lane, doc in kbrows.lanes().items() for g in kbrows.statements(doc)}
+    return {g["id"]: {**g, "lane": lane} for lane, doc in kbrows.lanes().items() for g in kbstatements.statements(doc)}
 
 
 def open_question_id(lane: str, i: int, q: dict) -> str:

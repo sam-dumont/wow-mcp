@@ -21,6 +21,7 @@ import json
 import threading
 
 from wowstats.analysis import prep, semantic
+from wowstats.analysis.readable import TABLES
 
 CONST = "number"  # a literal: scales a unit, has none of its own
 HUNDRED = "number 100"  # the literal 100: a share times it is a percent
@@ -89,8 +90,6 @@ class _Rel:
 
 
 def _table(name: str, ctes: dict) -> _Rel:
-    from . import TABLES
-
     if name in ctes:
         return _Rel(ctes[name])
     per = semantic.views()

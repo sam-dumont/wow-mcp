@@ -14,7 +14,10 @@ from pathlib import Path
 import pytest
 
 from tests import kbtest
-from wowstats import gear, leveleasy, levelspecs, levelweights
+from wowstats import leveleasy, levelspecs, levelweights
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("level_weights_export", ROOT / "tools" / "level_weights" / "export.py")
@@ -286,53 +289,53 @@ def test_every_judgment_row_is_declared_and_sourced():
         assert all("Hardcore" not in s["version"] for s in r["sources"]), r["id"]
 
 
-@pytest.mark.parametrize("mode", gear.MODES)
+@pytest.mark.parametrize("mode", geartables.MODES)
 def test_every_mode_reads_the_model_for_a_covered_level(mode):
-    ref = gear.reference()
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", mode, 45)
+    ref = gearrefdata.reference()
+    w, info = gearweights.weights_for(ref, "PRIEST", "shadow", mode, 45)
     model = levelweights.for_level("PRIEST", "shadow", 45)
     assert info["model"]["levels"] == [41, 50]
     assert all(w[k] == v for k, v in model["weights"].items())
-    assert gear.score_source(info)["url"] == gear.CREDIT["url"]
+    assert gearweights.score_source(info)["url"] == geartables.CREDIT["url"]
 
 
 def test_all_profiles_score_independently_of_foreverdb(doc):
     from dataclasses import replace
 
     from wowstats import gearexport
-    ref = replace(gear.reference(), weights={})
+    ref = replace(gearrefdata.reference(), weights={})
     for name in doc["specs"]:
         cls, spec = name.split("/")
         for level in (1, 10, 11, 40, 59, 60):
-            for mode in gear.MODES:
-                w, info = gear.weights_for(ref, cls, spec, mode, level)
-                assert info["mode"] == gear.mode_at_level(mode, level)
+            for mode in geartables.MODES:
+                w, info = gearweights.weights_for(ref, cls, spec, mode, level)
+                assert info["mode"] == gearweights.mode_at_level(mode, level)
                 assert info["model"]["levels"][0] <= level <= info["model"]["levels"][1]
                 assert {k: v for k, v in w.items() if not k.startswith("_")} == (
                     gearexport.bracket_weights(cls, spec, mode, level))
-        assert gear.weights_for(ref, cls, spec, "pve", 60)[0] != gear.weights_for(ref, cls, spec, "pvp", 60)[0]
+        assert gearweights.weights_for(ref, cls, spec, "pve", 60)[0] != gearweights.weights_for(ref, cls, spec, "pvp", 60)[0]
 
 
 def test_saved_endgame_modes_use_levelling_weights_for_every_spec_before_the_cap(doc):
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     for pair in doc["specs"]:
         cls, key = pair.split("/")
         for level in (1, 15, 25, 35, 45, 59):
-            expected, info = gear.weights_for(ref, cls, key, "lvl", level)
+            expected, info = gearweights.weights_for(ref, cls, key, "lvl", level)
             for mode in ("pvp", "pve"):
-                weights, actual = gear.weights_for(ref, cls, key, mode, level)
-                assert weights == expected and gear.score_source(actual) == gear.score_source(info), (pair, mode, level)
+                weights, actual = gearweights.weights_for(ref, cls, key, mode, level)
+                assert weights == expected and gearweights.score_source(actual) == gearweights.score_source(info), (pair, mode, level)
 
 
 def test_at_sixty_the_default_is_pve_and_pvp_is_a_separate_choice():
-    ref = gear.reference()
-    pve = gear.weights_for(ref, "PRIEST", "shadow", "pve", 60)
-    pvp = gear.weights_for(ref, "PRIEST", "shadow", "pvp", 60)
-    assert gear.weights_for(ref, "PRIEST", "shadow", "lvl", 60) == pve
+    ref = gearrefdata.reference()
+    pve = gearweights.weights_for(ref, "PRIEST", "shadow", "pve", 60)
+    pvp = gearweights.weights_for(ref, "PRIEST", "shadow", "pvp", 60)
+    assert gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 60) == pve
     assert pve[0] != pvp[0]
-    assert gear.modes_out("pvp", 59) == {"key": "lvl", "label": "Leveling",
-                                         "choices": [{"key": "lvl", "label": "Leveling"}]}
-    assert [v["key"] for v in gear.modes_out("lvl", 60)["choices"]] == ["pve", "pvp"]
+    assert gearweights.modes_out("pvp", 59) == {"key": "lvl", "label": "Leveling",
+                                                "choices": [{"key": "lvl", "label": "Leveling"}]}
+    assert [v["key"] for v in gearweights.modes_out("lvl", 60)["choices"]] == ["pve", "pvp"]
 
 
 def test_the_installed_package_reads_its_own_copy(tmp_path):
@@ -417,24 +420,24 @@ def test_the_history_replay_ranks_a_pair_as_the_page_does():
     at 45, so the same order."""
     from wowstats import history
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     sc = history.Scorer(ref, "PRIEST", "shadow")
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", gear.DEFAULT_MODE, 45)
+    w, _ = gearweights.weights_for(ref, "PRIEST", "shadow", geartables.DEFAULT_MODE, 45)
     for item in (STAFF_OF_LORE, STAFF_OF_THE_SHADE):
-        assert sc.score(item, 45, gear.MAIN) == gear.score_with(ref.item(item), w, False)
+        assert sc.score(item, 45, geartables.MAIN) == gearweights.score_with(ref.item(item), w, False)
     assert sc.weights(45) != sc.weights(60)
 
 
 @pytest.mark.parametrize("cls,key", [("WARRIOR", "arms"), ("HUNTER", "beastmastery")])
 def test_only_measured_or_judged_stats_are_priced(cls, key):
-    w, _ = gear.weights_for(gear.reference(), cls, key, "lvl", 35)
+    w, _ = gearweights.weights_for(gearrefdata.reference(), cls, key, "lvl", 35)
     assert "expertise" not in w
     assert w["haste"] == levelweights.for_level(cls, key, 35)["weights"]["haste"]
 
 def test_the_active_reference_and_status_identify_the_model():
     from wowstats import dataversions
 
-    assert "specs" not in gear.reference().weights
+    assert "specs" not in gearrefdata.reference().weights
     status = dataversions.build(ROOT / "data")
     model = status["gear_weights"].copy()
     assert len(model.pop("revision")) == 16

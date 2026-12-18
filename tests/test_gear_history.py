@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import gear as gm
 from wowstats import history as hi
 from wowstats import redact
+from wowstats.gear import refdata as gearrefdata
 from wowstats.stores import iso
 
 T0 = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
@@ -22,7 +22,7 @@ def at(h: float) -> str:
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gm.reference()
+    r = gearrefdata.reference()
     if not r.available:
         pytest.skip("no bundled gear data")
     return r

@@ -14,7 +14,7 @@ thin adapter per provider (wowstats.analysis.providers): Anthropic's API
 
 When: one job per player, one timer per character. A character's timer
 is its play since its own last refresh: the last finished analysis on its
-record (analysis.last_refresh: a client's run or the server's, who and
+record (served.last_refresh: a client's run or the server's, who and
 via what in the run). A character with none counts all its play on
 record, so an alt logged into once to reserve a name stays far from due
 (the first production server run, 2026-11-21, analysed every character with no
@@ -82,7 +82,7 @@ A run that isn't done (incomplete, or stopped by a cap or an error) puts the
 character's analysis and run state back as they were: the player keeps the
 last finished analysis, never a partial one. Unless someone else wrote them
 while it ran (the player's own MCP session, the nightly recheck in its own
-process, `wow-stats analyse` by hand: analysis.guard, a file lock and a
+process, `wow-stats analyse` by hand: statefiles.guard, a file lock and a
 revision every writer moves): then nothing is put back, so their work stays,
 and the run's `why` says so.
 """
@@ -106,20 +106,9 @@ from urllib.parse import urlparse
 
 import wowstats.mcp.tools as T
 from wowstats import coverage, missing
-from wowstats.analysis import (
-    drive,
-    explored,
-    folder_lock,
-    guard,
-    last_refresh,
-    made_on,
-    prep,
-    providers,
-    sql,
-    state_dir,
-    state_unreadable,
-    writing,
-)
+from wowstats.analysis import drive, prep, providers, sql, statefiles
+from wowstats.analysis.served import explored, last_refresh, made_on
+from wowstats.analysis.statefiles import folder_lock, guard, state_dir, state_unreadable, writing
 from wowstats.mcp import context
 from wowstats.mcp.analysistools import CLIENT_ONLY
 from wowstats.stores import SESSION_BUCKETS, SourceError, opt_num, parse_t, split_sessions
@@ -1148,15 +1137,13 @@ class Runner:
         open lane at once, each in its own conversation, then the synthesis
         on what they handed in. Done is the protocol's: the synthesis
         accepted."""
-        from wowstats.analysis import load_state
-
         pending = facts_pending(self.ctx.environ(), self.char)
         if pending is not None:
             raise Waiting(str(pending))
         opened = self.call("analysis_brief", section="start")
         if "run" not in opened:
             raise Stop(str(opened.get("why") or "the run couldn't be opened"))
-        state = load_state(self.ctx.environ(), self.char)
+        state = statefiles.load_state(self.ctx.environ(), self.char)
         with drive._LOCK:
             run = drive._load_run(self.ctx.environ(), prep.norm(self.char)) or {}
         self.pack = run.get("pack_hash")
@@ -1235,7 +1222,7 @@ class Runner:
         synthesis that keeps, drops and merges them. The run's own state goes
         back too, so the next run starts clean instead of resuming on findings
         that are gone. Only when nobody else wrote the files since the run
-        started (analysis.guard): the player's own session or a recheck
+        started (statefiles.guard): the player's own session or a recheck
         meanwhile, in this process or another, keeps what it wrote, and the
         run's partial findings stay with it. A write like any other: the
         folder's revision moves."""
@@ -1333,8 +1320,6 @@ def unchanged(env: dict, char: str, cfg: Config) -> str:
     builder stored has the hash the last finished analysis judged, judged
     the same way (judge_key). Read, never worked out: without a builder,
     the run checks the same after opening (Runner.drive)."""
-    from wowstats.analysis import load_state
-
     try:
         got = drive.stored_pack(env, char)
     except drive.FactsPending:
@@ -1342,7 +1327,7 @@ def unchanged(env: dict, char: str, cfg: Config) -> str:
     if got is None:
         return ""
     judge = judge_key(cfg, char, drive.shared(drive.goals_now(env, char)), got["hash"])
-    last = explored(load_state(env, char).get("runs") or [])
+    last = explored(statefiles.load_state(env, char).get("runs") or [])
     return (f"the facts and the judging are the ones of the last analysis (pack {got['hash']}, judge {judge}): "
             "no model called" if same_judging(last, got["hash"], judge) else "")
 
@@ -1428,9 +1413,7 @@ class Service:
         ANALYSIS_STALE_PLAYED_HOURS. The one definition of "the analysis is
         out of date": the server's refresh, dashboard_refresh, the nudge
         (timers) and the page's and the MCP's mark (age) read it."""
-        from wowstats.analysis import load_state
-
-        lr = last_refresh(load_state(env, char))
+        lr = last_refresh(statefiles.load_state(env, char))
         played = self.played(env, char, _epoch(lr.get("at")) if lr else None, store)
         when = "since its last refresh" if lr else "on record, never refreshed"
         return {"char": char, "last_refresh": lr, "played_since_s": round(played),
@@ -1446,9 +1429,7 @@ class Service:
         `unknown_why`, when the play since can't be counted: the store
         didn't answer, or the Recorder missed play since (unseen_play) and
         what it saw is under the threshold. None: no analysis on record."""
-        from wowstats.analysis import load_state
-
-        lr = last_refresh(load_state(env, char))
+        lr = last_refresh(statefiles.load_state(env, char))
         if not lr:
             return None
         since = _epoch(lr.get("at")) or 0.0
@@ -1565,8 +1546,6 @@ class Service:
 
     def _standing(self, env: dict, char: str, store=None) -> dict:
         """freshness' state and the facts behind it."""
-        from wowstats.analysis import load_state
-
         if state_unreadable(env, char):
             return {"state": "unknown", "char": char, "unknown_why": "its kept file is damaged"}
         st = store
@@ -1580,7 +1559,7 @@ class Service:
             except Exception as e:  # noqa: BLE001 - the state stands (no analysis kept); the count is said unread
                 out["unknown_why"] = read_error(e, "the play on record")
         else:
-            state = load_state(env, char)
+            state = statefiles.load_state(env, char)
             v = made_on(state)
             older = v is not None and v != prep.PREP_VERSION
             played = g.get("played_since_s")

@@ -138,7 +138,7 @@ EXPORTS: tuple[Export, ...] = (
     Export("travel-reference", (*PY, "tools/travel_reference/export.py", "--codex", "{codex}"),
            ("data/travel-reference.json",), ("polestar", "client-build"), "docs/kb.md", needs=("codex",)),
     # Polestar's Codex drop rows for ForeverDB's boss drops (data/foreverdb/item-sources.json, which
-    # moves with the `foreverdb` kind), the gear advice's cross-check (wowstats.gear.codex_over);
+    # moves with the `foreverdb` kind), the gear advice's cross-check (wowstats.gear.refdata.codex_over);
     # instance keys become maps through the route reference.
     Export("codex-drops", (*PY, "tools/codex_drops/export.py", "--codex", "{codex}"),
            ("data/codex-drops.json",), ("polestar", "foreverdb"), "tools/codex_drops/export.py", needs=("codex",),
