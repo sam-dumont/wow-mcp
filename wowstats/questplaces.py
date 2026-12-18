@@ -201,6 +201,16 @@ def giver_faction(q: dict) -> int | None:
     return next((rep[str(r[1])] for r in q.get("g") or [] if r[0] == "n" and str(r[1]) in rep), None)
 
 
+def giver_npcs(q: dict) -> list[int]:
+    """The quest's giver NPCs, in the export's order."""
+    return [int(r[1]) for r in q.get("g") or [] if r[0] == "n"]
+
+
+def rep_factions() -> set[int]:
+    """The independent reputations (the export's `rep_factions`, the rule of its `rep`)."""
+    return {int(f) for f in data().get("rep_factions") or ()}
+
+
 def find(text: str) -> list[int]:
     """Quest ids by id or by part of the title (case apart), exact titles first."""
     quests = data().get("quests") or {}
