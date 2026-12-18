@@ -24,7 +24,8 @@ def _fake_home() -> Path:
     session fixture runs before the per-test HOME patch below, and a run of
     shipper.main() there renamed the machine's own ~/.config/wow-stats
     (2026-12-18), its LOG default wrote the machine's log. The machine's
-    caches that tests use (uv, Playwright's browsers) keep their place, and
+    caches and tools that tests use (uv, Playwright's browsers, Docker's
+    plugins) keep their place, and
     WOW_TESTS_REAL_HOME names the real one for the opt-in real_home tests."""
     import atexit
     import shutil
@@ -35,6 +36,7 @@ def _fake_home() -> Path:
     if os.name != "nt":
         cache = Path(os.environ.get("XDG_CACHE_HOME") or real / ".cache")
         data = Path(os.environ.get("XDG_DATA_HOME") or real / ".local" / "share")
+        os.environ.setdefault("DOCKER_CONFIG", str(real / ".docker"))  # the compose plugin (ci_only tests)
         os.environ.setdefault("UV_CACHE_DIR", str(cache / "uv"))
         os.environ.setdefault("UV_PYTHON_INSTALL_DIR", str(data / "uv" / "python"))
         os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(
