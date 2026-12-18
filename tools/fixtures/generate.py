@@ -1053,7 +1053,7 @@ def gear_sheet(p: Player) -> None:
     worn = {}
     for slot, iid in sorted({**base, **p.worn}.items()):
         live = iid if slot in LOOK_SLOTS else worn_live(iid, p.who["class"], p.who["faction"],
-                                                         frozenset(worn.values()))
+                                                         frozenset(worn.values()), p.char)
         if live is not None:
             worn[slot] = live
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
@@ -2214,9 +2214,12 @@ def liveness():
     gear: the outfit picker (worn_live) and every check (in_forever) use it.
     An item is live when
 
-    - it shows on the character (an armour or held inventory type,
-      wowstats.character3d.ARMOR/HELD; an unknown item counts as shown) only
-      if the demo's client item tables draw it (client_items), and
+    - on a character the demo's 3D store draws (`char` one of
+      store_chars(): Nibbet and the roster), an item that shows (an armour
+      or held inventory type, wowstats.character3d.ARMOR/HELD; an unknown
+      item counts as shown) only if the store's item tables draw it
+      (client_items); the test slices' other characters have no 3D store
+      and keep every item, and
     - it comes from something live in Forever today, by our data: a ForeverDB
       source labelled LIVE_LABELS, or, for an item ForeverDB doesn't list,
       Polestar's own Forever drop tables (gear-reference's `sources` or a
@@ -2237,9 +2240,11 @@ def liveness():
     drawn = client_items()
     shown = character3d.ARMOR | character3d.HELD
 
-    def is_live(iid) -> bool:
+    in_store = store_chars()
+
+    def is_live(iid, char: str | None) -> bool:
         inv = (game.get(str(iid)) or {}).get("inv")
-        if (inv is None or inv in shown) and int(iid) not in drawn:
+        if char in in_store and (inv is None or inv in shown) and int(iid) not in drawn:
             return False
         srcs = (fdb.get(str(iid)) or {}).get("sources")
         return (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
@@ -2256,8 +2261,16 @@ STAND_IN_KINDS = frozenset({"drop", "vendor"})
 STAND_IN_BAND = 5  # levels below the retired item's equip level a stand-in may sit
 
 
+def store_chars() -> frozenset[str]:
+    """The characters the demo's 3D store dresses (demo3d.profiles): Nibbet and the roster."""
+    from tools.fixtures.roster import CHARACTERS
+
+    return frozenset({DEMO, *(c.name for c in CHARACTERS)})
+
+
 @functools.cache
-def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) -> int | None:
+def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset(), char: str | None = None
+              ) -> int | None:
     """The item the demo wears for `iid`: itself while it is live
     (liveness), else a stand-in that is, chosen the
     same way every run: same equip slot, item class and subclass (cloth,
@@ -2273,7 +2286,7 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
     from wowstats.plan import tripcost
 
     is_live = _today()
-    if is_live(iid):
+    if is_live(iid, char):
         return iid
     ref = gearrefdata.reference()
     want = ref.item(iid) or {}
@@ -2288,7 +2301,7 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
                 or not req - STAND_IN_BAND <= (info.get("req") or 1) <= req
                 or not srcs or any(s["kind"] not in STAND_IN_KINDS for s in srcs)
                 or not any(s.get("side") in (None, faction) for s in srcs)
-                or not gearweights.usability(ref, info, cls, req, who)[0] or not is_live(cand)):
+                or not gearweights.usability(ref, info, cls, req, who)[0] or not is_live(cand, char)):
             continue
         print(f"demo: {names.get(str(iid))} ({iid}) is live nowhere in Forever; wearing "
               f"{names.get(str(cand))} ({cand}) in its place", file=sys.stderr)
@@ -2319,7 +2332,7 @@ def in_forever(rows: list[dict]) -> None:
                 continue
             if (r.get("race"), r.get("class")) == ("Troll", "MAGE") and int(iid) in TROLL_MAGE_LOADOUT:
                 continue  # Forever CharacterLoadout 2494 supplies these at creation.
-            if not is_live(iid):
+            if not is_live(iid, r.get("char")):
                 bad[iid] = it.get("name")
     if bad:
         raise ValueError(f"the demo wears items from nothing live in Forever: {bad}")

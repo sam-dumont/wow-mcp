@@ -153,15 +153,18 @@ def test_the_stand_in_is_one_the_demo_client_tables_draw(retired):
     retired(15129)
     seen = itemdata.sources_data()["items"]["3392"]["sources"]
     assert any(s["label"] in generate.LIVE_LABELS for s in seen) and 3392 not in generate.client_items()
-    assert not generate.liveness()(3392)
+    is_live = generate.liveness()
+    assert not is_live(3392, shaman.name)
+    # A test slice's character has no 3D store: what it wears isn't limited to the store's items.
+    assert is_live(3392, "Tilly-Gearholt")
     assert 3392 not in {it["item_id"] for it in roster.worn(shaman)}
     with pytest.raises(ValueError, match="nothing live"):
-        generate.in_forever([{"feed": "wow-gear", "items": [{"slot": 1, "item_id": 3392}]}])
+        generate.in_forever([{"feed": "wow-gear", "char": shaman.name, "items": [{"slot": 1, "item_id": 3392}]}])
     # Where it doesn't show (a ring), the client tables don't matter.
     ring = next(int(i) for i, it in itemdata.game_items()["items"].items()
                 if it["inv"] == 11 and int(i) not in generate.client_items() and any(
                     s.get("label") == "s" for s in (itemdata.sources_data()["items"].get(i) or {}).get("sources", [])))
-    assert generate.liveness()(ring)
+    assert is_live(ring, shaman.name)
 
 
 def test_a_retired_item_with_no_stand_in_leaves_its_slot_empty(retired, monkeypatch, capsys):
