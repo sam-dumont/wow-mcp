@@ -531,19 +531,14 @@ class Casc:
 
     # -- root: file id or name -> content key
 
-    def content_keys(self, fdids: set[int], names: set[str] = frozenset()) -> tuple[dict[int, bytes], dict[str, int]]:
-        """(file id -> content key, name -> file id) for the ones this build
-        has, in this install's locale (or for every locale), never the
-        low-violence copies."""
-        ck = (self.config.get("root") or "").split()
-        if not ck:
-            raise CascError("the build config names no root file")
+    def _root_file(self, ck: str) -> bytes:
+        """The root file, read once and checked against its content key."""
         if self._root is None:
             err = CascMissing("not stored on this computer")
-            for ek in self.ekeys(bytes.fromhex(ck[0])):
+            for ek in self.ekeys(bytes.fromhex(ck)):
                 def checked(data: bytes) -> bytes:
                     out = Blte(data).read()
-                    if hashlib.md5(out).digest() != bytes.fromhex(ck[0]):
+                    if hashlib.md5(out).digest() != bytes.fromhex(ck):
                         raise CascMissing("the root file doesn't match its content key (the launcher may be updating)")
                     return out
                 try:
@@ -553,82 +548,20 @@ class Casc:
                     err = e
             else:
                 raise err
-        root = self._root
-        hashes = {jenkins96(n): n for n in names}
-        found: dict[int, bytes] = {}
-        named: dict[str, int] = {}
-        want = set(fdids)
-        pos = 0
-        modern = len(root) >= 4 and struct.unpack_from("<I", root, 0)[0] == CASC_ROOT_MAGIC
-        version, nameless = 0, False
-        if modern:
-            hsize, version = struct.unpack_from("<II", root, 4)
-            if hsize == 0x18:
-                total, nnamed = struct.unpack_from("<II", root, 12)
-            else:
-                total, nnamed, hsize, version = hsize, version, 12, 0
-            if version not in (0, 1, 2):
-                raise CascError(f"unknown root version {version}")
-            nameless = total != nnamed
-            pos = hsize
-        while pos + 12 <= len(root):
-            n = struct.unpack_from("<I", root, pos)[0]
-            if modern and version == 2:
-                loc, c1, c2 = struct.unpack_from("<III", root, pos + 4)
-                content = c1 | c2 | (root[pos + 16] << 17)
-                pos += 17
-            else:
-                content, loc = struct.unpack_from("<II", root, pos + 4)
-                pos += 12
-            deltas = struct.unpack_from(f"<{n}i", root, pos)
-            pos += 4 * n
-            ids, cur = [], 0
-            for d in deltas:
-                cur += d
-                ids.append(cur)
-                cur += 1
-            use = bool(loc & self.locale) and not content & CASC_LOW_VIOLENCE
-            if modern:
-                keys_at = pos
-                pos += 16 * n
-                hashed = not (nameless and content & CASC_NO_NAME_HASH)
-                hash_at = pos
-                if hashed:
-                    pos += 8 * n
-                for i, f in enumerate(ids):
-                    if f in want:
-                        self._variant(f, loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
-                if not use:
-                    continue
-                for i, f in enumerate(ids):
-                    if f in want and f not in found:
-                        found[f] = root[keys_at + 16 * i:keys_at + 16 * i + 16]
-                if hashed and hashes:
-                    block = struct.unpack_from(f"<{n}Q", root, hash_at)
-                    for i, h in enumerate(block):
-                        name = hashes.get(h)
-                        if name and name not in named:
-                            named[name] = ids[i]
-                            found.setdefault(ids[i], root[keys_at + 16 * i:keys_at + 16 * i + 16])
-                            self._variant(ids[i], loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
-            else:  # the pre-8.2 layout: (content key, name hash) pairs
-                at = pos
-                pos += 24 * n
-                for i, f in enumerate(ids):
-                    if f in want:
-                        self._variant(f, loc, content, root[at + 24 * i:at + 24 * i + 16])
-                if not use:
-                    continue
-                for i, f in enumerate(ids):
-                    rec = root[at + 24 * i:at + 24 * i + 24]
-                    if f in want and f not in found:
-                        found[f] = rec[:16]
-                    name = hashes.get(struct.unpack_from("<Q", rec, 16)[0]) if hashes else None
-                    if name and name not in named:
-                        named[name] = f
-                        found.setdefault(f, rec[:16])
-                        self._variant(f, loc, content, rec[:16])
-        for f in want - set(found):
+        return self._root
+
+    def content_keys(self, fdids: set[int], names: set[str] = frozenset()) -> tuple[dict[int, bytes], dict[str, int]]:
+        """(file id -> content key, name -> file id) for the ones this build
+        has, in this install's locale (or for every locale), never the
+        low-violence copies."""
+        ck = (self.config.get("root") or "").split()
+        if not ck:
+            raise CascError("the build config names no root file")
+        scan = _RootScan(self, self._root_file(ck[0]), set(fdids), {jenkins96(n): n for n in names})
+        while scan.pos + 12 <= len(scan.root):
+            scan.block()
+        found, named = scan.found, scan.named
+        for f in scan.want - set(found):
             if self.options(f):  # only another locale's copy
                 found[f] = self.options(f)[0]
         return found, named
@@ -717,6 +650,97 @@ def model_refs(data: bytes) -> set[int]:
         pos += 8 + n
     out.discard(0)
     return out
+
+
+class _RootScan:
+    """One pass over a CASC root file (Casc.content_keys): its blocks, each a
+    run of file ids sharing a locale and content flags, with their content
+    keys and, when named, their name hashes. Both layouts: the modern one
+    (CASC_ROOT_MAGIC, 8.2 on) and the pre-8.2 (content key, name hash) pairs."""
+
+    def __init__(self, casc: Casc, root: bytes, want: set[int], hashes: dict[int, str]):
+        self.casc, self.root, self.want, self.hashes = casc, root, want, hashes
+        self.found: dict[int, bytes] = {}
+        self.named: dict[str, int] = {}
+        self.pos = 0
+        self.modern = len(root) >= 4 and struct.unpack_from("<I", root, 0)[0] == CASC_ROOT_MAGIC
+        self.version, self.nameless = 0, False
+        if self.modern:
+            hsize, version = struct.unpack_from("<II", root, 4)
+            if hsize == 0x18:
+                total, nnamed = struct.unpack_from("<II", root, 12)
+            else:
+                total, nnamed, hsize, version = hsize, version, 12, 0
+            if version not in (0, 1, 2):
+                raise CascError(f"unknown root version {version}")
+            self.version, self.nameless, self.pos = version, total != nnamed, hsize
+
+    def block(self) -> None:
+        root = self.root
+        n = struct.unpack_from("<I", root, self.pos)[0]
+        if self.modern and self.version == 2:
+            loc, c1, c2 = struct.unpack_from("<III", root, self.pos + 4)
+            content = c1 | c2 | (root[self.pos + 16] << 17)
+            self.pos += 17
+        else:
+            content, loc = struct.unpack_from("<II", root, self.pos + 4)
+            self.pos += 12
+        deltas = struct.unpack_from(f"<{n}i", root, self.pos)
+        self.pos += 4 * n
+        ids, cur = [], 0
+        for d in deltas:
+            cur += d
+            ids.append(cur)
+            cur += 1
+        use = bool(loc & self.casc.locale) and not content & CASC_LOW_VIOLENCE
+        if self.modern:
+            self._modern(n, ids, loc, content, use)
+        else:
+            self._legacy(n, ids, loc, content, use)
+
+    def _modern(self, n: int, ids: list[int], loc: int, content: int, use: bool) -> None:
+        root, casc = self.root, self.casc
+        keys_at = self.pos
+        self.pos += 16 * n
+        hashed = not (self.nameless and content & CASC_NO_NAME_HASH)
+        hash_at = self.pos
+        if hashed:
+            self.pos += 8 * n
+        for i, f in enumerate(ids):
+            if f in self.want:
+                casc._variant(f, loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
+        if not use:
+            return
+        for i, f in enumerate(ids):
+            if f in self.want and f not in self.found:
+                self.found[f] = root[keys_at + 16 * i:keys_at + 16 * i + 16]
+        if hashed and self.hashes:
+            block = struct.unpack_from(f"<{n}Q", root, hash_at)
+            for i, h in enumerate(block):
+                name = self.hashes.get(h)
+                if name and name not in self.named:
+                    self.named[name] = ids[i]
+                    self.found.setdefault(ids[i], root[keys_at + 16 * i:keys_at + 16 * i + 16])
+                    casc._variant(ids[i], loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
+
+    def _legacy(self, n: int, ids: list[int], loc: int, content: int, use: bool) -> None:
+        root, casc = self.root, self.casc
+        at = self.pos
+        self.pos += 24 * n
+        for i, f in enumerate(ids):
+            if f in self.want:
+                casc._variant(f, loc, content, root[at + 24 * i:at + 24 * i + 16])
+        if not use:
+            return
+        for i, f in enumerate(ids):
+            rec = root[at + 24 * i:at + 24 * i + 24]
+            if f in self.want and f not in self.found:
+                self.found[f] = rec[:16]
+            name = self.hashes.get(struct.unpack_from("<Q", rec, 16)[0]) if self.hashes else None
+            if name and name not in self.named:
+                self.named[name] = f
+                self.found.setdefault(f, rec[:16])
+                casc._variant(f, loc, content, rec[:16])
 
 
 def casc_files(casc: Casc, fdids, tables=(), follow: bool = True, max_files: int = 4000,

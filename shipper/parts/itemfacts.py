@@ -221,14 +221,11 @@ def read_dbcache(path: Path) -> bytes | None:
     return data if len(data) <= DBCACHE_MAX else None
 
 
-def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
-                    tally: dict | None = None) -> str | None:
-    """The item facts (above): None when skipped, else what happened.
-    force: now, whatever the last try's time (--prefill); tally gets the counts."""
-    if not item_facts_on():
-        return None
-    st = state.setdefault("item_facts", {})
-    now = time.time() if now is None else now
+def _hotfix_cache_due(st: dict, now: float, force: bool) -> tuple[Casc, Path, str] | None:
+    """(the install, its hotfix cache, the cache's signature) when it is time
+    to look: forced, or ITEMS_RECHECK_S after the last try on the same file,
+    ITEMS_RETRY_S on a changed one. None without a readable install or a
+    cache (the client hasn't been logged in yet)."""
     try:
         casc = Casc(common.WOW.parent)
     except CascError:
@@ -237,7 +234,7 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
     try:
         info = path.stat()
     except OSError:
-        return None  # the client hasn't been logged in yet
+        return None
     sig = f"{casc.version}:{info.st_size}:{info.st_mtime_ns}"
     try:
         ago = now - float(st.get("tried", 0))
@@ -245,15 +242,78 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
         ago = now
     if not force and 0 <= ago < (ITEMS_RECHECK_S if st.get("sig") == sig else ITEMS_RETRY_S):
         return None
-    st["tried"] = now
-    try:
-        src = update_source()
-    except UpdateError as e:
-        log(f"item facts: {e}")
-        return "refused"
-    if src is None:
-        return None
-    base, auth = src
+    return casc, path, sig
+
+
+class _FactsSend:
+    """One run's item facts to one server (ITEMS_PATH)."""
+
+    def __init__(self, base: str, auth: dict, casc: Casc, items: dict):
+        self.base, self.auth, self.casc, self.items = base, auth, casc, items
+        self.q = urllib.parse.urlencode({"build": casc.version})
+
+    def need(self, st: dict, sig: str) -> tuple[list[int], dict[str, int], int] | str:
+        """(the items it wants, the tables it wants, items a post) or, when
+        it can't say, what happened."""
+        body = json.dumps({"items": [[i, f["h"]] for i, f in sorted(self.items.items())]}).encode()
+        code, ans = _assets_call(f"{self.base}{ITEMS_PATH}/need?{self.q}",
+                                 {**self.auth, "Content-Type": "application/json"}, body)
+        if code == 404:  # a server without item facts
+            st["sig"] = sig
+            return "no server"
+        if code != 200:
+            if code:
+                log(f"item facts: the server answered HTTP {code}")
+            return "no server"
+        try:
+            need = json.loads(ans)
+            want = [int(i) for i in need.get("want") or [] if int(i) in self.items]
+            tables = {str(k): int(v) for k, v in (need.get("tables") or {}).items()
+                      if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
+            per_post = max(1, min(ITEMS_POST_MAX, int(need.get("max_items") or ITEMS_POST_MAX)))
+        except (ValueError, TypeError, AttributeError):
+            return "no server"
+        return want, tables, per_post
+
+    def tables(self, tables: dict[str, int]) -> bool:
+        """The client tables it asked for; False when it refused one."""
+        try:
+            got, by_name, _ = casc_files(self.casc, [], tables, follow=False)
+        except CascError as e:
+            log(f"item facts: can't read the game's files ({e})")
+            got, by_name = {}, {}
+        for name in tables:
+            blob = got.get(by_name.get(name, -1))
+            if blob is None:
+                continue
+            headers = {**self.auth, "X-Content-SHA256": hashlib.sha256(blob).hexdigest()}
+            code, _ = _assets_call(f"{self.base}{ITEMS_PATH}/table/{name}?{self.q}", headers, blob)
+            if code != 200:
+                log(f"item facts: the server refused the {name} table (HTTP {code})")
+                return False
+        return True
+
+    def facts(self, want: list[int], per_post: int, tally: dict | None) -> int | None:
+        """The wanted items' facts, per_post a post: how many went, None when
+        a post was refused (the rest next run)."""
+        sent = 0
+        for k in range(0, len(want), per_post):
+            part = want[k:k + per_post]
+            chunk = json.dumps({"items": [self.items[i] for i in part]}, ensure_ascii=False).encode()
+            code, _ = _assets_call(f"{self.base}{ITEMS_PATH}/facts?{self.q}",
+                                   {**self.auth, "Content-Type": "application/json"}, chunk)
+            if code != 200:
+                log(f"item facts: {sent} of {len(want)} sent, then HTTP {code}; the rest next run")
+                return None
+            sent += len(part)
+            if tally is not None:
+                tally["items"] = sent
+        return sent
+
+
+def _read_hotfix_items(st: dict, path: Path, sig: str) -> dict | str | None:
+    """The cache's items, or "unreadable" (logged once per reason), None
+    when the file can't be read."""
     data = read_dbcache(path)
     if data is None:
         return None
@@ -265,53 +325,45 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
         st["sig"] = sig  # the same file says the same: no retry before it changes
         return "unreadable"
     st.pop("error", None)
-    q = urllib.parse.urlencode({"build": casc.version})
-    body = json.dumps({"items": [[i, f["h"]] for i, f in sorted(items.items())]}).encode()
-    code, ans = _assets_call(f"{base}{ITEMS_PATH}/need?{q}", {**auth, "Content-Type": "application/json"}, body)
-    if code == 404:  # a server without item facts
-        st["sig"] = sig
-        return "no server"
-    if code != 200:
-        if code:
-            log(f"item facts: the server answered HTTP {code}")
-        return "no server"
+    return items
+
+
+def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
+                    tally: dict | None = None) -> str | None:
+    """The item facts (above): None when skipped, else what happened.
+    force: now, whatever the last try's time (--prefill); tally gets the counts."""
+    if not item_facts_on():
+        return None
+    st = state.setdefault("item_facts", {})
+    now = time.time() if now is None else now
+    due = _hotfix_cache_due(st, now, force)
+    if due is None:
+        return None
+    casc, path, sig = due
+    st["tried"] = now
     try:
-        need = json.loads(ans)
-        want = [int(i) for i in need.get("want") or [] if int(i) in items]
-        tables = {str(k): int(v) for k, v in (need.get("tables") or {}).items()
-                  if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
-        per_post = max(1, min(ITEMS_POST_MAX, int(need.get("max_items") or ITEMS_POST_MAX)))
-    except (ValueError, TypeError, AttributeError):
-        return "no server"
+        src = update_source()
+    except UpdateError as e:
+        log(f"item facts: {e}")
+        return "refused"
+    if src is None:
+        return None
+    items = _read_hotfix_items(st, path, sig)
+    if not isinstance(items, dict):
+        return items
+    send = _FactsSend(*src, casc, items)
+    need = send.need(st, sig)
+    if isinstance(need, str):
+        return need
+    want, tables, per_post = need
     if tally is not None:
         tally["items_known"] = len(items) - len(want)
         tally["items"] = 0
-    if tables:
-        try:
-            got, by_name, _ = casc_files(casc, [], tables, follow=False)
-        except CascError as e:
-            log(f"item facts: can't read the game's files ({e})")
-            got, by_name = {}, {}
-        for name in tables:
-            blob = got.get(by_name.get(name, -1))
-            if blob is None:
-                continue
-            headers = {**auth, "X-Content-SHA256": hashlib.sha256(blob).hexdigest()}
-            code, _ = _assets_call(f"{base}{ITEMS_PATH}/table/{name}?{q}", headers, blob)
-            if code != 200:
-                log(f"item facts: the server refused the {name} table (HTTP {code})")
-                return "refused"
-    sent = 0
-    for k in range(0, len(want), per_post):
-        part = want[k:k + per_post]
-        chunk = json.dumps({"items": [items[i] for i in part]}, ensure_ascii=False).encode()
-        code, _ = _assets_call(f"{base}{ITEMS_PATH}/facts?{q}", {**auth, "Content-Type": "application/json"}, chunk)
-        if code != 200:
-            log(f"item facts: {sent} of {len(want)} sent, then HTTP {code}; the rest next run")
-            return "refused"
-        sent += len(part)
-        if tally is not None:
-            tally["items"] = sent
+    if tables and not send.tables(tables):
+        return "refused"
+    sent = send.facts(want, per_post, tally)
+    if sent is None:
+        return "refused"
     st["sig"] = sig
     if sent:
         log(f"item facts: {sent} item(s) the server didn't have, from the game's hotfix cache")

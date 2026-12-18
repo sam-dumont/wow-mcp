@@ -312,6 +312,106 @@ def cl_run(path: Path, fs: dict, char: str, read: int, first: float, last: float
               "advanced": head[2] == "1" if len(head) > 2 and head[1] == "ADVANCED_LOG_ENABLED" else None})
 
 
+def _legacy_log(logs: list[Path], st: dict, state: dict) -> Path | None:
+    """The log a shipper from before cl_companion_tail read last: its tail
+    gives the companions once."""
+    if "cl_companion_tail" in state:
+        return None
+    checked = [p for p in logs if st.get(p.name, {}).get("version") and st[p.name].get("offset")]
+    return max(checked, key=lambda p: st[p.name]["version"][3], default=None)
+
+
+def _log_state(st: dict, path: Path) -> dict:
+    """The log's state from the last run, as this run reads it."""
+    fs = dict(st.get(path.name) or {})
+    for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
+        fs.pop(k, None)
+    for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
+        if k in fs:
+            fs[k] = json.loads(json.dumps(fs[k]))
+    return fs
+
+
+def _catch_up(path: Path, fs: dict, opened, old: int, legacy: Path | None, our_chars: set[str],
+              fallback_char: str | None, state: dict, out: Out) -> None:
+    """What an older reader left: the fights and sightings read again from
+    the start (cl_reread, cl_reseen), the companions of the legacy log's tail."""
+    if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
+        cl_reread(path, fs, our_chars, fallback_char, state, out)
+    fs["reader"] = FIGHT_READER
+    if fs.get("offset") and fs.get("seen", 1) < PLAYER_READER:
+        cl_reseen(path.name, fs, path, our_chars, fallback_char, state, out)
+    fs["seen"] = PLAYER_READER
+    if path == legacy and (opened is None or opened[1] == old):
+        if opened:
+            fs["version"] = opened[3]
+        cl_companion_tail(path, old, fs, state)
+
+
+def _read_new_lines(opened, fs: dict, char: str | None, our_chars: set[str], state: dict, seen_players: dict,
+                    out: Out) -> tuple[str | None, int, float | None, float | None]:
+    """The log's new lines, each to the readers (the fight, the companions,
+    the sightings): (the character at the end, lines read, first and last time)."""
+    read, first, last = 0, None, None
+    for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
+        line = raw.decode("utf-8", "replace")
+        m = CL_LINE.match(line)
+        if not m:
+            continue
+        t = cl_time(m)
+        read, first, last = read + 1, t if first is None else first, t
+        event, rest = m.group(9), m.group(10) or ""
+        cols = next(csv.reader([rest]), []) if rest else []
+        char, owner = cl_turn(event, cols, fs, char, our_chars, state)
+        cl_companion(event, cols, owner, t, fs, state)
+        fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
+                   state.get("cl_realm"))
+        if event == "ZONE_CHANGE" and len(cols) >= 2:
+            fs["zone"] = cols[1]
+        cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen_players, out)
+    return char, read, first, last
+
+
+def _keep_copy(path: Path, fs: dict, out: Out) -> None:
+    try:
+        cl_archive(path, fs)
+    except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
+        out.fail("combat log archive copy")
+        log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
+            "its fights and sightings went on, the next run copies it again")
+
+
+def _log_unread(path: Path, fs: dict, lines: int, unread: int) -> None:
+    log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
+        + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
+           "so its fights go without damage; turn on Advanced Combat Logging in the game's options"
+           if fs.get("advanced") is None else "have the columns of the layout the log declares: "
+           "those fights go without damage"))
+
+
+def _read_log(path: Path, fs: dict, legacy: Path | None, our_chars: set[str], fallback_char: str | None,
+              state: dict, seen_players: dict, out: Out, keep: bool) -> None:
+    """One log file, from where the last run stopped."""
+    old = fs.get("offset", 0)
+    opened = cl_open(path, fs)
+    _catch_up(path, fs, opened, old, legacy, our_chars, fallback_char, state, out)
+    char = fs.get("char", fallback_char)
+    if not char and len(our_chars) == 1:
+        char = next(iter(our_chars))
+    char, read, first, last = _read_new_lines(opened, fs, char, our_chars, state, seen_players, out)
+    f = fs.get("fight")
+    if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
+        # nothing came for minutes: sent, and kept should more of it come
+        fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
+    if keep:
+        _keep_copy(path, fs, out)
+    lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
+    if read and char:
+        cl_run(path, fs, char, read, first, last, unread, out)
+    if unread:
+        _log_unread(path, fs, lines, unread)
+
+
 def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out,
                        keep: bool = False) -> None:
     """Logs/WoWCombatLog*.txt: from the new lines of each, the fights
@@ -321,69 +421,10 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
     logs = sorted((common.WOW / "Logs").glob("WoWCombatLog*.txt"))
     st = state.setdefault("cl", {})
     seen_players = state.setdefault("cl_players", {})
-    legacy = None
-    if "cl_companion_tail" not in state:
-        checked = [p for p in logs if st.get(p.name, {}).get("version") and st[p.name].get("offset")]
-        legacy = max(checked, key=lambda p: st[p.name]["version"][3], default=None)
+    legacy = _legacy_log(logs, st, state)
     for path in logs:
-        fs = dict(st.get(path.name) or {})
-        for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
-            fs.pop(k, None)
-        for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
-            if k in fs:
-                fs[k] = json.loads(json.dumps(fs[k]))
-        old = fs.get("offset", 0)
-        opened = cl_open(path, fs)
-        if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
-            cl_reread(path, fs, our_chars, fallback_char, state, out)
-        fs["reader"] = FIGHT_READER
-        if fs.get("offset") and fs.get("seen", 1) < PLAYER_READER:
-            cl_reseen(path.name, fs, path, our_chars, fallback_char, state, out)
-        fs["seen"] = PLAYER_READER
-        if path == legacy and (opened is None or opened[1] == old):
-            if opened:
-                fs["version"] = opened[3]
-            cl_companion_tail(path, old, fs, state)
-        char = fs.get("char", fallback_char)
-        if not char and len(our_chars) == 1:
-            char = next(iter(our_chars))
-        read, first, last = 0, None, None
-        for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
-            line = raw.decode("utf-8", "replace")
-            m = CL_LINE.match(line)
-            if not m:
-                continue
-            t = cl_time(m)
-            read, first, last = read + 1, t if first is None else first, t
-            event, rest = m.group(9), m.group(10) or ""
-            cols = next(csv.reader([rest]), []) if rest else []
-            char, owner = cl_turn(event, cols, fs, char, our_chars, state)
-            cl_companion(event, cols, owner, t, fs, state)
-            fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
-                       state.get("cl_realm"))
-            if event == "ZONE_CHANGE" and len(cols) >= 2:
-                fs["zone"] = cols[1]
-            cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen_players, out)
-        f = fs.get("fight")
-        if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
-            # nothing came for minutes: sent, and kept should more of it come
-            fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
-        if keep:
-            try:
-                cl_archive(path, fs)
-            except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
-                out.fail("combat log archive copy")
-                log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
-                    "its fights and sightings went on, the next run copies it again")
-        lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
-        if read and char:
-            cl_run(path, fs, char, read, first, last, unread, out)
-        if unread:
-            log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
-                + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
-                   "so its fights go without damage; turn on Advanced Combat Logging in the game's options"
-                   if fs.get("advanced") is None else "have the columns of the layout the log declares: "
-                   "those fights go without damage"))
+        fs = _log_state(st, path)
+        _read_log(path, fs, legacy, our_chars, fallback_char, state, seen_players, out, keep)
         st[path.name] = fs
     cl_reread_kept({p.name for p in logs}, st, our_chars, fallback_char, state, out)
     for name, fs in st.items():  # a log gone from Logs/: its sightings from the kept copy, as its fights above

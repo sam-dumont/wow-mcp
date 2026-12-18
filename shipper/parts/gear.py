@@ -107,19 +107,20 @@ def _first(*dbs: dict | None):
     return next((d for d in dbs if isinstance(d, dict)), None)
 
 
-def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
-    """The character sheet for one character, from the account's and the
-    character's SavedVariables. None when no addon knows its gear or skills."""
+def _syndicator_sheet(acct: Path, char: str) -> dict | None:
+    """The character's entry in Syndicator's data, None when it doesn't know it."""
     synd = next(iter(read_sv_versions(acct / "SavedVariables" / "Syndicator.lua")), None) or {}
-    sheet = None
     for c in (((synd.get("SYNDICATOR_DATA") or {}).get("Characters")) or {}).values():
         det = (c or {}).get("details") or {}
         if isinstance(det, dict) and char_of(str(det.get("character") or "")) == char:
-            sheet = c
-            break
+            return c
+    return None
+
+
+def _equipped(sheet: dict | None) -> tuple[list[dict], int | None]:
+    """(the items worn, by slot; the ammo's item id) of a Syndicator sheet."""
     items = []
     ammo_item_id = None
-    det = (sheet or {}).get("details") or {}
     for idx, it in ((sheet or {}).get("equipped") or {}).items():
         try:
             slot = int(idx) - 1
@@ -138,7 +139,12 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
                       # Since 0.2.2; the server reads a missing key as "unknown".
                       "enchant_id": link_enchant(it.get("itemLink")), **link_bonuses(it.get("itemLink"))})
     items.sort(key=lambda i: i["slot"])
+    return items, ammo_item_id
 
+
+def _professions(acct: Path, char: str) -> list[dict]:
+    """The character's professions: Polestar's ranks, with DataStore_Crafts'
+    caps (profession_caps), highest rank first."""
     profs: dict[int, dict] = {}
     pole = next(iter(read_sv_versions(acct / "SavedVariables" / "Polestar.lua")), None) or {}
     for key, c in ((((pole.get("PolestarDB") or {}).get("alts") or {}).get("chars")) or {}).items():
@@ -149,21 +155,26 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
     for sid, cap in profession_caps(acct, char).items():
         p = profs.setdefault(sid, {"skill_id": sid, "name": PROFESSIONS.get(sid), "rank": cap["rank"]})
         p.update(rank=max(p["rank"], cap["rank"]), cap=cap["cap"], cap_at=cap["cap_at"])
-    professions = sorted((p for p in profs.values() if p["name"]), key=lambda p: (-(p["rank"] or 0), p["name"]))
+    return sorted((p for p in profs.values() if p["name"]), key=lambda p: (-(p["rank"] or 0), p["name"]))
 
-    cls = det.get("className")
+
+def _spec(acct: Path, char: str, cls, gq: dict) -> tuple[str | None, str | None]:
+    """(spec, the addon it came from): ForeverLevelingBiS's, else
+    GearQuestForever's pick for the class."""
     spec = spec_from = None
     bis = next(iter(read_sv_versions(acct / "SavedVariables" / "ForeverLevelingBiS.lua")), None) or {}
     for key, c in (((bis.get("ForeverLevelingBiSDB") or {}).get("chars")) or {}).items():
         if char_of(str(key).split("-")[0]) == char and isinstance(c, dict) and isinstance(c.get("spec"), str):
             spec, spec_from = c["spec"], "ForeverLevelingBiS"
-    gq = _first(*read_sv_versions(cdir / "GearQuestForever.lua")) or {}
-    gq = gq.get("GearQuestForeverCharDB") or {}
     if not spec and isinstance(cls, str):
         spec = ((gq.get("specPick") or {}).get(cls))
         spec_from = "GearQuestForever" if spec else None
-    # Upgrades the player chose to hunt in GearQuestForever:
-    # "gen:<class>:<item id>:<slot>:<level>:<spec>:<faction>" -> status.
+    return spec, spec_from
+
+
+def _wanted(gq: dict) -> list[dict]:
+    """Upgrades the player chose to hunt in GearQuestForever:
+    "gen:<class>:<item id>:<slot>:<level>:<spec>:<faction>" -> status."""
     wanted = []
     for key, h in (gq.get("hunts") or {}).items():
         parts = str(key).split(":")
@@ -172,14 +183,31 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
         info = item_info(int(parts[2]))
         wanted.append({**info, "slot_name": parts[3], "level": int(parts[4]) if parts[4].isdigit() else None})
     wanted.sort(key=lambda w: (w["level"] or 0, w["slot_name"]))
+    return wanted
 
+
+def _class_train_level(cdir: Path) -> dict:
+    """Polestar's last class trainer visit: the level it was at (Engine.lua
+    classTrainVisit, set when a class trainer's window opens)."""
+    pcdb = next(iter(read_sv_versions(cdir / "Polestar.lua")), None) or {}
+    visit = (pcdb.get("PolestarCharDB") or {}).get("classTrainVisit")
+    return {"class_train_level": int(visit)} if isinstance(visit, (int, float)) and visit > 0 else {}
+
+
+def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
+    """The character sheet for one character, from the account's and the
+    character's SavedVariables. None when no addon knows its gear or skills."""
+    sheet = _syndicator_sheet(acct, char)
+    det = (sheet or {}).get("details") or {}
+    items, ammo_item_id = _equipped(sheet)
+    professions = _professions(acct, char)
+    cls = det.get("className")
+    gq = (_first(*read_sv_versions(cdir / "GearQuestForever.lua")) or {}).get("GearQuestForeverCharDB") or {}
+    spec, spec_from = _spec(acct, char, cls, gq)
+    wanted = _wanted(gq)
     if not items and not professions and not ammo_item_id:
         return None
     recipes = recipes_of(acct, char)
-    # Polestar's last class trainer visit: the level it was at (Engine.lua
-    # classTrainVisit, set when a class trainer's window opens).
-    pcdb = next(iter(read_sv_versions(cdir / "Polestar.lua")), None) or {}
-    visit = (pcdb.get("PolestarCharDB") or {}).get("classTrainVisit")
     rated = [i["item_level"] for i in items if i["slot"] not in NO_ITEM_LEVEL and i["item_level"]]
     # Syndicator doesn't know the character: its equipment wasn't seen, so
     # `items` goes out (unknown), not as an empty list that reads "wears
@@ -192,7 +220,7 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
             # Sex and guild come from Battle.net's profile (owner, 2026-11-20).
             "class": cls, "race": det.get("race"), "faction": det.get("faction"),
             **({"recipes": recipes} if recipes else {}),
-            **({"class_train_level": int(visit)} if isinstance(visit, (int, float)) and visit > 0 else {})}
+            **_class_train_level(cdir)}
 
 
 def datastore_crafts(acct: Path, char: str) -> dict | None:

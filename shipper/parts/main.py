@@ -86,7 +86,7 @@ def reextract_run(tree: Path, ship_it: bool) -> int:
     return 0
 
 
-def main() -> int:
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="extract from the live files to stdout, write nothing")
     ap.add_argument("--no-ship", action="store_true", help="archive and extract only")
@@ -115,77 +115,181 @@ def main() -> int:
                                                  "comma-separated, or @file")
     ap.add_argument("--wow-root", default="", help="with --casc-extract: the folder holding .build.info "
                                                    "(default: the one above the configured _forever_)")
-    a = ap.parse_args()
+    return ap
+
+
+def _listed(v: str) -> list[str]:
+    """"a,b" or "@file" holding the same."""
+    v = Path(v[1:]).expanduser().read_text(encoding="utf-8") if v.startswith("@") else v
+    return [x for x in re.split(r"[\s,]+", v) if x]
+
+
+def _casc_diagnose(a: argparse.Namespace) -> int:
+    ids = Path(a.fdids[1:]).expanduser().read_text(encoding="utf-8") if a.fdids.startswith("@") else a.fdids
+    for line in casc_diagnose(Path(a.wow_root).expanduser() if a.wow_root else common.WOW.parent,
+                              [int(x) for x in re.split(r"[\s,]+", ids) if x]):
+        print(line)
+    return 0
+
+
+def _casc_extract(a: argparse.Namespace) -> int:
+    root = Path(a.wow_root).expanduser() if a.wow_root else common.WOW.parent
+    try:
+        fdids = [int(x) for x in _listed(a.fdids)]
+        # Name, or Name=file id (Forever's root has no names: only the id finds a table there).
+        tables = {t.split("=", 1)[0]: int(t.split("=", 1)[1]) if "=" in t else 0 for t in _listed(a.tables)}
+        man = casc_extract(root, Path(a.casc_extract).expanduser(), fdids, tables)
+    except (CascError, ValueError, OSError) as e:
+        log(f"casc: {e}")
+        return 1
+    log(f"casc: {len(man['files'])} files ({sum(f['size'] for f in man['files'].values())} bytes) "
+        f"from {man['product']} {man['version']} to {a.casc_extract}; {len(man['missing'])} missing")
+    return 0
+
+
+def _talents_check() -> int:
+    # The player's own check, typed in their terminal: never run unattended
+    # (a script, an agent) against a real install.
+    if not in_temp(common.WOW) and not (sys.stdin is not None and sys.stdin.isatty()):
+        print(f"--talents-check reads your WoW folder ({common.WOW}): run it yourself, in a terminal.", file=sys.stderr)
+        return 2
+    for i, acct in enumerate(accounts(common.WOW / "WTF"), 1):
+        print(f"account {i}: " + ", ".join(f"{v} {k}" for k, v in wowsims_counts(acct, roster(acct)).items()))
+    return 0
+
+
+def _install_recorder() -> int:
+    try:
+        # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
+        # end-to-end serves a fake release from localhost); both or neither, never set in production.
+        url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
+        said = install_recorder(common.WOW, url=url, sha256=sha) if url and sha else install_recorder(common.WOW)
+    except RecorderError as e:  # the log line shows in the installer's window too
+        log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
+            "Everything else, The addons, step by step.")
+        return 1
+    log(said)
+    return 0
+
+
+def _print_wow_dir() -> int:
+    print(common.WOW)
+    return 0
+
+
+def _one_shot(a: argparse.Namespace) -> int | None:
+    """The modes that do one thing and stop (the installers', the checks by
+    hand): their exit code, None for a run."""
+    modes = ((a.casc_diagnose, lambda: _casc_diagnose(a)), (a.casc_extract, lambda: _casc_extract(a)),
+             (a.print_wow_dir, _print_wow_dir), (a.talents_check, _talents_check), (a.preflight, preflight),
+             (a.prefill, prefill), (a.install_recorder, _install_recorder))
+    return next((run() for on, run in modes if on), None)
+
+
+def _dry_run() -> int:
+    state: dict = {}
+    out = Out(dry=True)
+    load_client(state)
+    extract_tree(common.WOW / "WTF", state, out)
+    ours, latest = our_characters(common.WOW / "WTF")
+    extract_combatlogs(ours, latest, state, out)
+    setup_event(state, out, force=True)
+    log("dry run:", json.dumps(dict(sorted(out.counts.items()))))
+    log("dry run:", out.summary())
+    return 0
+
+
+def _keep_version() -> None:
+    """This run's version of the files (archive), unless the archive is off
+    (stats only: the spool and sent/ still keep every event)."""
+    if archive_on():
+        try:
+            archive()
+        except Exception as e:  # noqa: BLE001 - no version this run: the events still go, and the summary says so
+            set_archive_error(f"{type(e).__name__}: {str(e)[:200]}")
+            log(f"archive: no version kept this run ({common.ARCHIVE_ERROR})")
+
+
+def _extract(tree: Path, backfill_too: bool) -> tuple[dict, bool]:
+    """The run's events into the spool, and the state that counts them:
+    (the state, whether the extraction failed). A failure keeps the state
+    as it was: the next run extracts it again."""
+    state = load_state()
+    out = Out(dry=False)
+    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
+    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
+    try:
+        if backfill_too:
+            backfill(state, out)
+        step("Polestar Client", load_client, state)  # after the backfill: the current tree's pass takes them, once
+        extract_tree(tree, state, out)
+        ours, latest = our_characters(tree)
+        step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
+        if archive_on():
+            step("old git archive", git_import)
+        if owed:
+            step("archive history", archive_history, state, out)
+        setup_event(state, out, force=bool(out.counts))
+    except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
+        out.discard()
+        log("extract failed; sending what is spooled:\n" + traceback.format_exc())
+        return load_state(), True  # without this run's half-done marks
+    spooled = out.close()  # the spool first: a crash before the state only repeats events
+    save_state(state)
+    if spooled:
+        log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
+        log(f"extract: {spooled.name}:", out.summary() + versions_note() + archive_note(state))
+    return state, False
+
+
+def _foreverdb_send() -> None:
+    """Off unless foreverdb_send = true; a file next to this one (docs/shipper.md)."""
+    try:
+        import foreverdb_send  # noqa: PLC0415
+
+        foreverdb_send.maybe_send(sys.modules[__name__])
+    except ImportError:
+        if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", common.CONFIG.get("foreverdb_send", ""))).strip().lower() in (
+                "1", "true", "yes", "on"):
+            log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
+                "(run the installer again, or update)")
+    except Exception as e:  # noqa: BLE001 - sending to foreverdb.net never stops the shipping
+        log(f"foreverdb send: {type(e).__name__}: {e}")
+
+
+def _ship_all(state: dict) -> None:
+    """The spool, then what goes beside it; none of those stops the others."""
+    ship()
+    try:
+        ship_assets(state)
+    except Exception as e:  # noqa: BLE001 - the 3D files never stop the shipping
+        log(f"3d files: {type(e).__name__}: {e}")
+    try:
+        ship_item_facts(state)
+    except Exception as e:  # noqa: BLE001 - the item facts never stop the shipping
+        log(f"item facts: {type(e).__name__}: {e}")
+    _foreverdb_send()
+    try:
+        check_update(state)
+    except Exception as e:  # noqa: BLE001 - an update bug never stops the shipping
+        log(f"auto-update: {type(e).__name__}: {e}; keeping {VERSION}")
+    save_state(state)
+
+
+def main() -> int:
+    a = _parser().parse_args()
     set_dry(a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract) or a.casc_diagnose)
     configure()
-    if a.casc_diagnose:
-        ids = Path(a.fdids[1:]).expanduser().read_text(encoding="utf-8") if a.fdids.startswith("@") else a.fdids
-        for line in casc_diagnose(Path(a.wow_root).expanduser() if a.wow_root else common.WOW.parent,
-                                  [int(x) for x in re.split(r"[\s,]+", ids) if x]):
-            print(line)
-        return 0
-    if a.casc_extract:
-        root = Path(a.wow_root).expanduser() if a.wow_root else common.WOW.parent
-        try:
-            def listed(v: str) -> list[str]:  # "a,b" or "@file" holding the same
-                v = Path(v[1:]).expanduser().read_text(encoding="utf-8") if v.startswith("@") else v
-                return [x for x in re.split(r"[\s,]+", v) if x]
-
-            fdids = [int(x) for x in listed(a.fdids)]
-            # Name, or Name=file id (Forever's root has no names: only the id finds a table there).
-            tables = {t.split("=", 1)[0]: int(t.split("=", 1)[1]) if "=" in t else 0 for t in listed(a.tables)}
-            man = casc_extract(root, Path(a.casc_extract).expanduser(), fdids, tables)
-        except (CascError, ValueError, OSError) as e:
-            log(f"casc: {e}")
-            return 1
-        log(f"casc: {len(man['files'])} files ({sum(f['size'] for f in man['files'].values())} bytes) "
-            f"from {man['product']} {man['version']} to {a.casc_extract}; {len(man['missing'])} missing")
-        return 0
-    if a.print_wow_dir:
-        print(common.WOW)
-        return 0
-    if a.talents_check:
-        # The player's own check, typed in their terminal: never run unattended
-        # (a script, an agent) against a real install.
-        if not in_temp(common.WOW) and not (sys.stdin is not None and sys.stdin.isatty()):
-            print(f"--talents-check reads your WoW folder ({common.WOW}): run it yourself, in a terminal.", file=sys.stderr)
-            return 2
-        for i, acct in enumerate(accounts(common.WOW / "WTF"), 1):
-            print(f"account {i}: " + ", ".join(f"{v} {k}" for k, v in wowsims_counts(acct, roster(acct)).items()))
-        return 0
-    if a.preflight:
-        return preflight()
-    if a.prefill:
-        return prefill()
-    if a.install_recorder:
-        try:
-            # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
-            # end-to-end serves a fake release from localhost); both or neither, never set in production.
-            url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
-            said = install_recorder(common.WOW, url=url, sha256=sha) if url and sha else install_recorder(common.WOW)
-        except RecorderError as e:  # the log line shows in the installer's window too
-            log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
-                "Everything else, The addons, step by step.")
-            return 1
-        log(said)
-        return 0
+    done = _one_shot(a)
+    if done is not None:
+        return done
     # --replay reads sent/ only: a PC without the game (not installed yet,
     # moved) still refills the server (recovery drill, 2026-11-22).
     if not a.replay and not (common.WOW / "WTF").is_dir():
         log(f"no WTF folder in {common.WOW}: set wow_dir in {config_path()}")
         return 0
-
     if a.dry_run:
-        state: dict = {}
-        out = Out(dry=True)
-        load_client(state)
-        extract_tree(common.WOW / "WTF", state, out)
-        ours, latest = our_characters(common.WOW / "WTF")
-        extract_combatlogs(ours, latest, state, out)
-        setup_event(state, out, force=True)
-        log("dry run:", json.dumps(dict(sorted(out.counts.items()))))
-        log("dry run:", out.summary())
-        return 0
+        return _dry_run()
 
     rotate_log()
     common.ARCHIVE.mkdir(parents=True, exist_ok=True)
@@ -209,70 +313,12 @@ def main() -> int:
         return 0
     keep_client()
     tree = common.WOW / "WTF"
-    if archive_on():  # off: stats only, the spool and sent/ still keep every event
-        try:
-            archive()
-        except Exception as e:  # noqa: BLE001 - no version this run: the events still go, and the summary says so
-            set_archive_error(f"{type(e).__name__}: {str(e)[:200]}")
-            log(f"archive: no version kept this run ({common.ARCHIVE_ERROR})")
-
+    _keep_version()
     if a.reextract:
         return reextract_run(tree, ship_it=not a.no_ship)
-
-    state = load_state()
-    out = Out(dry=False)
-    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
-    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
-    failed = False
-    try:
-        if a.backfill:
-            backfill(state, out)
-        step("Polestar Client", load_client, state)  # after the backfill: the current tree's pass takes them, once
-        extract_tree(tree, state, out)
-        ours, latest = our_characters(tree)
-        step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
-        if archive_on():
-            step("old git archive", git_import)
-        if owed:
-            step("archive history", archive_history, state, out)
-        setup_event(state, out, force=bool(out.counts))
-    except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
-        out.discard()
-        log("extract failed; sending what is spooled:\n" + traceback.format_exc())
-        failed = True
-        state = load_state()  # without this run's half-done marks: the next run extracts it again
-    if not failed:
-        spooled = out.close()  # the spool first: a crash before the state only repeats events
-        save_state(state)
-        if spooled:
-            log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-            log(f"extract: {spooled.name}:", out.summary() + versions_note() + archive_note(state))
+    state, failed = _extract(tree, a.backfill)
     if not a.no_ship:
-        ship()
-        try:
-            ship_assets(state)
-        except Exception as e:  # noqa: BLE001 - the 3D files never stop the shipping
-            log(f"3d files: {type(e).__name__}: {e}")
-        try:
-            ship_item_facts(state)
-        except Exception as e:  # noqa: BLE001 - the item facts never stop the shipping
-            log(f"item facts: {type(e).__name__}: {e}")
-        try:  # off unless foreverdb_send = true; a file next to this one (docs/shipper.md)
-            import foreverdb_send  # noqa: PLC0415
-
-            foreverdb_send.maybe_send(sys.modules[__name__])
-        except ImportError:
-            if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", common.CONFIG.get("foreverdb_send", ""))).strip().lower() in (
-                    "1", "true", "yes", "on"):
-                log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
-                    "(run the installer again, or update)")
-        except Exception as e:  # noqa: BLE001 - sending to foreverdb.net never stops the shipping
-            log(f"foreverdb send: {type(e).__name__}: {e}")
-        try:
-            check_update(state)
-        except Exception as e:  # noqa: BLE001 - an update bug never stops the shipping
-            log(f"auto-update: {type(e).__name__}: {e}; keeping {VERSION}")
-        save_state(state)
+        _ship_all(state)
     return 1 if failed else 0
 
 

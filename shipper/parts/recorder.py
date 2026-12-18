@@ -303,32 +303,182 @@ def sessions_of(chunks: dict) -> list[dict]:
 NPC_NAMED = {"death", "unit", "kill", "rare", "loot"}
 
 
-def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, state: dict, out: Out) -> None:
-    done = state.setdefault("rec", {})
-    map_names = state.setdefault("map_names", {})
-    last_xp = state.setdefault("last_xp", {})
-    for s in sessions:  # map names first: a zone record names the map it was written on,
-        for _, r in s["recs"]:  # but at login that can still be the continent's (type 2)
+class _Cursor:
+    """What a session carries from one record to the next: the zone in
+    effect and the time of the last guide step."""
+
+    def __init__(self, zone: str | None, step_t: float):
+        self.zone, self.step_t = zone, step_t
+
+
+def _learn_map_names(sessions: list[dict], map_types: dict, map_names: dict) -> None:
+    """Map names first: a zone record names the map it was written on, but
+    at login that can still be the continent's (type 2)."""
+    for s in sessions:
+        for _, r in s["recs"]:
             if r["kind"] == "zone":
                 p = parse_record("zone", r["fields"])
                 if "map_id" in p and p.get("zone") and map_types.get(p["map_id"], 0) >= 3:
                     map_names[str(p["map_id"])] = p["zone"]
+
+
+def _xp_before(sessions: list[dict], last_xp: dict) -> dict:
+    """Each character's last XP bar from earlier runs, when it came before
+    the first XP record of this run."""
     first_xp_t: dict[str, float] = {}
     for s in sessions:
         for _, r in s["recs"]:
             if r["kind"] == "xp":
                 first_xp_t.setdefault(s["char_id"], r["t"])
-    prev_xp = {cid: v for cid, v in last_xp.items() if cid in first_xp_t and v[0] < first_xp_t[cid]}
-    # Quest titles: Polestar_QuestDB when installed, else the ones the
-    # Recorder saw itself (`text` records carry the title).
-    quest_titles = state.setdefault("quest_titles", {})
+    return {cid: v for cid, v in last_xp.items() if cid in first_xp_t and v[0] < first_xp_t[cid]}
+
+
+def _learn_quest_titles(sessions: list[dict], quest_titles: dict) -> None:
+    """Quest titles: Polestar_QuestDB when installed, else the ones the
+    Recorder saw itself (`text` records carry the title)."""
     for s in sessions:
         for _, r in s["recs"]:
             if r["kind"] == "text":
                 p = parse_record("text", r["fields"])
                 if isinstance(p.get("quest_id"), int) and p.get("title"):
                     quest_titles[str(p["quest_id"])] = p["title"]
-    qdb = names("Quests")
+
+
+def _session_start(s: dict, held: dict) -> tuple[_Cursor, bool]:
+    """The cursor a session starts from, and whether the chunk before
+    (held from this run or an earlier one) continues into it, by
+    sessions_of's own rule."""
+    first = s["chunks"][0]
+    prev_seq = max((int(q) for q in held if int(q) < first["seq"]), default=None)
+    prev = held.get(str(prev_seq)) if prev_seq is not None else None
+    carried = prev is not None and (first["epoch"] - prev["epoch"] <= 330 or first["epoch"] - prev["t"] <= 120)
+    return _Cursor(prev["zone"] if carried else None, prev["step_t"] if carried else s["start"]), carried
+
+
+def _is_login(s: dict, carried: bool, ends: tuple[float | None, ...]) -> bool:
+    """The session's first record is a login, not a /reload or a chunk roll.
+    The latest end before this session: one earlier in this run, or the last
+    run's when it came before (a chunk sent before and seen again must not
+    make a later session a login)."""
+    if not s["recs"]:
+        return False
+    before = max((x for x in ends if x is not None and x < s["start"]), default=None)
+    login_t = s["recs"][0][1]["t"]
+    return not (carried or (before is not None and login_t - before <= LOGIN_GAP_S))
+
+
+def _timing(ev: dict, i: int, r: dict, s: dict, cur: _Cursor) -> None:
+    """duration_s of a zone (until the next one), a guide step (since the
+    one before) and a flight (its landing's seconds); the cursor's zone."""
+    kind, recs = r["kind"], s["recs"]
+    if kind == "zone":
+        cur.zone = ev.get("zone") or cur.zone
+        nxt = next((r2["t"] for _, r2 in recs[i + 1:] if r2["kind"] == "zone"), s["end"])
+        ev["duration_s"] = round(nxt - r["t"], 1)
+    elif kind == "step":
+        ev["duration_s"] = round(r["t"] - cur.step_t, 1)
+        cur.step_t = r["t"]
+    elif kind == "taxi":
+        land = next((r2 for _, r2 in recs[i + 1:] if r2["kind"] == "land"), None)
+        if land:
+            secs = parse_record("land", land["fields"]).get("seconds")
+            ev["duration_s"] = secs if isinstance(secs, (int, float)) else round(land["t"] - r["t"], 1)
+
+
+def _xp_gained(ev: dict, r: dict, cid: str, prev_xp: dict) -> None:
+    """xp_gained since the character's last XP record; a level that went by
+    counts the rest of the old bar plus the new one."""
+    if not (r["kind"] == "xp" and isinstance(ev.get("xp"), int) and isinstance(ev.get("xp_max"), int)):
+        return
+    p = prev_xp.get(cid)
+    if p:
+        _, pxp, pmax = p
+        if ev["xp_max"] == pmax and ev["xp"] >= pxp:
+            ev["xp_gained"] = ev["xp"] - pxp
+        else:
+            ev["xp_gained"] = max(0, pmax - pxp) + ev["xp"]
+    prev_xp[cid] = [r["t"], ev["xp"], ev["xp_max"]]
+
+
+def _names(ev: dict, kind: str) -> None:
+    """The NPC's name, and the loot history's item names (LibForeverData's
+    item table: the server's own tables don't name every Forever item)."""
+    if isinstance(ev.get("npc_id"), int) and kind in NPC_NAMED:
+        nm = names("Npcs").get(ev["npc_id"])
+        if nm:
+            ev["npc_name"] = nm
+    if kind == "loot" and isinstance(ev.get("items"), str):
+        inames = {i: names("Items").get(int(i)) for i, _, _ in
+                  (part.partition(":") for part in ev["items"].split(";")) if i.isdigit()}
+        inames = {i: n for i, n in inames.items() if n}
+        if inames:
+            ev["item_names"] = json.dumps(inames, ensure_ascii=False, separators=(",", ":"))
+
+
+def _zone(ev: dict, kind: str, map_names: dict, cur: _Cursor) -> None:
+    """The zone a record happened in: its map's name, else the zone in effect."""
+    if kind == "map":
+        return
+    if "map_id" in ev and str(ev["map_id"]) in map_names:
+        ev.setdefault("zone", map_names[str(ev["map_id"])])
+    elif cur.zone:
+        ev.setdefault("zone", cur.zone)
+
+
+class _RecRun:
+    """One run's reading of the Recorder sessions: what every session reads
+    and updates (the state's tables, the names)."""
+
+    def __init__(self, map_names: dict, quest_titles: dict, prev_xp: dict):
+        self.map_names, self.quest_titles, self.prev_xp = map_names, quest_titles, prev_xp
+        self.qdb = names("Quests")
+
+    def event(self, s: dict, i: int, r: dict, cur: _Cursor, login: bool) -> dict:
+        """Record i of session s as the event's fields."""
+        kind = r["kind"]
+        ev = parse_record(kind, r["fields"])
+        if login:
+            ev["login"] = True
+        if kind in QUEST_NAME_KINDS and isinstance(ev.get("quest_id"), int):
+            ev["quest_name"] = self.qdb.get(ev["quest_id"]) or self.quest_titles.get(str(ev["quest_id"]))
+        _timing(ev, i, r, s, cur)
+        _xp_gained(ev, r, s["char_id"], self.prev_xp)
+        _names(ev, kind)
+        _zone(ev, kind, self.map_names, cur)
+        return ev
+
+
+def _send_session(run: _RecRun, s: dict, char: str, cur: _Cursor, login: bool, held: dict, done: dict,
+                  out: Out) -> None:
+    """The session's records not sent yet; each chunk's last record leaves
+    the cursor to the next chunk (held)."""
+    cid = s["char_id"]
+    chunk_end = {c["seq"]: (c["recs"][-1]["idx"] if c["recs"] else 0) for c in s["chunks"]}
+    for i, (seq, r) in enumerate(s["recs"]):
+        ev = run.event(s, i, r, cur, login and i == 0)
+        if r["idx"] == chunk_end[seq]:
+            c = next(c for c in s["chunks"] if c["seq"] == seq)
+            held[str(seq)] = {"epoch": c["epoch"], "t": r["t"], "zone": cur.zone, "step_t": cur.step_t}
+        if r["idx"] <= done.get(f"{cid}:{seq}", 0):
+            continue
+        kind, keys = r["kind"], rec_keys(r["kind"])
+        out.emit({"_time": iso(r["t"]), "feed": "wow-recorder", "char": char, "kind": kind,
+                  "_msg": rec_line(kind, r["line"]), "source_id": f"rec:{cid}:{seq}:{r['idx']}",
+                  **{k: v for k, v in ev.items() if k in keys}})
+    for c in s["chunks"]:
+        key = f"{cid}:{c['seq']}"
+        done[key] = max(done.get(key, 0), c["recs"][-1]["idx"] if c["recs"] else 0)
+
+
+def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, state: dict, out: Out) -> None:
+    done = state.setdefault("rec", {})
+    map_names = state.setdefault("map_names", {})
+    last_xp = state.setdefault("last_xp", {})
+    _learn_map_names(sessions, map_types, map_names)
+    prev_xp = _xp_before(sessions, last_xp)
+    quest_titles = state.setdefault("quest_titles", {})
+    _learn_quest_titles(sessions, quest_titles)
+    run = _RecRun(map_names, quest_titles, prev_xp)
     # The end of each character's previous session, to tell a login from a
     # chunk that only continues one (every chunk opens with a `session` record).
     last_end = state.setdefault("last_rec_t", {})
@@ -340,88 +490,13 @@ def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, stat
     # and its first step timed from the chunk, not the step before
     # (invariants, property 3: the same history in one run or several).
     chunk_ctx = state.setdefault("rec_ctx", {})
-
     for s in sessions:
         cid = s["char_id"]
-        char = char_ids.get(cid, f"charid-{cid}")
-        recs = s["recs"]
-        first = s["chunks"][0]
         held = chunk_ctx.get(cid, {})
-        prev_seq = max((int(q) for q in held if int(q) < first["seq"]), default=None)
-        prev = held.get(str(prev_seq)) if prev_seq is not None else None
-        # The chunk before continues into this one by sessions_of's own rule.
-        carried = prev is not None and (first["epoch"] - prev["epoch"] <= 330 or first["epoch"] - prev["t"] <= 120)
-        zone_now = prev["zone"] if carried else None
-        prev_step_t = prev["step_t"] if carried else s["start"]
-        # The latest end before this session: one earlier in this run, or the
-        # last run's when it came before (a chunk sent before and seen again
-        # must not make a later session a login).
-        before = max((x for x in (run_end.get(cid), last_end.get(cid)) if x is not None and x < s["start"]),
-                     default=None)
-        login_t = recs[0][1]["t"] if recs else None
-        if carried or (before is not None and login_t is not None and login_t - before <= LOGIN_GAP_S):
-            login_t = None  # a /reload or a chunk roll, not a login
+        cur, carried = _session_start(s, held)
+        login = _is_login(s, carried, (run_end.get(cid), last_end.get(cid)))
         run_end[cid] = max(run_end.get(cid, 0), s["end"])
-        chunk_end = {c["seq"]: (c["recs"][-1]["idx"] if c["recs"] else 0) for c in s["chunks"]}
-        for i, (seq, r) in enumerate(recs):
-            kind = r["kind"]
-            ev = parse_record(kind, r["fields"])
-            if i == 0 and login_t is not None:
-                ev["login"] = True
-            if kind in QUEST_NAME_KINDS and isinstance(ev.get("quest_id"), int):
-                ev["quest_name"] = qdb.get(ev["quest_id"]) or quest_titles.get(str(ev["quest_id"]))
-            if kind == "zone":
-                zone_now = ev.get("zone") or zone_now
-                nxt = next((r2["t"] for _, r2 in recs[i + 1:] if r2["kind"] == "zone"), s["end"])
-                ev["duration_s"] = round(nxt - r["t"], 1)
-            elif kind == "step":
-                ev["duration_s"] = round(r["t"] - prev_step_t, 1)
-                prev_step_t = r["t"]
-            elif kind == "taxi":
-                land = next((r2 for _, r2 in recs[i + 1:] if r2["kind"] == "land"), None)
-                if land:
-                    secs = parse_record("land", land["fields"]).get("seconds")
-                    ev["duration_s"] = secs if isinstance(secs, (int, float)) else round(land["t"] - r["t"], 1)
-            elif kind == "xp" and isinstance(ev.get("xp"), int) and isinstance(ev.get("xp_max"), int):
-                p = prev_xp.get(cid)
-                if p:
-                    _, pxp, pmax = p
-                    if ev["xp_max"] == pmax and ev["xp"] >= pxp:
-                        ev["xp_gained"] = ev["xp"] - pxp
-                    else:  # a level went by: the rest of the old bar plus the new one
-                        ev["xp_gained"] = max(0, pmax - pxp) + ev["xp"]
-                prev_xp[cid] = [r["t"], ev["xp"], ev["xp_max"]]
-            if isinstance(ev.get("npc_id"), int) and kind in NPC_NAMED:
-                nm = names("Npcs").get(ev["npc_id"])
-                if nm:
-                    ev["npc_name"] = nm
-            if kind == "loot" and isinstance(ev.get("items"), str):
-                # The loot history's item names (LibForeverData's item table):
-                # the server's own tables don't name every Forever item.
-                inames = {i: names("Items").get(int(i)) for i, _, _ in
-                          (part.partition(":") for part in ev["items"].split(";")) if i.isdigit()}
-                inames = {i: n for i, n in inames.items() if n}
-                if inames:
-                    ev["item_names"] = json.dumps(inames, ensure_ascii=False, separators=(",", ":"))
-            if kind != "map":
-                if "map_id" in ev and str(ev["map_id"]) in map_names:
-                    ev.setdefault("zone", map_names[str(ev["map_id"])])
-                elif zone_now:
-                    ev.setdefault("zone", zone_now)
-            if r["idx"] == chunk_end[seq]:
-                c = next(c for c in s["chunks"] if c["seq"] == seq)
-                held[str(seq)] = {"epoch": c["epoch"], "t": r["t"], "zone": zone_now, "step_t": prev_step_t}
-            key = f"{cid}:{seq}"
-            if r["idx"] <= done.get(key, 0):
-                continue
-            keys = rec_keys(kind)
-            out.emit({"_time": iso(r["t"]), "feed": "wow-recorder", "char": char, "kind": kind,
-                      "_msg": rec_line(kind, r["line"]), "source_id": f"rec:{cid}:{seq}:{r['idx']}",
-                      **{k: v for k, v in ev.items() if k in keys}})
-        for c in s["chunks"]:
-            key = f"{cid}:{c['seq']}"
-            last_idx = c["recs"][-1]["idx"] if c["recs"] else 0
-            done[key] = max(done.get(key, 0), last_idx)
+        _send_session(run, s, char_ids.get(cid, f"charid-{cid}"), cur, login, held, done, out)
         if held:
             # The newest few chunks are all a later run can continue from.
             chunk_ctx[cid] = {q: held[q] for q in sorted(held, key=int)[-8:]}

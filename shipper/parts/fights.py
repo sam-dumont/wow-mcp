@@ -369,70 +369,90 @@ def fight_died(f: dict | None, x: dict, cols: list[str], dst: int, t: float) -> 
         fight_grew(f)
 
 
-def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str, cols: list[str],
-                 src: int, dst: int, t: float) -> None:
-    """A damage line: the player's own (dealt by the player or a pet, or taken)
-    opens or extends the fight; anyone else's onto a unit of the fight is the
-    others' part of it."""
-    advanced = fs.get("advanced")
-    dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
-    taken = (dst & OWN) == OWN and not src & AFFIL_MINE
-    if event == "SWING_DAMAGE_LANDED":  # an own swing's target level, its damage is the SWING_DAMAGE's
-        d = cl_damage(event, cols, advanced) if f and (dealt or taken) else None
-        grew = False
-        if d and dealt and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
-            f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
-            if cols[4] in f["u"]:
-                f["u"][cols[4]]["lv"] = d[3]
-            grew = True
-        if f and not dealt and not taken and _own_unit(dst) and not src & AFFIL_MINE:  # onto his pet: its state
-            d = cl_damage(event, cols, advanced)
-            grew = fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t, d[0] - d[1] if d else 0)
-        if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t,
-                                                  d[0] - d[1] if d else 0):
-            grew = True
-        if grew:
-            fight_grew(f)
-        return
-    if not (dealt or taken):
-        if f and _own_unit(dst) and not src & AFFIL_MINE:  # onto the player's pet: its part of what was taken
-            d = cl_damage(event, cols, advanced)
-            if d is not None:
-                p = fight_pet(f, x, cols[4], cols[5], t)
-                p["tk"] += d[0] - d[1]
-                fight_block(f, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t, d[0] - d[1])
-                fight_on(f, cols[0], t)
-                fight_grew(f)
-            return
-        if src & AFFIL_MINE or dst & AFFIL_MINE:
-            return  # onto one of the player's own units
+def _swing_landed(f: dict | None, x: dict, cols: list[str], src: int, dst: int, t: float, advanced: int | None,
+                  dealt: bool, taken: bool) -> None:
+    """SWING_DAMAGE_LANDED: an own swing's target level (its damage is the
+    SWING_DAMAGE's), and the state of the units it names."""
+    event = "SWING_DAMAGE_LANDED"
+    d = cl_damage(event, cols, advanced) if f and (dealt or taken) else None
+    grew = False
+    if d and dealt and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
+        f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
+        if cols[4] in f["u"]:
+            f["u"][cols[4]]["lv"] = d[3]
+        grew = True
+    if f and not dealt and not taken and _own_unit(dst) and not src & AFFIL_MINE:  # onto his pet: its state
         d = cl_damage(event, cols, advanced)
-        if d is None:
-            return
-        token = _token(cols[0], src)
-        u = f["u"].get(cols[4]) if f else None
-        fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t,
-                    d[0] - d[1])
-        if u is not None:  # someone else's damage on a unit of the fight
-            u["o"] += d[0] - d[1]
-            u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
-            if cols[CL_DAMAGE[event] + advanced + 2] != "-1":
-                u["kb"] = token
-            if token.startswith("Player-"):
-                fight_player(f, x, token)
-            if d[3] and d[2] == cols[4]:
-                u["lv"] = d[3]
-            fight_grew(f)
-        elif CL_MOB.fullmatch(cols[4]):  # on a creature the player may fight next: kept NEAR_S seconds
-            near = x.setdefault("near", {})
-            n = near.get(cols[4]) or [t, 0, {}]
-            n[0], n[1] = t, n[1] + d[0] - d[1]
-            n[2][token] = n[2].get(token, 0) + d[0] - d[1]
-            near.pop(cols[4], None)
-            near[cols[4]] = n
-            for k in list(near)[:max(0, len(near) - NEAR_MAX)]:
-                del near[k]
+        grew = fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t, d[0] - d[1] if d else 0)
+    if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t,
+                                              d[0] - d[1] if d else 0):
+        grew = True
+    if grew:
+        fight_grew(f)
+
+
+def _onto_pet(f: dict, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+              advanced: int | None) -> None:
+    """Someone's damage onto the player's pet: its part of what was taken."""
+    d = cl_damage(event, cols, advanced)
+    if d is not None:
+        p = fight_pet(f, x, cols[4], cols[5], t)
+        p["tk"] += d[0] - d[1]
+        fight_block(f, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t, d[0] - d[1])
+        fight_on(f, cols[0], t)
+        fight_grew(f)
+
+
+def _others_on_unit(f: dict, x: dict, u: dict, event: str, cols: list[str], token: str, d: tuple,
+                    advanced: int | None) -> None:
+    """Someone else's damage on a unit of the fight."""
+    u["o"] += d[0] - d[1]
+    u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
+    if cols[CL_DAMAGE[event] + advanced + 2] != "-1":
+        u["kb"] = token
+    if token.startswith("Player-"):
+        fight_player(f, x, token)
+    if d[3] and d[2] == cols[4]:
+        u["lv"] = d[3]
+    fight_grew(f)
+
+
+def _near(x: dict, cols: list[str], token: str, d: tuple, t: float) -> None:
+    """Damage on a creature the player may fight next: kept NEAR_S seconds,
+    the newest NEAR_MAX."""
+    near = x.setdefault("near", {})
+    n = near.get(cols[4]) or [t, 0, {}]
+    n[0], n[1] = t, n[1] + d[0] - d[1]
+    n[2][token] = n[2].get(token, 0) + d[0] - d[1]
+    near.pop(cols[4], None)
+    near[cols[4]] = n
+    for k in list(near)[:max(0, len(near) - NEAR_MAX)]:
+        del near[k]
+
+
+def _others_damage(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+                   advanced: int | None) -> None:
+    """A damage line neither dealt nor taken by the player."""
+    if f and _own_unit(dst) and not src & AFFIL_MINE:
+        _onto_pet(f, x, event, cols, src, dst, t, advanced)
         return
+    if src & AFFIL_MINE or dst & AFFIL_MINE:
+        return  # onto one of the player's own units
+    d = cl_damage(event, cols, advanced)
+    if d is None:
+        return
+    token = _token(cols[0], src)
+    u = f["u"].get(cols[4]) if f else None
+    fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t,
+                d[0] - d[1])
+    if u is not None:
+        _others_on_unit(f, x, u, event, cols, token, d, advanced)
+    elif CL_MOB.fullmatch(cols[4]):
+        _near(x, cols, token, d, t)
+
+
+def _own_line(fs: dict, f: dict | None, x: dict, char: str | None, t: float) -> dict:
+    """The fight a line of the player's own opens or extends."""
     if f is None:
         f = fight_open(fs, x, char, t)
     # A pet's line can open a fight before a line names the player (several
@@ -441,7 +461,10 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     f["end"] = t
     fight_grew(f)
     fight_casts(f, x, t)
-    d = cl_damage(event, cols, advanced)
+    return f
+
+
+def _hit_counted(fs: dict, f: dict, cols: list[str], t: float, dealt: bool) -> None:
     fs["damage_lines"] = fs.get("damage_lines", 0) + 1
     if dealt:
         f["hits"] += 1
@@ -450,32 +473,33 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         f["last_hit"] = t
         if CL_MOB.fullmatch(cols[4]) and cols[4] not in f["mobs"]:
             f["mobs"][cols[4]] = 1  # a creature's GUID, kept in the state only until the fight closes
-    if d is None:
-        f["unparsed"] += 1
-        fs["unparsed"] = fs.get("unparsed", 0) + 1
-        return
+
+
+def _damage_taken(f: dict, x: dict, cols: list[str], src: int, dst: int, t: float, d: tuple, spell: str,
+                  name: str, block) -> None:
+    amount, overkill, unit, level = d
+    f["taken"] += amount - overkill
+    u = fight_unit(f, x, cols[0], cols[1], src)
+    u["tk"] += amount - overkill
+    u.setdefault("a0", t)
+    u["a1"] = t
+    if level and unit == cols[0] and CL_MOB.fullmatch(unit):
+        u["lv"] = level
+    if cols[0].startswith("Player-"):
+        fight_player(f, x, cols[0])
+    m = None if "pc" in u else CL_MOB.fullmatch(cols[0])
+    k = f"{'c' + m[1] if m else cols[0]}|{spell}"
+    s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
+    s[2] += amount - overkill
+    s[3] += 1
+    fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
+    fight_block(f, x, block, cols, src, dst, t, amount - overkill)
+
+
+def _damage_dealt(f: dict, x: dict, event: str, cols: list[str], src: int, dst: int, t: float, d: tuple,
+                  spell: str, name: str, block, advanced: int | None) -> None:
     amount, overkill, unit, level = d
     base = CL_DAMAGE[event]
-    spell, name = (cols[8], cols[9]) if base == 11 else ("0", "Melee")
-    block = cl_unit(cols, base, advanced)
-    if taken:
-        f["taken"] += amount - overkill
-        u = fight_unit(f, x, cols[0], cols[1], src)
-        u["tk"] += amount - overkill
-        u.setdefault("a0", t)
-        u["a1"] = t
-        if level and unit == cols[0] and CL_MOB.fullmatch(unit):
-            u["lv"] = level
-        if cols[0].startswith("Player-"):
-            fight_player(f, x, cols[0])
-        m = None if "pc" in u else CL_MOB.fullmatch(cols[0])
-        k = f"{'c' + m[1] if m else cols[0]}|{spell}"
-        s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
-        s[2] += amount - overkill
-        s[3] += 1
-        fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
-        fight_block(f, x, block, cols, src, dst, t, amount - overkill)
-        return
     f["damage"] += amount - overkill
     f["overkill"] += overkill
     own = src & TYPE_MASK == TYPE_PLAYER
@@ -507,6 +531,36 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     if own and f["op"] is None and fight_act(f, x, event, spell, cols[4], t):
         f["op"] = [spell, name]
     fight_block(f, x, block, cols, src, dst, t, amount - overkill)
+
+
+def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str, cols: list[str],
+                 src: int, dst: int, t: float) -> None:
+    """A damage line: the player's own (dealt by the player or a pet, or taken)
+    opens or extends the fight; anyone else's onto a unit of the fight is the
+    others' part of it."""
+    advanced = fs.get("advanced")
+    dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
+    taken = (dst & OWN) == OWN and not src & AFFIL_MINE
+    if event == "SWING_DAMAGE_LANDED":
+        _swing_landed(f, x, cols, src, dst, t, advanced, dealt, taken)
+        return
+    if not (dealt or taken):
+        _others_damage(f, x, event, cols, src, dst, t, advanced)
+        return
+    f = _own_line(fs, f, x, char, t)
+    d = cl_damage(event, cols, advanced)
+    _hit_counted(fs, f, cols, t, dealt)
+    if d is None:
+        f["unparsed"] += 1
+        fs["unparsed"] = fs.get("unparsed", 0) + 1
+        return
+    base = CL_DAMAGE[event]
+    spell, name = (cols[8], cols[9]) if base == 11 else ("0", "Melee")
+    block = cl_unit(cols, base, advanced)
+    if taken:
+        _damage_taken(f, x, cols, src, dst, t, d, spell, name, block)
+    else:
+        _damage_dealt(f, x, event, cols, src, dst, t, d, spell, name, block, advanced)
 
 
 def fight_act(f: dict, x: dict, event: str, spell: str, unit: str, t: float) -> bool:
@@ -541,75 +595,139 @@ def fight_struck(x: dict, event: str, cols: list[str], src: int, dst: int, t: fl
             del struck[k]
 
 
+def _own_cast(f: dict | None, x: dict, cols: list[str], src: int, dst: int, t: float, at: int) -> None:
+    """SPELL_CAST_SUCCESS by the player: the cast, and between fights what
+    each spell cost, for the heals on the player (fight_gap)."""
+    if src & OWN != OWN:
+        return
+    hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
+    # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
+    points = cl_finisher(cl_power(cols, at))
+    x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points, cols[4] == ZERO_GUID])
+    if f:
+        fight_on(f, cols[4], t)
+    else:
+        main = next((r for r in cl_power(cols, at) or [] if r[0] != "combo_points"), None)
+        spent = x.setdefault("gap_cast", {})
+        spent[cols[8]] = spent.get(cols[8], 0) + (main[3] if main else 0)
+
+
+def _heal_amounts(cols: list[str]) -> tuple[int, int] | None:
+    """(healed, overhealed) of a heal line, None when its columns aren't numbers."""
+    try:
+        over = max(0, int(cols[32]))
+        return max(0, int(cols[30]) - over), over
+    except ValueError:
+        return None
+
+
+def _gap_heal(x: dict, heal: int, over: int, spell: str) -> None:
+    """A heal on the player between fights."""
+    g = x.setdefault("gap", [0, 0])
+    g[0] += heal
+    g[1] += over
+    if spell not in (hs := x.setdefault("gap_heal_spells", [])):
+        hs.append(spell)
+
+
+def _fight_heal(f: dict, x: dict, cols: list[str], src: int, dst: int, heal: int, over: int) -> bool:
+    """A heal during the fight, by or on the player; True when it grew the fight."""
+    grew = False
+    if src & OWN == OWN:
+        if dst & OWN == OWN:
+            f["hs"] = f.get("hs", 0) + heal
+            f["ohs"] = f.get("ohs", 0) + over
+        elif _own_unit(dst):
+            f["hpet"] = f.get("hpet", 0) + heal
+        if cols[8] not in (hsp := f.setdefault("hsp", [])):
+            hsp.append(cols[8])
+    if dst & OWN == OWN:
+        f["ht"] += heal
+        f["oht"] += over
+        grew = True
+        if cols[0].startswith("Player-") and not src & AFFIL_MINE:
+            p = fight_player(f, x, cols[0])
+            p["h2"] = p.get("h2", 0) + heal
+    if src & OWN == OWN:
+        f["hd"] += heal
+        f["ohd"] += over
+        grew = True
+        if cols[4].startswith("Player-") and not dst & AFFIL_MINE:
+            p = fight_player(f, x, cols[4])
+            p["hf"] = p.get("hf", 0) + heal
+    return grew
+
+
+def _block_line(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+                advanced: int, at: tuple[int, int]) -> None:
+    """A line with an advanced block (CL_BLOCKS): a cast, a fall, a heal."""
+    if len(cols) != at[1]:
+        return
+    grew = fight_block(f, x, cl_unit(cols, at[0], advanced), cols, src, dst, t)
+    if event == "SPELL_CAST_SUCCESS":
+        _own_cast(f, x, cols, src, dst, t, at[0])
+    elif event == "ENVIRONMENTAL_DAMAGE":
+        if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
+            fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
+            grew = f is not None
+    elif f or src & OWN == OWN and dst & OWN == OWN:  # a heal: in the fight, or on the player between fights
+        amounts = _heal_amounts(cols)
+        if amounts is None:
+            return
+        if f:
+            grew = _fight_heal(f, x, cols, src, dst, *amounts) or grew
+        else:
+            _gap_heal(x, *amounts, cols[8])
+    if grew and f:
+        fight_grew(f)
+
+
+def _absorbed(f: dict, cols: list[str], dst: int, foe: str | None, t: float) -> None:
+    if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
+        f["abs"] += int(cols[-3])
+        fight_grew(f)
+    if len(cols) in (18, 21) and cols[-3].isdigit() and _flags(cols[-8]) & OWN == OWN:
+        f["ao"] = f.get("ao", 0) + int(cols[-3])  # the player's own shield, on anyone
+        fight_grew(f)
+    if foe:
+        fight_on(f, foe, t)
+
+
+def _missed(f: dict, x: dict, cols: list[str], src: int, dst: int, foe: str | None, t: float) -> None:
+    if dst & OWN == OWN and not src & AFFIL_MINE:
+        u = fight_unit(f, x, cols[0], cols[1], src)  # an attack that did no damage is still an attacker
+        u.setdefault("a0", t)
+        u["a1"] = t
+        if cols[0].startswith("Player-"):
+            fight_player(f, x, cols[0])
+        fight_grew(f)
+    if foe and "EVADE" not in cols[8:12]:
+        fight_on(f, foe, t)
+
+
+def _foe(cols: list[str], src: int, dst: int) -> str | None:
+    """The other unit of a line between the player's side and one that isn't."""
+    if dst & OWN == OWN and not src & AFFIL_MINE:
+        return cols[0]
+    return cols[4] if src & AFFIL_MINE and not dst & AFFIL_MINE else None
+
+
+def _party_kill(f: dict, cols: list[str], src: int) -> None:
+    u = f["u"].get(cols[4])
+    if u is not None:
+        u["pk"] = ("me" if src & TYPE_MASK == TYPE_PLAYER else "pet") if src & AFFIL_MINE else _token(cols[0], src)
+        fight_grew(f)
+
+
 def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
                 advanced: int) -> None:
     """The lines that are no damage: heals, absorbs, casts, auras, misses,
     PARTY_KILL, a summon's owner, a fall. `foe`: the other unit of a line
     between the player's side and one that isn't (fight_on)."""
-    foe = cols[0] if dst & OWN == OWN and not src & AFFIL_MINE else (
-        cols[4] if src & AFFIL_MINE and not dst & AFFIL_MINE else None)
+    foe = _foe(cols, src, dst)
     at = CL_BLOCKS.get(event)
     if at:
-        if len(cols) != at[1]:
-            return
-        grew = fight_block(f, x, cl_unit(cols, at[0], advanced), cols, src, dst, t)
-        if event == "SPELL_CAST_SUCCESS":
-            if src & OWN == OWN:
-                hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
-                # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
-                points = cl_finisher(cl_power(cols, at[0]))
-                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points, cols[4] == ZERO_GUID])
-                if f:
-                    fight_on(f, cols[4], t)
-                else:  # between fights: what each spell cost, for the heals on the player (fight_gap)
-                    main = next((r for r in cl_power(cols, at[0]) or [] if r[0] != "combo_points"), None)
-                    spent = x.setdefault("gap_cast", {})
-                    spent[cols[8]] = spent.get(cols[8], 0) + (main[3] if main else 0)
-        elif event == "ENVIRONMENTAL_DAMAGE":
-            if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
-                fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
-                grew = f is not None
-        elif not f and src & OWN == OWN and dst & OWN == OWN:  # a heal on the player between fights
-            try:
-                over = max(0, int(cols[32]))
-                heal = max(0, int(cols[30]) - over)
-            except ValueError:
-                return
-            g = x.setdefault("gap", [0, 0])
-            g[0] += heal
-            g[1] += over
-            if cols[8] not in (hs := x.setdefault("gap_heal_spells", [])):
-                hs.append(cols[8])
-        elif f:  # a heal
-            try:
-                over = max(0, int(cols[32]))
-                heal = max(0, int(cols[30]) - over)
-            except ValueError:
-                return
-            if src & OWN == OWN:
-                if dst & OWN == OWN:
-                    f["hs"] = f.get("hs", 0) + heal
-                    f["ohs"] = f.get("ohs", 0) + over
-                elif _own_unit(dst):
-                    f["hpet"] = f.get("hpet", 0) + heal
-                if cols[8] not in (hsp := f.setdefault("hsp", [])):
-                    hsp.append(cols[8])
-            if dst & OWN == OWN:
-                f["ht"] += heal
-                f["oht"] += over
-                grew = True
-                if cols[0].startswith("Player-") and not src & AFFIL_MINE:
-                    p = fight_player(f, x, cols[0])
-                    p["h2"] = p.get("h2", 0) + heal
-            if src & OWN == OWN:
-                f["hd"] += heal
-                f["ohd"] += over
-                grew = True
-                if cols[4].startswith("Player-") and not dst & AFFIL_MINE:
-                    p = fight_player(f, x, cols[4])
-                    p["hf"] = p.get("hf", 0) + heal
-        if grew and f:
-            fight_grew(f)
+        _block_line(f, x, event, cols, src, dst, t, advanced, at)
     elif event in CL_AURAS:
         fight_aura(f, x, event, cols, src, dst, t)
         if f and foe and len(cols) > 11 and cols[11] == "DEBUFF" and not event.startswith("SPELL_AURA_REMOVED"):
@@ -620,29 +738,11 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
     elif not f:
         return
     elif event == "SPELL_ABSORBED":
-        if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
-            f["abs"] += int(cols[-3])
-            fight_grew(f)
-        if len(cols) in (18, 21) and cols[-3].isdigit() and _flags(cols[-8]) & OWN == OWN:
-            f["ao"] = f.get("ao", 0) + int(cols[-3])  # the player's own shield, on anyone
-            fight_grew(f)
-        if foe:
-            fight_on(f, foe, t)
+        _absorbed(f, cols, dst, foe, t)
     elif event == "PARTY_KILL":
-        u = f["u"].get(cols[4])
-        if u is not None:
-            u["pk"] = ("me" if src & TYPE_MASK == TYPE_PLAYER else "pet") if src & AFFIL_MINE else _token(cols[0], src)
-            fight_grew(f)
+        _party_kill(f, cols, src)
     elif event.endswith("_MISSED"):
-        if dst & OWN == OWN and not src & AFFIL_MINE:
-            u = fight_unit(f, x, cols[0], cols[1], src)  # an attack that did no damage is still an attacker
-            u.setdefault("a0", t)
-            u["a1"] = t
-            if cols[0].startswith("Player-"):
-                fight_player(f, x, cols[0])
-            fight_grew(f)
-        if foe and "EVADE" not in cols[8:12]:
-            fight_on(f, foe, t)
+        _missed(f, x, cols, src, dst, foe, t)
 
 
 def fight_state(f: dict) -> dict:
@@ -702,30 +802,32 @@ def _most_at_once(spans: list[tuple[float, float]]) -> int:
     return most
 
 
-def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
-    """The fight's nested fields, from its state: see the comment above
-    FIGHT_READER for what each one is."""
-    fight_aoe(f)  # the last instants of each spell
-    start, end, dmg = f["start"], f["end"], f["damage"]
-    owners = x.get("owners") or {}
+class _FightPeople:
+    """Who the units of a fight are: players by the key the event names them
+    by (none for a name refused, name_refused), pets by their owner."""
 
-    def player_of_unit(guid: str) -> str | None:
+    def __init__(self, f: dict, x: dict, known: frozenset | set, realm: str | None):
+        self.f, self.x, self.known, self.realm = f, x, known, realm
+        self.owners = x.get("owners") or {}
+        self.refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
+        self.players: dict[str, dict] = {}
+        self.loose: set[str] = set()  # pets with no owner known
+
+    def player_of_unit(self, guid: str) -> str | None:
         """The player a GUID is or belongs to, None for a pet with no owner known."""
-        return guid if guid.startswith("Player-") else (owners.get(guid) or [None])[0]
+        return guid if guid.startswith("Player-") else (self.owners.get(guid) or [None])[0]
 
-    refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
-
-    def key_of(guid: str) -> str | None:
-        raw = fight_player(f, x, guid)["n"]
-        key = nfc(cl_player(raw, known, realm)[0]) if raw else None
-        if not key or key in known:
+    def key_of(self, guid: str) -> str | None:
+        raw = fight_player(self.f, self.x, guid)["n"]
+        key = nfc(cl_player(raw, self.known, self.realm)[0]) if raw else None
+        if not key or key in self.known:
             return None
         if why := name_refused(key):
-            refused[guid] = why
+            self.refused[guid] = why
             return None
         return key
 
-    def killer(u: dict) -> dict:
+    def killer(self, u: dict) -> dict:
         if "t1" not in u:
             return {}
         tok = u.get("kb") or u.get("pk")
@@ -735,75 +837,93 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
             return {"kill_by": "creature"}
         if tok is None:
             return {"kill_by": "unknown"}
-        owner = player_of_unit(tok)
-        return {"kill_by": "player", "kill_player": key_of(owner) if owner else None}
+        owner = self.player_of_unit(tok)
+        return {"kill_by": "player", "kill_player": self.key_of(owner) if owner else None}
 
-    def source(tok: str, name) -> dict:
+    def source(self, tok: str, name) -> dict:
         """Who hit the player, as the event names it."""
         if tok == "env":
             return {"kind": "environment", "name": name}
         if tok[0] == "c" and tok[1:].isdigit():
             return {"kind": "creature", "npc": int(tok[1:]), "name": name}
-        owner = player_of_unit(tok)
-        return {"kind": "player", "player": key_of(owner)} if owner else {"kind": "pet"}
+        owner = self.player_of_unit(tok)
+        return {"kind": "player", "player": self.key_of(owner)} if owner else {"kind": "pet"}
 
-    players: dict[str, dict] = {}
-    loose: set[str] = set()  # pets with no owner known
-
-    def entry(guid: str) -> dict | None:
-        owner = player_of_unit(guid)
+    def entry(self, guid: str) -> dict | None:
+        owner = self.player_of_unit(guid)
         if owner is None:
-            loose.add(guid)
+            self.loose.add(guid)
             return None
-        return players.setdefault(owner, {})
+        return self.players.setdefault(owner, {})
 
+
+def _fight_units(f: dict, who: _FightPeople, start: float) -> tuple[list, list, int]:
+    """(the creatures, each attacker's (first, last) attack, the others'
+    damage) of the fight's units; the players among them go to who.players."""
     creatures, attacks, others = [], [], 0
     for guid, u in f["u"].items():
         others += u["o"]
         for tok, n in u["by"].items():
-            if tok != "npc" and (p := entry(tok)) is not None:
+            if tok != "npc" and (p := who.entry(tok)) is not None:
                 p["damage"] = p.get("damage", 0) + n
         m = None if "pc" in u else CL_MOB.fullmatch(guid)
-        if not m:  # a player, or a player's pet: an opponent
-            if "a0" in u:  # it attacked the player: part of the pull's size, as a creature is
-                attacks.append((u["a0"], u["a1"]))
-            p = entry(guid)
-            if p is None:
-                continue
-            p["side"] = "opponent"
-            p["damage_from_me"] = p.get("damage_from_me", 0) + u["d"]
-            p["damage_to_me"] = p.get("damage_to_me", 0) + u["tk"]
-            if guid.startswith("Player-"):
-                p.update(hp_max=u.get("hp"), died="t1" in u or None, **killer(u))
-            continue
-        if "a0" in u:
+        if "a0" in u:  # it attacked the player: part of the pull's size (a player or a pet too)
             attacks.append((u["a0"], u["a1"]))
+        if not m:  # a player, or a player's pet: an opponent
+            _opponent(who, guid, u)
+            continue
         pw = (u.get("pw") or [[None, None, None]])[0]
         creatures.append({"npc": int(m[1]), "name": u["n"], "level": u.get("lv"), "hp_max": u.get("hp"),
                           "hp_first": u.get("h0"), "power_type": pw[0], "power_first": pw[1], "power_max": pw[2],
                           "first_s": round(u["t0"] - start, 3) if "t0" in u else None,
                           "died_s": round(u["t1"] - start, 3) if "t1" in u else None,
                           "damage": u["d"], "damage_others": u["o"], "others": len(u["by"]),
-                          "damage_to_me": u["tk"], **killer(u)})
+                          "damage_to_me": u["tk"], **who.killer(u)})
+    return creatures, attacks, others
+
+
+def _opponent(who: _FightPeople, guid: str, u: dict) -> None:
+    p = who.entry(guid)
+    if p is None:
+        return
+    p["side"] = "opponent"
+    p["damage_from_me"] = p.get("damage_from_me", 0) + u["d"]
+    p["damage_to_me"] = p.get("damage_to_me", 0) + u["tk"]
+    if guid.startswith("Player-"):
+        p.update(hp_max=u.get("hp"), died="t1" in u or None, **who.killer(u))
+
+
+def _fight_people(f: dict, x: dict, who: _FightPeople) -> list[dict]:
+    """The players of the fight, allies (who healed or was healed) and opponents."""
     for guid, p in f["pl"].items():
         if p.get("h2") or p.get("hf"):
-            players.setdefault(guid, {}).update(heal_to_me=p.get("h2"), heal_from_me=p.get("hf"))
+            who.players.setdefault(guid, {}).update(heal_to_me=p.get("h2"), heal_from_me=p.get("hf"))
     people = []
-    for guid, p in players.items():
+    for guid, p in who.players.items():
         fl = fight_player(f, x, guid)["fl"]
-        people.append({"player": key_of(guid), "aff": "party" if fl & 0x2 else "raid" if fl & 0x4 else "outsider",
+        people.append({"player": who.key_of(guid), "aff": "party" if fl & 0x2 else "raid" if fl & 0x4 else "outsider",
                        "reaction": "hostile" if fl & 0x40 else "neutral" if fl & 0x20 else "friendly"
                        if fl & 0x10 else None, "side": p.get("side", "ally"), **{k: v for k, v in p.items()
                                                                                   if k != "side"}})
     people.sort(key=lambda p: (p["side"], p.get("player") or "~", -(p.get("damage") or 0)))
+    return people
+
+
+def _taken_rows(rows, who: _FightPeople) -> dict[tuple, dict]:
+    """Damage taken per source and spell, from (tok, name, spell, spell_name, damage, hits)."""
     taken: dict[tuple, dict] = {}
-    for key, (name, spell_name, n, hits) in f["tk"].items():
-        tok, _, spell = key.rpartition("|")
-        who = source(tok, name)
-        row = taken.setdefault((json.dumps(who, sort_keys=True), spell),
-                               {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
+    for tok, name, spell, spell_name, n, hits in rows:
+        src = who.source(tok, name)
+        row = taken.setdefault((json.dumps(src, sort_keys=True), spell),
+                               {**src, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
         row["damage"] += n
         row["hits"] += hits
+    return taken
+
+
+def _aura_uptime(f: dict, x: dict, start: float, end: float) -> dict[tuple, list]:
+    """Seconds each aura was up during the fight, on the player or a unit of
+    it (the auras still on count to the end)."""
     up: dict[tuple, list] = {}
     live = [[k.rpartition("|")[0], k.rpartition("|")[2], v[0], v[1], end] for k, v in (x.get("auras") or {}).items()]
     for on, spell, name, a, b in [*f["au"], *live]:
@@ -813,35 +933,30 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         if secs > 0:
             row = up.setdefault(("self" if on == "S" else "target", spell), [name, 0.0])
             row[1] += secs
+    return up
+
+
+def _fight_deaths(f: dict, who: _FightPeople, start: float) -> list[dict]:
     deaths = []
     for t, hits in f["dth"]:
-        by: dict[tuple, dict] = {}
-        for _ht, tok, name, spell, spell_name, n in hits:
-            who = source(tok, name)
-            row = by.setdefault((json.dumps(who, sort_keys=True), spell),
-                                {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
-            row["damage"] += n
-            row["hits"] += 1
+        by = _taken_rows(((tok, name, spell, spell_name, n, 1) for _ht, tok, name, spell, spell_name, n in hits), who)
         last = hits[-1] if hits else None
         deaths.append({"s": round(t - start, 3),
-                       "last": {**source(last[1], last[2]), "spell": int(last[3]), "spell_name": last[4],
+                       "last": {**who.source(last[1], last[2]), "spell": int(last[3]), "spell_name": last[4],
                                 "amount": last[5]} if last else None,
                        "taken": sorted(by.values(), key=lambda r: -r["damage"])})
-    pvp = any("pc" in u for u in f["u"].values())
-    won = any(p.get("died") and p.get("side") == "opponent" for p in people)
+    return deaths
 
-    def lean(v):
-        if isinstance(v, dict):
-            return {k: lean(w) for k, w in v.items() if w is not None}
-        return [lean(w) for w in v] if isinstance(v, list) else v
 
+def _lean(v):
+    """v without its None values, at every depth."""
+    if isinstance(v, dict):
+        return {k: _lean(w) for k, w in v.items() if w is not None}
+    return [_lean(w) for w in v] if isinstance(v, list) else v
+
+
+def _heal_fields(f: dict) -> dict:
     return {
-        "spells": lean([{"id": int(k[1:]), "name": s[0], "by": {"p": "pet", "s": "shield"}.get(k[0]), "damage": s[1],
-                         "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
-                         "points": s[6] or None}
-                        for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
-        "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
-        "taken": lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
         "absorbed": f["abs"], "heal_taken": f["ht"], "overheal_taken": f["oht"], "heal_done": f["hd"],
         "overheal_done": f["ohd"], "heal_self": f.get("hs", 0), "overheal_self": f.get("ohs", 0),
         "heal_pet": f.get("hpet", 0), "heal_spells": [int(s) for s in f.get("hsp") or [] if s.isdigit()] or None,
@@ -850,22 +965,53 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
            if f.get("gap") else {}),
         "hp_low": f["hp"][0] if f["hp"] else None, "hp_low_max": f["hp"][1] if f["hp"] else None,
         "hp_low_time": iso(f["hp"][2]) if f["hp"] else None,
+    }
+
+
+def _pvp_fields(f: dict, people: list[dict], deaths: list[dict], who: _FightPeople) -> dict:
+    pvp = any("pc" in u for u in f["u"].values())
+    won = any(p.get("died") and p.get("side") == "opponent" for p in people)
+    return {
+        "pvp": True if pvp else None,
+        "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
+        "names_dropped": len(who.refused) or None,
+        "names_placeholder": sum(1 for why in who.refused.values() if why == "placeholder") or None,
+    }
+
+
+def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
+    """The fight's nested fields, from its state: see the comment above
+    FIGHT_READER for what each one is."""
+    fight_aoe(f)  # the last instants of each spell
+    start, end, dmg = f["start"], f["end"], f["damage"]
+    who = _FightPeople(f, x, known, realm)
+    creatures, attacks, others = _fight_units(f, who, start)
+    people = _fight_people(f, x, who)
+    taken = _taken_rows(((key.rpartition("|")[0], name, key.rpartition("|")[2], spell_name, n, hits)
+                         for key, (name, spell_name, n, hits) in f["tk"].items()), who)
+    up = _aura_uptime(f, x, start, end)
+    deaths = _fight_deaths(f, who, start)
+    return {
+        "spells": _lean([{"id": int(k[1:]), "name": s[0], "by": {"p": "pet", "s": "shield"}.get(k[0]), "damage": s[1],
+                          "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
+                          "points": s[6] or None}
+                         for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
+        "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
+        "taken": _lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
+        **_heal_fields(f),
         **fight_state(f), **fight_pets(f),
         "attackers": len(attacks), "attackers_peak": _most_at_once(attacks),
         "damage_others": others, "own_share": round(dmg / (dmg + others), 4) if dmg + others else None,
-        "others": len(players), "other_pets": len(loose),
-        "players": lean(people) or None, "creatures": lean(creatures) or None,
+        "others": len(who.players), "other_pets": len(who.loose),
+        "players": _lean(people) or None, "creatures": _lean(creatures) or None,
         "auras": [{"id": int(spell), "name": name, "on": on, "up_s": round(secs, 1)}
                   for (on, spell), (name, secs) in sorted(up.items(), key=lambda kv: (kv[0][0], -kv[1][1], kv[0][1]))
                   if spell.isdigit() and round(secs, 1) > 0] or None,
         "auras_late": [{"id": int(i), "name": n} for i, n in f["late"] if i.isdigit()] or None,
         "log_start": iso(x["seg"]) if x.get("seg") else None,
         "auras_listed": True if x.get("listed") else None,
-        "deaths": lean(deaths) or None,
-        "pvp": True if pvp else None,
-        "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
-        "names_dropped": len(refused) or None,
-        "names_placeholder": sum(1 for why in refused.values() if why == "placeholder") or None,
+        "deaths": _lean(deaths) or None,
+        **_pvp_fields(f, people, deaths, who),
     }
 
 

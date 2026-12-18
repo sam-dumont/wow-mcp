@@ -375,6 +375,105 @@ def git_import_pending() -> bool:
     return common.REPO.joinpath(".git").is_dir() and not git_mark().get("done")
 
 
+class _GitClock:
+    """The time a run's git calls may take: ARCHIVE_GIT_S each, none past
+    ARCHIVE_HISTORY_MAX_S since the start (no bound without a budget)."""
+
+    def __init__(self, budget: float | None):
+        self.budget, self.began = budget, time.monotonic()
+
+    def wait(self) -> float | None:
+        if self.budget is None:
+            return None
+        if (left := self.began + ARCHIVE_HISTORY_MAX_S - time.monotonic()) <= 0:
+            raise RuntimeError(f"the git archive's commits took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
+        return min(ARCHIVE_GIT_S, left)
+
+    def spent(self) -> bool:
+        return self.budget is not None and time.monotonic() - self.began > self.budget
+
+
+def _git_commits(clock: _GitClock) -> list[list[str]]:
+    """[commit, its time] of the old archive, oldest first."""
+    if not shutil.which("git"):
+        raise RuntimeError("git not found, and the old archive is a git repository")
+    if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=clock.wait()).returncode:
+        return []
+    return [ln.split() for ln in git("log", "--reverse", "--format=%H %ct", timeout=clock.wait()).stdout.splitlines()]
+
+
+def _git_capture(c: str, clock: _GitClock) -> tuple[dict, dict | None]:
+    """(path -> mtime ns, the folders) of a commit's capture manifest; none
+    for a commit from before it."""
+    try:
+        capture = json.loads(_show(c, CAPTURE_FILE, clock.wait()) or b"{}")
+    except ValueError:
+        capture = {}
+    capture = capture if isinstance(capture, dict) else {}
+    times = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
+    return times, capture.get("folders") if isinstance(capture.get("folders"), dict) else None
+
+
+def _git_files(c: str, times: dict, held: dict, was: dict, clock: _GitClock) -> tuple[dict, dict, str | None]:
+    """(the version's files, path -> (git blob, our name, size) for the next
+    commit, the addon list's name) of a commit: a blob the commit before
+    had is not read again."""
+    files, now_held, addons = {}, {}, None
+    for row in git("ls-tree", "-r", "-z", c, timeout=clock.wait()).stdout.split("\0"):
+        meta, _, path = row.partition("\t")
+        if not (ARCHIVED_SOURCES.match(path) or path == ADDONS_FILE):
+            continue
+        blob = meta.split()[2]
+        if held.get(path, ("",))[0] == blob:
+            _blob, sha, size = held[path]
+        else:
+            data = _show(c, path, clock.wait())
+            if data is None:  # listed, so it is there: a version without it would be a lie
+                raise RuntimeError(f"git show in {common.REPO}: {Path(path).name} of commit {c[:12]} not read")
+            sha, size = obj_write(data, (was.get(path) or [None])[0]), len(data)
+        now_held[path] = (blob, sha, size)
+        if path == ADDONS_FILE:
+            addons = sha
+        else:
+            ns = times.get(path)
+            files[path] = [sha, ns if isinstance(ns, int) and not isinstance(ns, bool) else None, size]
+    return files, now_held, addons
+
+
+class _GitProgress:
+    """The git import's mark (git_mark), moved on after each commit taken
+    over: what a failure halfway keeps."""
+
+    def __init__(self, mark: dict):
+        self.mark = mark
+
+
+def _git_take_over(progress: _GitProgress, clock: _GitClock) -> bool:
+    """The commits after the mark's, each one version, until the budget is
+    spent: True when every commit was taken."""
+    commits = _git_commits(clock)
+    ids = [c for c, _ct in commits]
+    after = progress.mark.get("after")
+    first = ids.index(after) + 1 if after in ids else 0
+    before = next((p for p in version_files() if first and version_id(p) == ids[first - 1]), None)
+    was = version_read(before)["files"] if before else {}
+    held: dict[str, tuple[str, str, int]] = {}  # path -> its git blob, our name for it, its size, a commit ago
+    ms, read = 0, 0
+    for i, (c, ct) in enumerate(commits):
+        ms = max(int(ct) * 1000, ms + 1)  # the commits' own order, also inside one second
+        if i < first:
+            continue
+        if read and clock.spent():  # one commit a run at least
+            return False
+        times, folders = _git_capture(c, clock)
+        files, held, addons = _git_files(c, times, held, was, clock)
+        version_write(ms, c, {"v": 1, "t": int(ct), "files": files, "folders": folders, "addons": addons,
+                              "git": True})
+        was, read = files, read + 1
+        progress.mark = {**progress.mark, "after": c, "read": int(progress.mark.get("read") or 0) + 1}
+    return True
+
+
 def git_import(budget: float | None = ARCHIVE_HISTORY_S, now: float | None = None) -> bool:
     """Takes an older shipper's git archive over into the store, once: each
     commit becomes a version under the commit's own id, with the files the
@@ -398,66 +497,13 @@ def git_import(budget: float | None = ARCHIVE_HISTORY_S, now: float | None = Non
     mark = git_mark()
     if budget is not None and _waits(mark.get("failed"), now):
         return False
-    began, read, done, error = time.monotonic(), 0, False, None
-
-    def wait() -> float | None:  # what the next git call may take
-        if budget is None:
-            return None
-        if (left := began + ARCHIVE_HISTORY_MAX_S - time.monotonic()) <= 0:
-            raise RuntimeError(f"the git archive's commits took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
-        return min(ARCHIVE_GIT_S, left)
-
+    done, error = False, None
+    progress = _GitProgress(mark)
     try:
-        if not shutil.which("git"):
-            raise RuntimeError("git not found, and the old archive is a git repository")
-        commits = [] if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=wait()).returncode else [
-            ln.split() for ln in git("log", "--reverse", "--format=%H %ct", timeout=wait()).stdout.splitlines()]
-        ids = [c for c, _ct in commits]
-        first = ids.index(mark["after"]) + 1 if mark.get("after") in ids else 0
-        before = next((p for p in version_files() if first and version_id(p) == ids[first - 1]), None)
-        was = version_read(before)["files"] if before else {}
-        held: dict[str, tuple[str, str, int]] = {}  # path -> its git blob, our name for it, its size, a commit ago
-        ms = 0
-        for i, (c, ct) in enumerate(commits):
-            ms = max(int(ct) * 1000, ms + 1)  # the commits' own order, also inside one second
-            if i < first:
-                continue
-            if read and budget is not None and time.monotonic() - began > budget:  # one commit a run at least
-                break
-            try:
-                capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
-            except ValueError:
-                capture = {}
-            capture = capture if isinstance(capture, dict) else {}
-            times = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
-            files, now_held, addons = {}, {}, None
-            for row in git("ls-tree", "-r", "-z", c, timeout=wait()).stdout.split("\0"):
-                meta, _, path = row.partition("\t")
-                if not (ARCHIVED_SOURCES.match(path) or path == ADDONS_FILE):
-                    continue
-                blob = meta.split()[2]
-                if held.get(path, ("",))[0] == blob:
-                    _blob, sha, size = held[path]
-                else:
-                    data = _show(c, path, wait())
-                    if data is None:  # listed, so it is there: a version without it would be a lie
-                        raise RuntimeError(f"git show in {common.REPO}: {Path(path).name} of commit {c[:12]} not read")
-                    sha, size = obj_write(data, (was.get(path) or [None])[0]), len(data)
-                now_held[path] = (blob, sha, size)
-                if path == ADDONS_FILE:
-                    addons = sha
-                else:
-                    ns = times.get(path)
-                    files[path] = [sha, ns if isinstance(ns, int) and not isinstance(ns, bool) else None, size]
-            folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
-            version_write(ms, c, {"v": 1, "t": int(ct), "files": files, "folders": folders, "addons": addons,
-                                  "git": True})
-            held, was, read = now_held, files, read + 1
-            mark = {**mark, "after": c, "read": int(mark.get("read") or 0) + 1}
-        else:
-            done = True
+        done = _git_take_over(progress, _GitClock(budget))
     except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
         error = e
+    mark = progress.mark
     said = f"archive: {mark.get('read') or 0} versions of the old git archive taken over"
     if error is not None:
         mark["failed"] = _failed(mark.get("failed"), error, now)
@@ -641,6 +687,60 @@ def archive_note(state: dict) -> str:
     return out
 
 
+def _history_walk(mark: dict, owed: dict) -> dict:
+    """The walk under way, when it reads the readers owed now; else a new one."""
+    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
+    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
+            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
+        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
+    return walk
+
+
+def _walk_versions(walk: dict, readers: dict, names: tuple[str, ...], held: Held,
+                   budget: float) -> tuple[bool, int, Exception | None]:
+    """The kept versions after the walk's last one, through the readers'
+    steps, into `held`, until the budget is spent: (done, versions read,
+    what stopped it)."""
+    began, read = time.monotonic(), 0
+    try:
+        for commit, tree, dated in archived_versions(walk["after"], names):
+            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
+                return False, read, None
+            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
+            walk["after"], read = commit, read + 1
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        return True, read, e
+    return True, read, None
+
+
+def _send_unsent(held: Held, prefixes: tuple[str, ...], then: dict, out: Out) -> tuple[list, list]:
+    """(the walk's events, those this PC never sent): the latter emitted."""
+    events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
+    known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
+                       for i in (sent_ids(prefixes + tuple(then)) if events else ())}
+    fresh = [e for e in events if e["source_id"] not in known]
+    for e in fresh:
+        out.emit(e)
+    return events, fresh
+
+
+def _history_mark(mark: dict, walk: dict, done: bool, error: Exception | None,
+                  now: float) -> tuple[dict, str]:
+    """The state's new archive_history mark, and the end of the log line."""
+    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
+    if error is not None:
+        new["failed"] = _failed(mark.get("failed"), error, now)
+        new["walk"] = walk
+        return new, (f"; failed (try {new['failed']['n']}): {new['failed']['error']}; the next try no sooner than "
+                     f"{iso(new['failed']['retry'])}")
+    if not done:
+        new["walk"] = walk
+        return new, "; the next run goes on"
+    new["readers"].update(walk["readers"])
+    new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
+    return new, ""
+
+
 def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
     """The owed readers' history (archive_due), from the versions kept
     (archived_versions), by itself. One walk for all that is owed when it
@@ -670,54 +770,25 @@ def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, no
     if not owed or git_import_pending() or not version_files():
         return  # nothing owed, a failed try that waits, or no versions (yet): asked again when there are
     mark = _archive_mark(state)
-    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
-    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
-            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
-        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
+    walk = _history_walk(mark, owed)
     was = json.dumps(walk)
     readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
     names = tuple(sorted({f for r in readers.values() for f in r[1]}))
     prefixes = tuple(p for r in readers.values() for p in r[2])
     then = {old: new for r in readers.values() for new, old in r[3].items()}
     held, events, fresh = Held(), [], []
-    began, done, read, error = time.monotonic(), True, 0, None
+    done, read, error = _walk_versions(walk, readers, names, held, budget)
     try:
-        for commit, tree, dated in archived_versions(walk["after"], names):
-            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
-                done = False
-                break
-            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
-            walk["after"], read = commit, read + 1
-    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
-        error = e
-    try:
-        events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
-        known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
-                           for i in (sent_ids(prefixes + tuple(then)) if events else ())}
-        fresh = [e for e in events if e["source_id"] not in known]
-        for e in fresh:
-            out.emit(e)
+        events, fresh = _send_unsent(held, prefixes, then, out)
     except Exception as e:  # noqa: BLE001 - not written: this run read nothing, as far as the mark goes
         error, walk, read, fresh = error or e, json.loads(was), 0, []
     walk["read"] += read
     for e in fresh:
         name = next(n for n, r in readers.items() if e["source_id"].startswith(r[2]))
         walk["sent"][name] = walk["sent"].get(name, 0) + 1
-    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
     said = (f"archive history ({', '.join(readers)}): {walk['read']} archived versions read"
             + ("" if done and error is None else " so far")
             + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
             + f"per reader since the walk began {json.dumps(walk['sent'])}")
-    if error is not None:
-        new["failed"] = _failed(mark.get("failed"), error, now)
-        new["walk"] = walk
-        said += (f"; failed (try {new['failed']['n']}): {new['failed']['error']}; the next try no sooner than "
-                 f"{iso(new['failed']['retry'])}")
-    elif not done:
-        new["walk"] = walk
-        said += "; the next run goes on"
-    else:
-        new["readers"].update(walk["readers"])
-        new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
-    state["archive_history"] = new
-    log(said)
+    state["archive_history"], end = _history_mark(mark, walk, done, error, now)
+    log(said + end)

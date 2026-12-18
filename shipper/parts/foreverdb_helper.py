@@ -194,6 +194,89 @@ def _copper(v) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
+def _gold_books(db: dict, lay: dict, chars: dict[str, dict]) -> dict[str, list[dict]]:
+    """The gold rows of each roster character's journals, read as one ledger;
+    a first name two characters share: skipped."""
+    by_first: dict[str, list[str]] = {}
+    for c in chars:
+        by_first.setdefault(c.split("-")[0], []).append(c)
+    books: dict[str, list[dict]] = {}
+    for key, book in db[lay["journal"]].items():
+        mine = by_first.get(char_of(str(key).split("-")[0]), [])
+        if len(mine) != 1 or not isinstance(book, dict):
+            continue
+        books.setdefault(mine[0], []).extend(
+            r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
+            and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
+            and _copper(r.get("delta")) is not None)
+    return books
+
+
+def _gold_moves(char: str, rows: list[dict], marks: dict, out: Out) -> None:
+    """A character's ledger rows newer than its mark, one wow-gold `move` each."""
+    last = tuple(marks.get(char) or (0, 0))
+    for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
+        at = (int(r["t"]), _copper(r.get("id")) or 0)
+        if at <= last:
+            continue
+        where = r.get("where") if r.get("where") in GOLD_WHERE else "other"
+        known = r.get("sourceKnown") is True
+        out.emit({"_time": iso(r["t"]), "feed": "wow-gold", "kind": "move", "char": char,
+                  "source_id": f"gold:foreverdb-helper:{char}:{at[0]}:{at[1]}",
+                  "_msg": f"{r['delta']:+d} copper at {where if known else 'no window'}",
+                  "source": "foreverdb-helper", "delta_copper": r["delta"],
+                  "before_copper": _copper(r.get("before")), "after_copper": _copper(r.get("after")),
+                  "where": where, "source_known": known, "level": _copper(r.get("lv"))})
+        last = max(last, at)
+    if last != (0, 0):
+        marks[char] = list(last)
+
+
+def _auction_char(r: dict, chars: dict[str, dict]) -> str | None:
+    """The roster's highest-level character of the house's faction. The
+    client's realm folder isn't the realm's name, so the house's side alone
+    picks the character."""
+    faction = {"A": "alliance", "H": "horde"}.get(str(r.get("house") or "").rpartition("|")[2])
+    here = [c for c, v in chars.items()
+            if faction is None or str(v.get("faction") or "").lower() in ("", faction)]
+    return max(here, key=lambda c: (_copper(chars[c].get("level")) or 0, c)) if here else None
+
+
+def _auction_rows(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-gold `auction` per row of ForeverDB's mail ledger not sent yet."""
+    sent = state.setdefault("fdb_auctions", [])
+    done = set(sent)
+    alike: dict[str, int] = {}
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
+        led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
+        for r in led:
+            if not isinstance(r, dict) or r.get("type") not in AUCTION_OUTCOMES:
+                continue
+            t = r.get("t")
+            if not isinstance(t, (int, float)) or isinstance(t, bool):
+                continue
+            char = _auction_char(r, chars)
+            if char is None:
+                continue
+            item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
+            price = _copper(r.get("price")) or 0
+            sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
+            alike[sid] = alike.get(sid, 0) + 1
+            if alike[sid] > 1:
+                sid += f":{alike[sid]}"
+            if sid in done:
+                continue
+            done.add(sid)
+            sent.append(sid)
+            name = r.get("name") if isinstance(r.get("name"), str) else None
+            out.emit({"_time": iso(t), "feed": "wow-gold", "kind": "auction", "char": char, "source_id": sid,
+                      "_msg": f"auction {r['type']}: {q} x {name or item} for {price} copper",
+                      "source": "foreverdb", "outcome": r["type"], "item_id": item or None,
+                      "item_name": name[:80] if name else None, "qty": q, "price_copper": price,
+                      "deposit_copper": _copper(r.get("deposit")), "cut_copper": _copper(r.get("cut"))})
+    del sent[:-AUCTION_SENT_KEEP]
+
+
 def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
     """One wow-gold `move` per change of money ForeverDB_Helper's ledger
     holds, for the roster's characters, newer than the last one sent (a
@@ -219,72 +302,11 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
         state.pop("fdb_auctions", None)
         state["gold_reader"] = GOLD_READER
     marks = state.setdefault("fdbh_gold", {})
-    by_first: dict[str, list[str]] = {}
-    for c in chars:
-        by_first.setdefault(c.split("-")[0], []).append(c)
     for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua")[:1]:
         db = db.get("ForeverDBHelperDB")
         lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
         if not lay:
             continue
-        books: dict[str, list[dict]] = {}
-        for key, book in db[lay["journal"]].items():
-            mine = by_first.get(char_of(str(key).split("-")[0]), [])
-            if len(mine) != 1 or not isinstance(book, dict):
-                continue
-            books.setdefault(mine[0], []).extend(
-                r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
-                and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
-                and _copper(r.get("delta")) is not None)
-        for char, rows in books.items():
-            last = tuple(marks.get(char) or (0, 0))
-            for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
-                at = (int(r["t"]), _copper(r.get("id")) or 0)
-                if at <= last:
-                    continue
-                where = r.get("where") if r.get("where") in GOLD_WHERE else "other"
-                known = r.get("sourceKnown") is True
-                out.emit({"_time": iso(r["t"]), "feed": "wow-gold", "kind": "move", "char": char,
-                          "source_id": f"gold:foreverdb-helper:{char}:{at[0]}:{at[1]}",
-                          "_msg": f"{r['delta']:+d} copper at {where if known else 'no window'}",
-                          "source": "foreverdb-helper", "delta_copper": r["delta"],
-                          "before_copper": _copper(r.get("before")), "after_copper": _copper(r.get("after")),
-                          "where": where, "source_known": known, "level": _copper(r.get("lv"))})
-                last = max(last, at)
-            if last != (0, 0):
-                marks[char] = list(last)
-    sent = state.setdefault("fdb_auctions", [])
-    done = set(sent)
-    alike: dict[str, int] = {}
-    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
-        led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
-        for r in led:
-            if not isinstance(r, dict) or r.get("type") not in AUCTION_OUTCOMES:
-                continue
-            t = r.get("t")
-            if not isinstance(t, (int, float)) or isinstance(t, bool):
-                continue
-            # The client's realm folder isn't the realm's name, so the house's side alone picks the character.
-            faction = {"A": "alliance", "H": "horde"}.get(str(r.get("house") or "").rpartition("|")[2])
-            here = [c for c, v in chars.items()
-                    if faction is None or str(v.get("faction") or "").lower() in ("", faction)]
-            if not here:
-                continue
-            char = max(here, key=lambda c: (_copper(chars[c].get("level")) or 0, c))
-            item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
-            price = _copper(r.get("price")) or 0
-            sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
-            alike[sid] = alike.get(sid, 0) + 1
-            if alike[sid] > 1:
-                sid += f":{alike[sid]}"
-            if sid in done:
-                continue
-            done.add(sid)
-            sent.append(sid)
-            name = r.get("name") if isinstance(r.get("name"), str) else None
-            out.emit({"_time": iso(t), "feed": "wow-gold", "kind": "auction", "char": char, "source_id": sid,
-                      "_msg": f"auction {r['type']}: {q} x {name or item} for {price} copper",
-                      "source": "foreverdb", "outcome": r["type"], "item_id": item or None,
-                      "item_name": name[:80] if name else None, "qty": q, "price_copper": price,
-                      "deposit_copper": _copper(r.get("deposit")), "cut_copper": _copper(r.get("cut"))})
-    del sent[:-AUCTION_SENT_KEEP]
+        for char, rows in _gold_books(db, lay, chars).items():
+            _gold_moves(char, rows, marks, out)
+    _auction_rows(acct, chars, state, out)
