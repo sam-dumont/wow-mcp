@@ -23,7 +23,7 @@ from wowstats import (
     views,
 )
 from wowstats import settings as settings_mod
-from wowstats.analysis import copies, drive, pages
+from wowstats.analysis import copies, drive, pages, prep
 from wowstats.analysis.semantic import Metrics
 from wowstats.durations import dur
 from wowstats.eventcache import norm_char
@@ -427,36 +427,56 @@ def other_characters(ctx: Ctx, char: str, note: bool = True) -> list[str]:
     return out
 
 
-def _coverage_metrics(ctx: Ctx, char: str) -> Metrics | None:
-    # Live SQL and metric calls already pinned a workspace. The coverage
-    # footer reads only events (sessions, levels, fights and kills).
-    from wowstats import answerdeps, eventcache
-    workspace = drive.held_workspace(ctx.environ(), char, ctx.store)
-    if workspace is None:
-        return metrics(ctx, char)
-    answerdeps.note_events(workspace.store.vl_url, workspace.store.account_id, char)
-    eventcache.note(char, workspace.as_of)
-    return Metrics(workspace.layer(), workspace.metrics)
+def coverage_facts(ctx: Ctx, char: str) -> dict | None:
+    """What the coverage footnote reads of the character's events
+    (prep.coverage_facts: session spans, levels, fights, kill times), None
+    without events. From the events themselves: the footnote of a prices or
+    inventory answer never builds the analysis copy (27 s of a 40 s first
+    answer after a release, 2026-12-18). An analysis run that pinned a
+    workspace reads it from that workspace's layer, as its other answers."""
+
+    def read() -> dict | None:
+        from wowstats import answerdeps, eventcache
+        from wowstats.plan.facts import store_for
+
+        workspace = drive.held_workspace(ctx.environ(), char, ctx.store)
+        if workspace is not None:
+            answerdeps.note_events(workspace.store.vl_url, workspace.store.account_id, char)
+            eventcache.note(char, workspace.as_of)
+            return layer_facts(Metrics(workspace.layer(), workspace.metrics))
+        st = store_for(ctx.environ(), ctx.store)
+        rows = prep.coverage_events(st, st.stream, char)
+        return prep.coverage_facts(rows, char) if rows else None
+
+    return _cached(ctx, (*_store_key(ctx), "coverage_facts", char), read)
+
+
+def layer_facts(m: Metrics | None) -> dict | None:
+    """prep.coverage_facts' answer from a copy's layer (the same tables)."""
+    if m is None:
+        return None
+    lv = m.ask(metrics=["recorder_missed_s"], group_by=["level", "ding_t"], where=[
+        {"dimension": "level", "op": "is not null"}], order_by=["level"])
+    kills = {r["level"]: r["split_kills"] for r in m.ask(metrics=["split_kills"], group_by=["level"], where=[
+        {"dimension": "level", "op": "is not null"}], order_by=["level"])}
+    fights, records = combatlog_rows(m)
+    return {"spans": [(r["start_t"], r["end_t"]) for r in session_spans(m)],
+            "levels": [(r["level"], r["ding_t"], r["recorder_missed_s"], kills.get(r["level"])) for r in lv],
+            "fights": fights, "kills": records}
 
 
 def recorder_gaps(ctx: Ctx, char: str) -> tuple[list[tuple[float, float]], list[dict]]:
     """(the Recorder's sessions over the whole history, its gaps: the
-    wowstats.coverage.recorder_gaps shape), from the layer: the sessions'
-    spans and each level's recorder_missed_s between its two dings."""
-
-    def read() -> tuple[list, list]:
-        m = _coverage_metrics(ctx, char)
-        spans = [(r["start_t"], r["end_t"]) for r in session_spans(m)]
-        if not spans:
-            return [], []
-        lv = m.ask(metrics=["recorder_missed_s"], group_by=["level", "ding_t"], where=[
-            {"dimension": "level", "op": "is not null"}], order_by=["level"])
-        dings = {r["level"]: r["ding_t"] for r in lv}
-        gaps = [{"level": r["level"], "from": _utc_s(dings.get(r["level"] - 1)), "to": _utc_s(r["ding_t"]),
-                 "off_s": int(r["recorder_missed_s"])} for r in lv if (r["recorder_missed_s"] or 0) > 0]
-        return spans, gaps
-
-    return _cached(ctx, (*_store_key(ctx), "gaps", char), read)
+    wowstats.coverage.recorder_gaps shape), from coverage_facts: the
+    sessions' spans and each level's recorder_missed_s between its two dings."""
+    facts = coverage_facts(ctx, char)
+    spans = list(facts["spans"]) if facts else []
+    if not spans:
+        return [], []
+    dings = {lv: ding for lv, ding, _m, _k in facts["levels"]}
+    gaps = [{"level": lv, "from": _utc_s(dings.get(lv - 1)), "to": _utc_s(ding), "off_s": int(missed)}
+            for lv, ding, missed, _k in facts["levels"] if (missed or 0) > 0]
+    return spans, gaps
 
 
 def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:

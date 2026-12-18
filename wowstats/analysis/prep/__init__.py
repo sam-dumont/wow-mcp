@@ -100,6 +100,7 @@ from wowstats.analysis.prep.fights import (
     _fights,
     _kept_prefix,
     _kill_speed,
+    own_fights,
 )
 from wowstats.analysis.prep.gold import (
     GOLD_SOURCES,
@@ -338,6 +339,82 @@ def query(store, stream: str, char: str) -> list[dict]:
     names = sorted({char, char.replace("-", " ")})
     cf = "char:in(" + ", ".join(json.dumps(n) for n in names) + ")"
     return store.vl(f"{stream} {cf} -feed:wow-player -feed:wow-prices -feed:wow-combatlog", limit=VL_PAGE)
+
+
+# What the coverage reads (coverage_facts): the Recorder's records, Polestar's
+# level splits, the character sheets' /played and the fights.
+COVERAGE_FEEDS = ("wow-recorder", "wow-level", "wow-character", "wow-fight")
+
+
+def coverage_events(store, stream: str, char: str) -> list[dict]:
+    """The character's events coverage_facts reads, borrowed from the cache
+    as source_events' are: the analysis input's four feeds of them."""
+    names = sorted({char, char.replace("-", " ")})
+    cf = "char:in(" + ", ".join(json.dumps(n) for n in names) + ")"
+    feeds = "feed:in(" + ", ".join(json.dumps(f) for f in COVERAGE_FEEDS) + ")"
+    with eventcache.borrow_raw_rows():
+        return store.vl(f"{stream} {cf} {feeds}", limit=VL_PAGE)
+
+
+def _layer_s(v: float | None) -> float | None:
+    """A sum of seconds as the layer gives it (semantic.decimals_of: one
+    decimal): DuckDB's ROUND, the double's exact value half away from zero
+    (12.85 is 12.8499... and reads 12.8; 12.25 reads 12.3)."""
+    if v is None:
+        return None
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return float(Decimal(v).quantize(Decimal("0.1"), ROUND_HALF_UP))
+
+
+def coverage_facts(rows: list[dict], char: str) -> dict:
+    """What the coverage footnote (wowstats.coverage) reads of the analysis
+    copy, from the events themselves and without building it: the 2026-12-18
+    release's first footnote built the whole copy for these few rows (27 of
+    a 40 s answer). The tables' own code makes them, on just their inputs:
+    - spans: each session's (start_t, end_t), the sessions table's;
+    - levels: [(level, ding_t, recorder_missed_s, kills)], the levels
+      table's (_levels, its calendar from the sessions, the records' levels
+      and the timeline's time per level, the walk's rules);
+    - fights: [(t, t + dur_s, unparsed, layout)] per fight start and layout;
+    - kills: each Recorder kill record's time, oldest first.
+    The parity with the copy's layer is tested (tests/test_coverage_facts.py)."""
+    char = norm(char)
+    rows = [r for r in dedupe(rows) if norm(r.get("char", "")) == char]
+    rec, times, other_feeds = _feeds(rows, _in_order(rows))
+    sess_of = _sessions_of(times)
+    spans = _session_spans(times, sess_of)
+    marks = _level_marks(rec, other_feeds)
+    mark_t = [m[0] for m in marks]
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("PRAGMA foreign_keys=OFF")
+        _schema(db)
+        lv_of = [_level_at(marks, mark_t, t) for t in times]
+        db.executemany("INSERT INTO records (rec_id, t, session_id, level, kind) VALUES (?,?,?,?,?)",
+                       [(i, times[i], sess_of[i], lv_of[i], r.get("kind") or "") for i, r in enumerate(rec)
+                        if r.get("kind") != "pos"])
+        db.executemany("INSERT INTO sessions (session_id, start_t, end_t) VALUES (?,?,?)",
+                       [(sid, a, b) for sid, (a, b) in enumerate(spans)])
+        # The walk's timeline (_interval): each record to the next one of its session, at the record's level.
+        db.executemany("INSERT INTO timeline (session_id, t0, t1, dur_s, level) VALUES (?,?,?,?,?)",
+                       [(sess_of[i], times[i], times[i + 1], times[i + 1] - times[i], lv_of[i])
+                        for i in range(len(times) - 1) if sess_of[i + 1] == sess_of[i] and times[i + 1] > times[i]])
+        _levels(db, other_feeds, rec, None)
+        levels = db.execute("SELECT level, ding_t, recorder_missed_s, kills FROM levels WHERE level IS NOT NULL "
+                            "ORDER BY level").fetchall()
+    finally:
+        db.close()
+    fights: dict[tuple, list] = {}
+    for r in own_fights(rows):
+        t = event_seconds(r)
+        f = fights.setdefault((t, r.get("layout") or None), [0.0, 0])
+        f[0] += _flt(r.get("duration_s")) or 0.0
+        f[1] += _int(r.get("unparsed")) or 0
+    return {"spans": spans, "levels": [(lv, ding, _layer_s(missed), kills) for lv, ding, missed, kills in levels],
+            "fights": [(t, t + _layer_s(d), u, lay)
+                       for (t, lay), (d, u) in sorted(fights.items(), key=lambda kv: kv[0][0])],
+            "kills": sorted({times[i] for i, r in enumerate(rec) if r.get("kind") == "kill"})}
 
 
 def source_events(store, stream: str, char: str) -> list[dict]:
@@ -1061,6 +1138,19 @@ def _level_marks(rec: list[dict], other_feeds: list[dict]) -> list[tuple]:
     return marks
 
 
+def _level_at(marks: list[tuple], mark_t: list[float], t: float):
+    """The level written at or before t (_level_marks, their times
+    `mark_t`): a ding at t already holds at t."""
+    i = tb.at_or_before(mark_t, t)
+    if i >= 0:
+        return marks[i][1]
+    if not marks:
+        return None
+    # Before the first mark: a ding to N means the character was N - 1
+    # until then (records that start mid-level, with no session record).
+    return marks[0][1] - 1 if marks[0][2] == "level" else marks[0][1]
+
+
 def _sessions_of(times: list[float]) -> list[int]:
     """Each record's session: split at silences over OFFLINE_S."""
     sess_of: list[int] = []
@@ -1177,14 +1267,7 @@ class _Walk:
 
     def level_at(self, t: float):
         """The level written at or before t: a ding at t already holds at t."""
-        i = tb.at_or_before(self.mark_t, t)
-        if i >= 0:
-            return self.marks[i][1]
-        if not self.marks:
-            return None
-        # Before the first mark: a ding to N means the character was N - 1
-        # until then (records that start mid-level, with no session record).
-        return self.marks[0][1] - 1 if self.marks[0][2] == "level" else self.marks[0][1]
+        return _level_at(self.marks, self.mark_t, t)
 
     def flight_end(self, r: dict):
         return (self.flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end")
