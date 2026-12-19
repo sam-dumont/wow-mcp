@@ -45,6 +45,7 @@ on:
       - data/class-reference.json
       - data/spell-cooldowns.json
       - data/spell-costs.json
+      - data/alt-reference.json
       - data/client-hotfixes.json
       - data/trainers-reference.json
       - data/craft-reference.json
@@ -89,6 +90,7 @@ on:
       - data/class-reference.json
       - data/spell-cooldowns.json
       - data/spell-costs.json
+      - data/alt-reference.json
       - data/client-hotfixes.json
       - data/trainers-reference.json
       - data/craft-reference.json

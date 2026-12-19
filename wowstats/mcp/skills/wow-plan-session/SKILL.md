@@ -1,6 +1,6 @@
 ---
 name: wow-plan-session
-description: 'Plan the player''s next WoW Forever session from their own recorded play with the wow-stats tools. Use when they ask what to do next, what to do tonight or for the next N hours, how to level faster, or how their last session went against the plan.'
+description: 'Plan the player''s next WoW Forever session from their own recorded play with the wow-stats tools. Use when they ask what to do next, what to do tonight or for the next N hours, how to level faster, how their last session went against the plan, or how to level a new alt ("how should I level a warlock alt").'
 ---
 
 # Plan the next session
@@ -13,6 +13,14 @@ prices what it is asked. The choice is yours to make and to argue.
    say so, stop. An alt not recorded: pass the player's words as `alt` (class, race, faction, level,
    professions) to `character_summary`, `plan_session`, `professions` or `gear`; say what it lists as unknown
    (own pace, hours a day, deaths, gold) and that its pace is Polestar's route model, with its n.
+   A class not made yet ("how should I level a <class> alt", "what should I prepare for a shaman"):
+   `class_guide` with `alt: {class}` (race, faction, professions if the player said them) and `char` the main.
+   One call answers it: the side's races for the class with their racials, the spec and talent order, the
+   class's route hours against the others, what the main sends (send: bags, BoE gear, materials it holds),
+   the gold to set aside (`gold.f`: training, riding at 40 and 60, BoE gear, profession materials, bags) at
+   the account's house, a profession pair beside the main's, and the route by bracket. Answer in order: what
+   to send and buy on the main now, the race and why (the racial that decides it), the spec and first
+   talents, then the route; say what it lists as unknown.
 2. Pick the tool for the question:
    - "what now?", the next 30 to 45 minutes: `next_step`, answered in three lines (what to do, why with its
      number, the one thing to drop).

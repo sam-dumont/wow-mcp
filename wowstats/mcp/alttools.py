@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import wowstats.mcp.common as C
 from wowstats import alt as A
-from wowstats import craftdata, crafting, farm, options, profcaps, route
+from wowstats import balance, classguide, craftdata, crafting, farm, options, prealt, profcaps, route
 from wowstats.gear import advice as gearadvice
 from wowstats.gear import refdata as gearrefdata
 from wowstats.gear import sheets as gearsheets
@@ -25,10 +25,12 @@ from wowstats.plan import vsguide as V
 from wowstats.stores import opt_num
 
 TOOLS = frozenset({"character_summary", "professions", "plan_session", "gear", "dungeons", "next_step", "inventory",
-                   "mount_goal"})
+                   "mount_goal", "class_guide"})
 
 
 def answer(ctx: C.Ctx, name: str, args: dict) -> dict:
+    if name == "class_guide":
+        return prealt_answer(ctx, args)
     try:
         a = A.parse(args.get("alt"))
     except A.AltError as e:
@@ -313,3 +315,91 @@ def mount_goal(a: A.Alt, block: dict, args: dict) -> dict:
 
 TOOL_FNS = {"character_summary": summary, "plan_session": plan, "gear": gear, "dungeons": dungeons,
             "next_step": next_step, "inventory": inventory, "mount_goal": mount_goal}
+
+
+# ---------------------------------------------------------------- class_guide: a pre-alt
+
+
+def _main(ctx: C.Ctx, args: dict) -> prealt.Main | None:
+    """The main that funds the alt: class, race, side and level (classtools._who), gold and professions from its
+    sheet (else the Recorder's newest gold), bags and bank. None when the account has no character."""
+    from . import classtools
+    from . import reads as R
+
+    try:
+        char = R.resolve_char(ctx, args)
+    except C.ToolError:
+        if args.get("char"):
+            raise
+        return None
+    read = C.one_row(ctx.store)
+    who = classtools._who(ctx, char)
+    s = gearsheets.pick_sheet(gearsheets.sheet_rows(read, C.cf(char))) or {}
+    money = opt_num(s.get("money_copper"))
+    if money is None:  # the logout snapshot's, else the Recorder's newest
+        for q in (f'feed:="wow-character" {C.cf(char)} money_copper:* | fields _time, money_copper',
+                  f"{C.rec(char)} money_copper:* | fields _time, money_copper"):
+            last = ctx.store.logs(f"{q} | sort by (_time desc) | limit 1", limit=1)
+            money = opt_num((last or [{}])[0].get("money_copper"))
+            if money is not None:
+                break
+    profs = [{"name": p.get("name"), "rank": p.get("rank")} for p in gearsheets.sheet(s).get("professions") or []
+             if p.get("name")] if s else []
+    lv = who.get("level")
+    return prealt.Main(char, classguide.token(who.get("class")), who.get("race"), who.get("faction"),
+                       int(lv) if lv else None, int(money) if money is not None else None,
+                       gearsheets.newest_bags(gearsheets.held_rows(read, C.cf(char))), profs)
+
+
+def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
+    """class_guide with `alt`: the pre-alt plan (wowstats.prealt) for a class not made yet, next to the main.
+    Built on the first ask and kept until the account's data changes (reads._cached: an upload drops it)."""
+    from wowstats.analysis.drive import lane_rules
+
+    from . import reads as R
+    from . import tools as T
+
+    main = _main(ctx, args)
+    try:
+        cls, race, faction, profs = prealt.parse(args.get("alt"), main.faction if main else None)
+    except prealt.AskError as e:
+        raise C.ToolError(str(e)) from None
+    key = (*R._store_key(ctx), "prealt", main.name if main else None, cls, race, faction, tuple(profs))
+
+    def build() -> dict:
+        ah = house(ctx, faction)
+        m = main or prealt.Main(None)
+        body = prealt.plan(cls, race, faction, m, ah, profs)
+        rules = lane_rules(balance.block(cls, None, classguide.MAX_LEVEL, ("pve", "pvp")))
+        out = {T.KB_TEXT_FIELD: T.KB_TEXT_NOTE,
+               "alt": {"class": cls.title(), "race": race, "faction": faction, "professions": profs or None,
+                       "level": 1, "alt": True},
+               "main": ({"char": m.name, "class": m.cls, "race": m.race, "faction": m.faction, "level": m.level,
+                         "gold": price_text(m.gold_copper) if m.gold_copper is not None else None,
+                         "bags_read": bool(m.held)} if main else
+                        "unknown: no character on the account, so nothing to send and no gold read"),
+               "auction_house": ({"house": f"{ah['scan'].get('ruleset') or 'unnamed ruleset'} "
+                                           f"{ah['scan'].get('faction') or 'neutral'}",
+                                  "scan_day": ah["scan"].get("day"), "days_ago": ah["scan"].get("days_ago")}
+                                 if ah.get("scan") else {"unknown": ah.get("why")}),
+               **body,
+               **({"rules_in_force": {**rules, "how": T.RULES_SHORT_HOW, "levels": "1-60: every rule the alt "
+                                      "meets on the way"}} if rules else {}),
+               "unknown": {k: A.UNKNOWN[k] for k in ("pace_own", "hours_per_day", "deaths", "reputations")},
+               "say": prealt.SAY}
+        note = T._size({T.KB_TEXT_FIELD: T.KB_TEXT_NOTE})
+        whole = KEEP_WHOLE + tuple(f"race.by_race[{i}].racials" for i in range(len(
+            (body.get("race") or {}).get("by_race") or [])))
+        return T.fit(out, T.KB_CHARS - note, before_last=whole)
+
+    return R._cached(ctx, key, build, ttl=PREALT_TTL)
+
+
+# What the cut to the knowledge base's size takes last (tools.fit's before_last): the talent order, the route, what
+# to send and the training gold are the plan itself; the rules' oldest days go before them.
+KEEP_WHOLE = ("levelling.talent_order", "route.by_bracket", "send.gear", "send.mats", "send.bags",
+              "gold.training.by_bracket", "gold.riding.tiers", "gear.by_bracket", "race.by_race", "race.can_make",
+              "rules_in_force.rules")
+# Kept until an upload (reads._cached drops it on the store's next write generation) or this long: the house's
+# prices and the KB move on their own.
+PREALT_TTL = 3600

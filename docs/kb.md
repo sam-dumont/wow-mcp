@@ -52,6 +52,7 @@ The model pass needs the `ANTHROPIC_*` repository variables (federation rule, or
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
 | spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
 | spell-costs | `data/spell-costs.json` | client-build | yes |
+| alt-reference | `data/alt-reference.json` | client-build | yes |
 | trainers | `data/trainers-reference.json` | polestar | yes |
 | craft-reference | `data/craft-reference.json` | polestar, client-build | yes |
 | travel-reference | `data/travel-reference.json` | polestar, client-build | yes |

@@ -8,7 +8,7 @@ from __future__ import annotations
 import wowstats.mcp.common as C
 import wowstats.mcp.reads as R
 import wowstats.mcp.tools as T
-from wowstats import balance, classguide, classmeta, news, wowsims
+from wowstats import balance, classguide, classmeta, news, prealt, wowsims
 from wowstats.stores import opt_num
 
 from .. import fightmix
@@ -457,8 +457,11 @@ CLASS_TOOLS = (
            "consensus), trainer spells to buy now and next, priced, and where, stats, solo "
            "play, dungeon role, class quests, mistakes, the respec moment. Each statement sourced (date, "
            "confidence, scope); contradictions listed. `class` and `level` ask about another; `to_level`: the "
-           "talent path from the level to it instead, one pick a point (talent_path).",
-           C.schema({"char": CHAR,
+           "talent path from the level to it instead, one pick a point (talent_path). `alt`: a class not made yet, "
+           "levelled next to the main (`char`): race and racials, spec and talent order, what makes it fast or "
+           "slow, what the main sends and the gold to set aside at the account's house, professions, route by "
+           "bracket and hours to 60.",
+           C.schema({"char": CHAR, "alt": prealt.SCHEMA,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},
                      "level": {"type": "integer", "minimum": 1, "maximum": 60,

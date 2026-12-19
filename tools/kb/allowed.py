@@ -72,6 +72,7 @@ DATA = (
     "data/class-reference.json",
     "data/spell-cooldowns.json",
     "data/spell-costs.json",  # mana costs at class-reference's build: daily since 2026-12-10
+    "data/alt-reference.json",  # races, racials and bags at class-reference's build, for a new alt
     "data/trainers-reference.json",
     "data/craft-reference.json",
     "data/travel-reference.json",

@@ -1,0 +1,747 @@
+{
+ "schema": 1,
+ "source": {
+  "client": {
+   "build": "1.60.1.71542",
+   "product": "wowf",
+   "tables": [
+    "CharBaseInfo",
+    "ChrRaces",
+    "ChrClasses",
+    "SkillLine",
+    "SkillLineAbility",
+    "SpellName",
+    "Spell",
+    "SpellEffect",
+    "SpellMisc",
+    "SpellDuration",
+    "ItemSparse"
+   ]
+  },
+  "note": "classes: CharBaseInfo (the race/class pairs the client lets you make); faction: ChrRaces.Alliance; racials: the race's racial skill line (SkillLineAbility), `classes` when the row is for some classes only; text: Spell's tooltip with its numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: ItemSparse's plain bags (any bag, not bound on pickup, slots = ContainerSlots), the rows Forever's client holds"
+ },
+ "date": "2026-12-19",
+ "races": {
+  "1": {
+   "race": "Human",
+   "name": "Human",
+   "faction": "Alliance",
+   "classes": [
+    "HUNTER",
+    "MAGE",
+    "PALADIN",
+    "PRIEST",
+    "ROGUE",
+    "WARLOCK",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20600,
+     "name": "Perception",
+     "text": "Dramatically increases stealth detection for 20 sec."
+    },
+    {
+     "spell": 20597,
+     "name": "Ruthless",
+     "text": "Increases your critical strike chance with all spells and attacks by 1%."
+    },
+    {
+     "spell": 20598,
+     "name": "The Human Spirit",
+     "text": "Spirit increased by 10%."
+    },
+    {
+     "spell": 1259718,
+     "name": "Will to Survive",
+     "text": "Instantly removes all Stun effects."
+    }
+   ]
+  },
+  "2": {
+   "race": "Orc",
+   "name": "Orc",
+   "faction": "Horde",
+   "classes": [
+    "HUNTER",
+    "MAGE",
+    "ROGUE",
+    "SHAMAN",
+    "WARLOCK",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20572,
+     "name": "Blood Fury",
+     "text": "Increases Attack Power and Spell Power by 10% for 15 sec."
+    },
+    {
+     "spell": 20575,
+     "name": "Command",
+     "text": "Damage dealt by Hunter and Warlock pets increased by 5%.",
+     "classes": [
+      "WARLOCK"
+     ]
+    },
+    {
+     "spell": 20576,
+     "name": "Command",
+     "text": "Damage dealt by Hunter and Warlock pets increased by 5%.",
+     "classes": [
+      "HUNTER"
+     ]
+    },
+    {
+     "spell": 21563,
+     "name": "Command",
+     "text": "Damage dealt by Hunter and Warlock pets increased by 5%.",
+     "classes": [
+      "DRUID",
+      "MAGE",
+      "PALADIN",
+      "PRIEST",
+      "ROGUE",
+      "SHAMAN",
+      "WARRIOR"
+     ]
+    },
+    {
+     "spell": 20573,
+     "name": "Hardiness",
+     "text": "Duration of Stun effects on you reduced by 20%."
+    },
+    {
+     "spell": 1299026,
+     "name": "Shatter Curse",
+     "text": "Instantly removes all Curses and Banes, and reduces all Magical damage taken by 5% for 8 sec."
+    }
+   ]
+  },
+  "3": {
+   "race": "Dwarf",
+   "name": "Dwarf",
+   "faction": "Alliance",
+   "classes": [
+    "HUNTER",
+    "PALADIN",
+    "PRIEST",
+    "ROGUE",
+    "SHAMAN",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 1259719,
+     "name": "Artisan's Precision",
+     "text": "Increases your chance to hit with all spells and attacks by 1%."
+    },
+    {
+     "spell": 1259721,
+     "name": "Big Game Hunter",
+     "text": "Damage dealt versus Beasts increased by 5%."
+    },
+    {
+     "spell": 2481,
+     "name": "Find Treasure",
+     "text": "Allows the dwarf to sense nearby treasure, making it appear on the minimap and sometimes increase treasure found. Lasts $d.",
+     "text_partial": true
+    },
+    {
+     "spell": 20594,
+     "name": "Stoneform",
+     "text": "Instantly removes and grants immunity to all Bleed, Poison, and Disease effects, and reduces all Physical damage taken by 10% for 8 sec."
+    }
+   ]
+  },
+  "4": {
+   "race": "NightElf",
+   "name": "Night Elf",
+   "faction": "Alliance",
+   "classes": [
+    "DRUID",
+    "HUNTER",
+    "PRIEST",
+    "ROGUE",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 1259799,
+     "name": "Elune's Light",
+     "text": "Increases your critical strike chance with all spells and attacks by 10% for 15 sec."
+    },
+    {
+     "spell": 20582,
+     "name": "Quickness",
+     "text": "Dodge chance increased by 1% and movement speed increased by 2%. Night Elf Rogues and Druids are harder to detect in Stealth as if they were 1 level higher."
+    },
+    {
+     "spell": 21009,
+     "name": "Quickness Passive",
+     "text": ""
+    },
+    {
+     "spell": 20580,
+     "name": "Shadowmeld",
+     "text": "Activate to slip into the shadows, reducing the chance for enemies to detect your presence. Lasts until cancelled or upon moving. Using this ability in combat discourages enemies from attacking you, but increases the cooldown to 2 min."
+    },
+    {
+     "spell": 20585,
+     "name": "Wisp Spirit",
+     "text": "Transform into a wisp upon death, increasing movement speed by 75%."
+    }
+   ]
+  },
+  "5": {
+   "race": "Scourge",
+   "name": "Undead",
+   "faction": "Horde",
+   "classes": [
+    "MAGE",
+    "PALADIN",
+    "PRIEST",
+    "ROGUE",
+    "WARLOCK",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20577,
+     "name": "Cannibalize",
+     "text": "When activated, regenerates 7% of total Health and 7% of total Mana every 2 sec for 10 sec. Only works on Humanoid or Undead corpses within $a1 yds. Any movement, action, or damage taken while Cannibalizing will cancel the effect."
+    },
+    {
+     "spell": 1260189,
+     "name": "Touch of the Grave",
+     "text": "Your spells and attacks have a a% chance to drain Health from the target, dealing up to 4% and restoring ${4*1.25}% of your maximum Health.",
+     "classes": [
+      "PALADIN",
+      "ROGUE",
+      "WARRIOR"
+     ]
+    },
+    {
+     "spell": 1260201,
+     "name": "Touch of the Grave",
+     "text": "Your spells and attacks have a a% chance to drain Health from the target, dealing up to 4% and restoring ${4*1.25}% of your maximum Health.",
+     "classes": [
+      "MAGE",
+      "PRIEST",
+      "WARLOCK"
+     ]
+    },
+    {
+     "spell": 5227,
+     "name": "Underwater Breathing",
+     "text": "Underwater breath lasts 300% longer than normal."
+    },
+    {
+     "spell": 7744,
+     "name": "Will of the Forsaken",
+     "text": "Instantly removes all Charm, Fear and Sleep effects."
+    }
+   ]
+  },
+  "6": {
+   "race": "Tauren",
+   "name": "Tauren",
+   "faction": "Horde",
+   "classes": [
+    "DRUID",
+    "HUNTER",
+    "SHAMAN",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20552,
+     "name": "Cultivation",
+     "text": "Cultivate a nearby herb, growing a duplicate you can harvest without requiring Herbalism skill. Each herb may only be cultivated once."
+    },
+    {
+     "spell": 20550,
+     "name": "Endurance",
+     "text": "Total Health increased by 5%."
+    },
+    {
+     "spell": 1259918,
+     "name": "Plainsrunning",
+     "text": "Gain 2% increased movement speed every 5 sec spent moving, up to a maximum of 60% increase. Taking damage or standing still will reduce this effect."
+    },
+    {
+     "spell": 20549,
+     "name": "War Stomp",
+     "text": "Stuns up to $i enemies within $a1 yds for 2 sec."
+    }
+   ]
+  },
+  "7": {
+   "race": "Gnome",
+   "name": "Gnome",
+   "faction": "Alliance",
+   "classes": [
+    "MAGE",
+    "PRIEST",
+    "ROGUE",
+    "WARLOCK",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20593,
+     "name": "Engineering Specialization",
+     "text": "Your gnomish ingenuity reduces the rate of engineering devices failing or backfiring when you use them by 20%."
+    },
+    {
+     "spell": 20589,
+     "name": "Escape Artist",
+     "text": "Instantly escape the effects of any movement impairing effect and gain immunity to those effects for 3 sec."
+    },
+    {
+     "spell": 1259812,
+     "name": "Eureka!",
+     "text": "Your non-periodic damaging abilities have their Energy cost reduced by 10% and deal 10% more damage for 8 sec.",
+     "classes": [
+      "ROGUE"
+     ]
+    },
+    {
+     "spell": 1259813,
+     "name": "Eureka!",
+     "text": "Your non-periodic damaging abilities have their Rage cost reduced by 10% and deal 10% more damage for 8 sec.",
+     "classes": [
+      "WARRIOR"
+     ]
+    },
+    {
+     "spell": 1259817,
+     "name": "Eureka!",
+     "text": "Your damaging abilities have their Mana cost reduced by 10% and deal 10% more damage for 8 sec.",
+     "classes": [
+      "MAGE"
+     ]
+    },
+    {
+     "spell": 1259821,
+     "name": "Eureka!",
+     "text": "Your non-periodic damaging abilities have their Mana cost reduced by 10% and deal 10% more damage for 8 sec.",
+     "classes": [
+      "WARLOCK"
+     ]
+    },
+    {
+     "spell": 1259823,
+     "name": "Eureka!",
+     "text": "Your non-periodic damaging or healing abilities have their Mana cost reduced by 10% and deal 10% more damage or healing for 8 sec.",
+     "classes": [
+      "PRIEST"
+     ]
+    },
+    {
+     "spell": 20591,
+     "name": "Expansive Mind",
+     "text": "Maximum Mana increased by 5%.",
+     "classes": [
+      "MAGE",
+      "PRIEST",
+      "WARLOCK"
+     ]
+    },
+    {
+     "spell": 1259802,
+     "name": "Expansive Mind",
+     "text": "Maximum Rage increased by 5%.",
+     "classes": [
+      "WARRIOR"
+     ]
+    },
+    {
+     "spell": 1259803,
+     "name": "Expansive Mind",
+     "text": "Maximum Energy increased by 5%.",
+     "classes": [
+      "ROGUE"
+     ]
+    }
+   ]
+  },
+  "8": {
+   "race": "Troll",
+   "name": "Troll",
+   "faction": "Horde",
+   "classes": [
+    "HUNTER",
+    "MAGE",
+    "PRIEST",
+    "ROGUE",
+    "SHAMAN",
+    "WARLOCK",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 20557,
+     "name": "Beast Slaying",
+     "text": "Damage dealt versus Beasts increased by 5%."
+    },
+    {
+     "spell": 20554,
+     "name": "Berserking",
+     "text": "Increases your spellcasting and attack speed by 10% for $26635d.",
+     "text_partial": true
+    },
+    {
+     "spell": 1260270,
+     "name": "Rapid Regeneration",
+     "text": "Regenerate 10% of your maximum Health over 6 sec. Any movement, action, or damage taken will cancel the effect."
+    },
+    {
+     "spell": 20555,
+     "name": "Regeneration",
+     "text": "Health regeneration rate increased by 20%. In addition, 20% of total Health regeneration will continue during combat."
+    }
+   ]
+  },
+  "95": {
+   "race": "Skyborne",
+   "name": "High Order Skyborne",
+   "faction": "Alliance",
+   "classes": [
+    "DRUID",
+    "HUNTER",
+    "MAGE",
+    "ROGUE",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 1259707,
+     "name": "Elemental Insight",
+     "text": "Damage dealt versus Elementals increased by 5%."
+    },
+    {
+     "spell": 1259705,
+     "name": "Read Leyline",
+     "text": "Attempt to tap into the power of a nearby leyline, increasing your Health and Mana regeneration by 50% for 15 sec. If a leyline is nearby, you will become Attuned for the next 60 min and the effect of this ability will be increased by 100%."
+    },
+    {
+     "spell": 1259416,
+     "name": "Walk on Air",
+     "text": "Glide downward through the air for 10 sec while controlling your direction of travel."
+    },
+    {
+     "spell": 1259710,
+     "name": "Wind Blessed",
+     "text": "Increases your spellcasting, melee, and ranged Haste by 2%."
+    }
+   ]
+  },
+  "96": {
+   "race": "Skyborne",
+   "name": "Windshaper Skyborne",
+   "faction": "Horde",
+   "classes": [
+    "DRUID",
+    "HUNTER",
+    "ROGUE",
+    "SHAMAN",
+    "WARRIOR"
+   ],
+   "racials": [
+    {
+     "spell": 1259707,
+     "name": "Elemental Insight",
+     "text": "Damage dealt versus Elementals increased by 5%."
+    },
+    {
+     "spell": 1259686,
+     "name": "Skysight",
+     "text": "Attempt to draw power from a convergence of elements and receive its blessing, increasing your movement and mounted movement speeds by 15% for 30 sec. If an elemental convergence is nearby, you will become Charged for the next 60 min and the effect of this ability will be increased by 100%."
+    },
+    {
+     "spell": 1259416,
+     "name": "Walk on Air",
+     "text": "Glide downward through the air for 10 sec while controlling your direction of travel."
+    },
+    {
+     "spell": 1259710,
+     "name": "Wind Blessed",
+     "text": "Increases your spellcasting, melee, and ranged Haste by 2%."
+    }
+   ]
+  }
+ },
+ "bags": {
+  "804": {
+   "name": "Large Blue Sack",
+   "slots": 10,
+   "req": 0
+  },
+  "805": {
+   "name": "Small Red Pouch",
+   "slots": 6,
+   "req": 0
+  },
+  "828": {
+   "name": "Small Blue Pouch",
+   "slots": 6,
+   "req": 0
+  },
+  "856": {
+   "name": "Blue Leather Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "857": {
+   "name": "Large Red Sack",
+   "slots": 10,
+   "req": 0
+  },
+  "933": {
+   "name": "Large Rucksack",
+   "slots": 10,
+   "req": 0
+  },
+  "1470": {
+   "name": "Murloc Skin Bag",
+   "slots": 10,
+   "req": 0
+  },
+  "1623": {
+   "name": "Raptor Skin Pouch",
+   "slots": 12,
+   "req": 0
+  },
+  "1652": {
+   "name": "Sturdy Lunchbox",
+   "slots": 12,
+   "req": 0
+  },
+  "1685": {
+   "name": "Troll-hide Bag",
+   "slots": 14,
+   "req": 0
+  },
+  "1725": {
+   "name": "Large Knapsack",
+   "slots": 12,
+   "req": 0
+  },
+  "1977": {
+   "name": "20-slot Bag",
+   "slots": 20,
+   "req": 0
+  },
+  "2657": {
+   "name": "Red Leather Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "3233": {
+   "name": "Gnoll Hide Sack",
+   "slots": 8,
+   "req": 0
+  },
+  "3914": {
+   "name": "Journeyman's Backpack",
+   "slots": 14,
+   "req": 0
+  },
+  "4238": {
+   "name": "Linen Bag",
+   "slots": 6,
+   "req": 0
+  },
+  "4240": {
+   "name": "Woolen Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "4241": {
+   "name": "Green Woolen Bag",
+   "slots": 10,
+   "req": 0
+  },
+  "4245": {
+   "name": "Small Silk Pack",
+   "slots": 10,
+   "req": 0
+  },
+  "4496": {
+   "name": "Small Brown Pouch",
+   "slots": 6,
+   "req": 0
+  },
+  "4497": {
+   "name": "Heavy Brown Bag",
+   "slots": 10,
+   "req": 0
+  },
+  "4498": {
+   "name": "Brown Leather Satchel",
+   "slots": 8,
+   "req": 0
+  },
+  "4499": {
+   "name": "Huge Brown Sack",
+   "slots": 12,
+   "req": 0
+  },
+  "4500": {
+   "name": "Traveler's Backpack",
+   "slots": 16,
+   "req": 0
+  },
+  "5081": {
+   "name": "Kodo Hide Bag",
+   "slots": 6,
+   "req": 0
+  },
+  "5571": {
+   "name": "Small Black Pouch",
+   "slots": 6,
+   "req": 0
+  },
+  "5572": {
+   "name": "Small Green Pouch",
+   "slots": 6,
+   "req": 0
+  },
+  "5573": {
+   "name": "Green Leather Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "5574": {
+   "name": "White Leather Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "5575": {
+   "name": "Large Green Sack",
+   "slots": 10,
+   "req": 0
+  },
+  "5576": {
+   "name": "Large Brown Sack",
+   "slots": 10,
+   "req": 0
+  },
+  "5762": {
+   "name": "Red Linen Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "5763": {
+   "name": "Red Woolen Bag",
+   "slots": 10,
+   "req": 0
+  },
+  "5764": {
+   "name": "Green Silk Pack",
+   "slots": 12,
+   "req": 0
+  },
+  "5765": {
+   "name": "Black Silk Pack",
+   "slots": 12,
+   "req": 0
+  },
+  "10050": {
+   "name": "Mageweave Bag",
+   "slots": 12,
+   "req": 0
+  },
+  "10051": {
+   "name": "Red Mageweave Bag",
+   "slots": 14,
+   "req": 0
+  },
+  "13330": {
+   "name": "Dereks Radish Bag",
+   "slots": 18,
+   "req": 1
+  },
+  "14046": {
+   "name": "Runecloth Bag",
+   "slots": 14,
+   "req": 0
+  },
+  "14155": {
+   "name": "Mooncloth Bag",
+   "slots": 18,
+   "req": 0
+  },
+  "14156": {
+   "name": "Bottomless Bag",
+   "slots": 20,
+   "req": 0
+  },
+  "19291": {
+   "name": "Darkmoon Storage Box",
+   "slots": 14,
+   "req": 0
+  },
+  "227844": {
+   "name": "Leather-Reinforced Runecloth Bag",
+   "slots": 18,
+   "req": 0
+  },
+  "239147": {
+   "name": "Crusader's Knapsack",
+   "slots": 24,
+   "req": 1
+  },
+  "239148": {
+   "name": "Crimson Dawnwoven Bag",
+   "slots": 30,
+   "req": 1
+  },
+  "253664": {
+   "name": "Linen Reagent Bag",
+   "slots": 6,
+   "req": 0
+  },
+  "253667": {
+   "name": "Woolen Reagent Bag",
+   "slots": 8,
+   "req": 0
+  },
+  "253973": {
+   "name": "Silk Reagent Bag",
+   "slots": 10,
+   "req": 0
+  },
+  "254035": {
+   "name": "Mageweave Reagent Bag",
+   "slots": 12,
+   "req": 0
+  },
+  "254079": {
+   "name": "Runecloth Reagent Bag",
+   "slots": 14,
+   "req": 0
+  },
+  "254133": {
+   "name": "Mooncloth Reagent Bag",
+   "slots": 18,
+   "req": 0
+  },
+  "254139": {
+   "name": "Bottomless Reagent Bag",
+   "slots": 20,
+   "req": 0
+  },
+  "269504": {
+   "name": "Smoking Satchel",
+   "slots": 14,
+   "req": 0
+  },
+  "277715": {
+   "name": "Light Leather Reagent Bag",
+   "slots": 6,
+   "req": 0
+  }
+ }
+}
