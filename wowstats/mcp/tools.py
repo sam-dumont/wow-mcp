@@ -190,7 +190,7 @@ TOOLS: tuple[Tool, ...] = (
          "did, looping it (gold/h, runs for the mount). `sort` gear ranks by the gear it holds for the "
          "character; `dungeon` answers for that one at any level, out of range included: all its loot by boss, "
          "its quests' rewards, the gray creatures and kill XP left at the character's level, gold from its runs.",
-         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20), "offset": OFFSET,
+         schema({"char": CHAR, "alt": ALT, "since": SINCE, "until": UNTIL, "limit": lim(20), "offset": OFFSET,
                  "options": {"type": "boolean",
                              "description": "The dungeons worth running now, ranked, instead of past runs."},
                  "dungeon": {"type": "string",
@@ -245,7 +245,8 @@ TOOLS: tuple[Tool, ...] = (
          "fewer than held, the rest at a vendor's price) and group (sell, material, upgrade, keep); "
          "`value` totals every group. For 'do I have X', 'how many X', 'what's in my bank', 'what can I sell': "
          "`group` sell with `sort` value lists what to sell, worthiest first, `selection_value` its total.",
-         schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
+         schema({"char": CHAR, "alt": ALT,
+                 "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "group": {"type": "string", "enum": list(INVENTORY_GROUPS),
                            "description": "Only this worth group; selection_value totals it."},
                  "sort": {"type": "string", "enum": ["name", "value"],

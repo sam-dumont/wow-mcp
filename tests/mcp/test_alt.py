@@ -97,7 +97,7 @@ def test_a_wrong_alt_is_refused_with_what_to_send(ctx, bad, says):
         tools.call(ctx, "character_summary", {"alt": bad})
 
 
-def test_alt_only_on_the_four_tools(ctx):
+def test_alt_only_on_the_tools_that_take_it(ctx):
     with pytest.raises(tools.ToolError):
         tools.call(ctx, "deaths", {"alt": ORC})
 

@@ -41,6 +41,7 @@ UNKNOWN = {
                           "them)",
     "quests_done": "none read: gear from quests counts every quest as open",
     "worn_gear": "none read: gear counts every slot as empty",
+    "bags": "no bags or bank read: what it holds is unknown, not empty",
 }
 REALM_TYPES = ("normal", "pvp", "rp", "rppvp")
 SKYBORNE = "Skyborne"
@@ -51,7 +52,8 @@ ALT_SAY = ("This is a character with no data: every number is public reference d
            "player's own. Name what stays unknown (`unknown`) and ask for what would change the advice (hours a day, "
            "the rank of a profession).")
 
-# The `alt` argument of character_summary, professions, plan_session and gear (wowstats.mcp.alttools).
+# The `alt` argument of character_summary, professions, plan_session, gear, dungeons, next_step, inventory and
+# mount_goal (wowstats.mcp.alttools).
 SCHEMA = {
     "type": "object",
     "description": "A character with no data (an alt not played yet, or one the player is thinking of): its "

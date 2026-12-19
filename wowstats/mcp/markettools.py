@@ -441,8 +441,7 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
         rows.sort(key=lambda r: -(r.get("value_copper") or 0))  # stable: name order within a worth
     at = held.get("at") or {}
     when = {k: parse_t(at[k]) if at.get(k) else None for k in ("bags", "bank")}
-    counts = held.get("counts") or {}
-    known = counts.get("bags") is not None and (held.get("bank") is None or counts.get("bank") is not None)
+    known = gearsheets.counts_known(held)
     notes = []
     if held.get("bank") is None:
         notes.append("the bank not seen yet: open it at a banker in game once")

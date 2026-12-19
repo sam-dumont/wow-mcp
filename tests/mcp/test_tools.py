@@ -67,7 +67,13 @@ class ToolsTest(unittest.TestCase):
         rows = {r["char"]: r for r in out["characters"]}
         self.assertEqual(set(rows), {fakes.CHAR, fakes.ALT})
         one = self.call("character_summary", char=fakes.CHAR)
-        self.assertEqual(rows[fakes.CHAR], {k: one[k] for k in tools.SUMMARY_ROW})
+        self.assertEqual({k: rows[fakes.CHAR][k] for k in tools.SUMMARY_ROW}, {k: one[k] for k in tools.SUMMARY_ROW})
+        # Each row says how old it is, from last_seen: the fixture's are weeks old, so stale, and the answer
+        # says what that means.
+        seen = next(c["last_seen"] for c in fakes.CHARS if c["char"] == fakes.ALT)
+        days = (datetime.now(UTC) - datetime.fromisoformat(seen.replace("Z", "+00:00"))).days
+        self.assertEqual((rows[fakes.ALT]["seen_days_ago"], rows[fakes.ALT]["stale"]), (days, days >= 7))
+        self.assertTrue(out["stale_note"].startswith("stale:"))
 
     def test_levels(self):
         out = self.call("levels", char=fakes.CHAR, from_level=11)

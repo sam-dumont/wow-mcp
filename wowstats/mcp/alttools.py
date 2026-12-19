@@ -8,19 +8,24 @@ from __future__ import annotations
 
 import wowstats.mcp.common as C
 from wowstats import alt as A
-from wowstats import craftdata, crafting, farm, options, profcaps
+from wowstats import craftdata, crafting, farm, options, profcaps, route
 from wowstats.gear import advice as gearadvice
 from wowstats.gear import refdata as gearrefdata
 from wowstats.gear import sheets as gearsheets
 from wowstats.gear import tables as geartables
+from wowstats.kb import rules as kbrules
 from wowstats.mcp.geartools import _gear_item
 from wowstats.mcp.proftools import _mats_out, _route_out, _target, _trainers
+from wowstats.money import price_text
 from wowstats.options import horizon
 from wowstats.plan import dungeonview as D
+from wowstats.plan import estimate as E
+from wowstats.plan import facts as F
 from wowstats.plan import vsguide as V
 from wowstats.stores import opt_num
 
-TOOLS = frozenset({"character_summary", "professions", "plan_session", "gear"})
+TOOLS = frozenset({"character_summary", "professions", "plan_session", "gear", "dungeons", "next_step", "inventory",
+                   "mount_goal"})
 
 
 def answer(ctx: C.Ctx, name: str, args: dict) -> dict:
@@ -29,17 +34,22 @@ def answer(ctx: C.Ctx, name: str, args: dict) -> dict:
     except A.AltError as e:
         raise C.ToolError(str(e)) from None
     block = A.state(a)
-    out = {"character_summary": summary, "professions": professions, "plan_session": plan,
-           "gear": gear}[name](a, block, args)
+    if name == "professions":
+        out = professions(a, block, args, house(ctx, a.faction))
+    else:
+        out = TOOL_FNS[name](a, block, args)
     rules = A.rules(a)
     return {"state": block, "alt": a.who(), **out, **({"rules_in_force": rules} if rules else {}),
             "unknown": A.UNKNOWN, "say": A.ALT_SAY}
 
 
-def _dungeons(level: int) -> list[dict]:
-    """The dungeons Polestar lists for the level (floor to top), with their three levels."""
+def _dungeons(level: int, side: str | None = None) -> list[dict]:
+    """The dungeons Polestar lists for the level (floor to top), with their three levels; none whose way in
+    stands in the other side's capital (D.enemy_city)."""
+    places = route.places()
     return [{"dungeon": x["name"], "levels": V.levels(x)["text"]}
-            for x in sorted(D.areas().values(), key=lambda x: (x.get("levels") or [0])[0]) if V.fits(x, level)]
+            for x in sorted(D.areas().values(), key=lambda x: (x.get("levels") or [0])[0])
+            if V.fits(x, level) and not D.enemy_city(places, x, side)]
 
 
 def summary(a: A.Alt, block: dict, args: dict) -> dict:
@@ -48,13 +58,37 @@ def summary(a: A.Alt, block: dict, args: dict) -> dict:
             "start": (block.get("unlocks") or {}).get("start"),
             "hours_to_cap": {k: p[k] for k in ("hours_to_cap", "hours_to_cap_basis", "n_routes", "own_race_route_h",
                                                "basis") if k in p},
-            "dungeons_now": _dungeons(a.level)}
+            "dungeons_now": _dungeons(a.level, a.faction)}
 
 
 # ---------------------------------------------------------------- professions
 
 
-def professions(a: A.Alt, block: dict, args: dict) -> dict:
+def house(ctx: C.Ctx, faction: str) -> dict:
+    """The account's own auction house for the alt's side: {prices (ahsource.latest), scan, why}. The scans of
+    the person's houses (Views.price_rows: their characters' realms), the side's own house first, else the
+    newest one that sells to it (ahsource.on_sale's pick); prices None with `why` when there is none."""
+    from wowstats import ahsource
+    from wowstats.stores import SourceError as ViewsSourceError
+
+    from . import reads as R
+    from .store import SourceError
+
+    try:
+        rows = R._views(ctx).price_rows()
+    except (SourceError, ViewsSourceError):
+        return {"prices": None, "scan": None, "why": "the account's auction house scans couldn't be read just now"}
+    scan = ahsource.on_sale(rows, faction).get("scan")
+    prices = ahsource.latest(rows, faction) if scan else {}
+    if not prices:
+        return {"prices": None, "scan": None,
+                "why": f"no auction house scan on the account that sells to the {faction} side: "
+                       + ahsource.notice_none()}
+    return {"prices": prices, "scan": {k: scan.get(k) for k in ("ruleset", "faction", "day", "days_ago")},
+            "why": None}
+
+
+def professions(a: A.Alt, block: dict, args: dict, ah: dict | None = None) -> dict:
     want = args.get("profession")
     if want and A.skill_line(want) is None:
         raise C.ToolError("profession is one of " + ", ".join(sorted(A.skill_names().values())))
@@ -84,20 +118,35 @@ def professions(a: A.Alt, block: dict, args: dict) -> dict:
         target = _target(line, start, reach, args.get("target"))
         if target > start:
             who = craftdata.Who(ranks={line: start}, caps={line: reach}, known={line: set()} if rank is None else {},
-                                side=a.faction)
+                                side=a.faction, prices=(ah or {}).get("prices"),
+                                auction_faction=((ah or {}).get("scan") or {}).get("faction"))
             led = crafting.Ledger(who)
             rt = crafting.cheapest_route(line, start, target, who, led)
             rows = led.rows()
             learn_c, learn_unknown = crafting._learn_cost(rt["learn"])
             mats = crafting.mats_summary(rows, who)
             row.update(target=target, route=_route_out(rt), mats=_mats_out(rows),
-                       gold={"vendor_mats_copper": mats["cost_copper"], "recipes_copper": learn_c,
+                       gold={"mats_copper": mats["cost_copper"], "recipes_copper": learn_c,
                              "unpriced": (mats["unpriced"] + learn_unknown) or None,
-                             "why_unpriced": "no auction prices read for a character with no data: what the "
-                                             "auction house sells is unpriced"},
+                             **({"why_unpriced": unpriced_why(ah)} if mats["unpriced"] or learn_unknown else {})},
                        craft_hours=round(crafting.route_seconds(rt) / 3600, 1))
         out.append(row)
-    return {"professions": out}
+    scan = (ah or {}).get("scan")
+    return {"professions": out,
+            "auction_house": {"prices_known": bool(scan), **(
+                {"house": f"{scan.get('ruleset') or 'unnamed ruleset'} {scan.get('faction') or 'neutral'}",
+                 "newest_scan_day": scan.get("day"),
+                 "note": "the account's own scans of the house that sells to the alt's side (the side's own "
+                         "first); with houses on several rulesets, the newest scan's: say which"}
+                if scan else {"why": (ah or {}).get("why") or "no scan read"})}}
+
+
+def unpriced_why(ah: dict | None) -> str:
+    """Why a material or recipe of the alt's route has no price: no scan at all, or not in the house's scans."""
+    if not (ah or {}).get("prices"):
+        return (ah or {}).get("why") or "no auction house scan read"
+    return ("no vendor sells it and the account's scans of the house list none, or fewer than the route needs "
+            "(beyond_listed); a recipe's: no price in our data")
 
 
 # ---------------------------------------------------------------- plan_session
@@ -115,7 +164,7 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
     session = {"hours": hours, "levels": A.levels_by_day(p, today, 1, hours) if p.get("levels_h") else [],
                "guide": ((block.get("unlocks") or {}).get("start") or {}).get("guide") if a.level == 1 else None,
                "src": p.get("src"), "basis": p.get("basis")}
-    coach: dict = {**built, "dungeons_now": _dungeons(a.level)}
+    coach: dict = {**built, "dungeons_now": _dungeons(a.level, a.faction)}
     days, until = args.get("days"), args.get("until")
     if days is not None or until:
         try:
@@ -166,3 +215,101 @@ def _item(u: dict | None) -> dict | None:
         return None
     return {k: x[k] for k in ("item", "item_id", "quality", "level", "gain_points", "where", "where_wowhead")
             if x.get(k) is not None}
+
+
+# ---------------------------------------------------------------- dungeons
+
+
+def dungeons(a: A.Alt, block: dict, args: dict) -> dict:
+    """The dungeons for the alt's level and side (Polestar's list, as character_summary's dungeons_now), or the
+    one asked by name; the first to open when none is open yet. No runs: nothing is recorded."""
+    from .plantools import FIRST_OPENS_WHY
+
+    asked = str(args.get("dungeon") or "").strip().lower()
+    if asked:
+        rows = [{"dungeon": x["name"], "levels": V.levels(x)["text"]} for x in D.areas().values()
+                if asked in x["name"].lower()]
+        return {"level": a.level, "dungeon": asked, "dungeons": rows,
+                **({"why": f"no dungeon's name holds {asked!r}"} if not rows else {}),
+                "runs": "none: a character with no data has no runs recorded"}
+    now = _dungeons(a.level, a.faction)
+    return {"level": a.level, "dungeons": now,
+            **({} if now else {"first_opens": D.first_opens(a.level, a.faction), "why": FIRST_OPENS_WHY}),
+            "runs": "none: a character with no data has no runs recorded",
+            "note": "Polestar's dungeons for the level, its floor (when players usually go) to the top of its range, "
+                    "with each dungeon's door, Group Finder and recommended levels (`levels`). XP, loot and time "
+                    "per run need the character's own data."}
+
+
+# ---------------------------------------------------------------- next_step
+
+
+NEXT_H = 0.75  # the next_step tool's 45 minutes
+
+
+def next_step(a: A.Alt, block: dict, args: dict) -> dict:
+    """The next 45 minutes at Polestar's route pace for the side and class: the race's start guide at level 1,
+    else the levelling route; the level at the end."""
+    from datetime import date
+
+    p = block.get("pace") or {}
+    start = (block.get("unlocks") or {}).get("start") or {}
+    day = A.levels_by_day(p, date.fromisoformat(block["as_of"]), 1, NEXT_H) if p.get("levels_h") else []
+    what = (f"the {start.get('zone') or 'start zone'} start guide (Polestar)" if a.level == 1 and start.get("guide")
+            else "Polestar's levelling guide for the level and side")
+    return {"start_level": a.level, "estimated": True,
+            "blocks": [{"when": "the first 45 minutes", "what": what,
+                        **({"guide": start["guide"]} if a.level == 1 and start.get("guide") else {}),
+                        "level_after": day[0]["level_at_end"] if day else None,
+                        "why": ["Polestar's route pace for the side and class (state.pace), a quick player's: the "
+                                "character's own pace isn't recorded"]}],
+            "town_errands": [], "drop": [],
+            "unknown_here": "the quests in its log and where it stands: nothing read, so no quest to drop"}
+
+
+# ---------------------------------------------------------------- inventory
+
+
+def inventory(a: A.Alt, block: dict, args: dict) -> dict:
+    return {"items": [], "total_items": None, "counts_known": False, "bags_at": None, "bank_at": None,
+            "note": A.UNKNOWN["bags"]}
+
+
+# ---------------------------------------------------------------- mount_goal
+
+
+class _Rules:
+    """The KB's static rules as facts.mount_facts reads them (knowledge.rule)."""
+
+    @staticmethod
+    def rule(name: str):
+        return kbrules.static_rule(name)
+
+
+def mount_goal(a: A.Alt, block: dict, args: dict) -> dict:
+    """The riding tiers from the KB (facts.mount_facts): each one's level, training and mount, the levels and
+    Polestar route hours to it. The purse, the gold rate and the home city's standing are unknown: no tier is
+    priced against them, and the discount says it is conditional (estimate.city_discount)."""
+    m = F.mount_facts(_Rules())
+    p = block.get("pace") or {}
+    hours = {int(k): v for k, v in (p.get("levels_h") or {}).items()}
+    tiers = []
+    for t in m["tiers"]:
+        need = t["training_copper"] + (0 if t.get("comes_with_mount") else (t.get("vendor_mount_copper") or 0))
+        to_go = max(0, t["level"] - a.level)
+        h = [hours.get(lv) for lv in range(a.level, t["level"])]
+        tiers.append({"name": t["name"], "level": t["level"], "need_copper": need,
+                      "need": price_text(need, "exact"), "comes_with_mount": t.get("comes_with_mount"),
+                      "levels_to_go": to_go,
+                      "route_hours_to_level": round(sum(h), 1) if to_go and None not in h else 0.0 if not to_go
+                      else None,
+                      "source": t.get("source")})
+    return {"level": a.level, "gold": None, "tiers": tiers, "discount": E.city_discount(m),
+            "unknown": [A.UNKNOWN["gold"], A.UNKNOWN["reputations"]] + (m.get("unknown") or []),
+            "note": "need_copper is the tier's training, and its vendor mount when the training comes without one. "
+                    "route_hours_to_level: Polestar's route hours from the level to the tier's (state.pace), a quick "
+                    "player's. No ETA in gold: the purse and income aren't read."}
+
+
+TOOL_FNS = {"character_summary": summary, "plan_session": plan, "gear": gear, "dungeons": dungeons,
+            "next_step": next_step, "inventory": inventory, "mount_goal": mount_goal}

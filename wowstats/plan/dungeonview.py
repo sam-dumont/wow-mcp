@@ -254,6 +254,24 @@ def enemy_city(places: dict, area: dict, side: str | None) -> str | None:
     return (places.get("zones") or {}).get(str(way["zone"])) or "an enemy capital"
 
 
+def first_opens(level: int, side: str | None) -> list[dict]:
+    """The dungeons that open first above `level` for the side: the lowest entry level, the door's where a
+    source gives one (V.door), else the Group Finder's (V.can_enter), every dungeon at that level; none whose
+    way in stands in the other side's capital (enemy_city). [] when every dungeon is open at the level."""
+    places = route.places()
+    rows = []
+    for a in areas().values():
+        at = V.door(a)
+        enter = at if at is not None else V.can_enter(a)
+        if enter > level and not enemy_city(places, a, side):
+            rows.append((enter, a))
+    if not rows:
+        return []
+    low = min(e for e, _ in rows)
+    return [{"dungeon": a["name"], "opens_at": e, "opens_from": "door" if V.door(a) is not None else "group_finder",
+             "levels": V.levels(a)["text"]} for e, a in sorted(rows, key=lambda x: x[1]["name"]) if e == low]
+
+
 def other_sides(inp: dict, known: dict, aid: str) -> bool:
     """The other side's dungeon, never listed for him: only the other
     side's quests (Ragefire Chasm for an Alliance character), or a way in

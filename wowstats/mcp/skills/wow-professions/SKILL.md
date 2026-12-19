@@ -13,7 +13,8 @@ guide and don't write SQL for it.
 1. `professions` with `profession` (e.g. Tailoring) and `target` (the skill to reach; default the next
    cap). When prices are available, a requested target includes a preview of resale alternatives.
    Without `profession`: every crafting profession on the character sheet. An alt with no data: `alt`
-   (class, race, level, professions), and say its gold is unpriced.
+   (class, race, level, professions): priced at the account's own house for its side when the account
+   has scans (the answer names the house); else say what stays unpriced and why.
    "Where do I farm X's materials at level N": `farm: true` (and `zone` for one zone); without `profession`
    it answers every crafting profession the character has at once (`farms`). Only drops seen on
    Forever are listed, each with its `src` and rate (src "you" is the character's own loot: say it first);
