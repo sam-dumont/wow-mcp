@@ -121,7 +121,8 @@ EXPORTS: tuple[Export, ...] = (
            ("client-build",), "tools/class_reference/costs.py", reads=("data/class-reference.json",)),
     # Races, racials and bags for a new alt (class_guide's `alt`), at class-reference's build too.
     Export("alt-reference", (*PY, "tools/class_reference/alt_reference.py"), ("data/alt-reference.json",),
-           ("client-build",), "tools/class_reference/alt_reference.py", reads=("data/class-reference.json",)),
+           ("client-build",), "tools/class_reference/alt_reference.py",
+           reads=("data/class-reference.json", "data/craft-reference.json")),
     # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
     # (tools/polestar_notes.py, `notes`), behind the release's own; the craft export reads the
     # release's Codex (tools/polestar_codex.py, `codex`) before them, for what the guides buy.

@@ -398,7 +398,8 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
 # What the cut to the knowledge base's size takes last (tools.fit's before_last): the talent order, the route, what
 # to send and the training gold are the plan itself; the rules' oldest days go before them.
 KEEP_WHOLE = ("levelling.talent_order", "route.by_bracket", "send.gear", "send.mats", "send.bags",
-              "gold.training.by_bracket", "gold.riding.tiers", "gear.by_bracket", "race.by_race", "race.can_make",
+              "gold.training.by_bracket", "gold.riding.tiers", "gold.when", "gear.by_bracket", "race.by_race",
+              "race.can_make",
               "rules_in_force.rules")
 # Kept until an upload (reads._cached drops it on the store's next write generation) or this long: the house's
 # prices and the KB move on their own.

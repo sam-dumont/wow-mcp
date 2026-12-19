@@ -30,7 +30,12 @@ sys.path.insert(0, str(ROOT))
 REF = ROOT / "data" / "class-reference.json"
 OUT = ROOT / "data" / "alt-reference.json"
 TABLES = ["CharBaseInfo", "ChrRaces", "ChrClasses", "SkillLine", "SkillLineAbility", "SpellName", "Spell",
-          "SpellEffect", "SpellMisc", "SpellDuration", "ItemSparse"]
+          "SpellEffect", "SpellMisc", "SpellDuration", "ItemSparse", "Item"]
+CRAFT = ROOT / "data" / "craft-reference.json"
+# Item.ClassID 7 (Trade Goods) subclasses a gathering profession (or disenchanting) yields: which profession's
+# output a recipe's reagent is, for a pair that feeds the main's crafts (wowstats.prealt).
+TRADE_GOODS = "7"
+YIELD = {"7": "Mining", "9": "Herbalism", "6": "Skinning", "12": "Enchanting"}
 BAG_INV = "18"
 RACIAL_CATEGORY = "9"  # SkillLine.CategoryID of the racial lines (with First Aid, Riding...): named by "Racial"
 TOKEN = re.compile(r"\$(\d*)([sdoth])(\d?)")
@@ -70,7 +75,16 @@ def fill(text: str, spell: str, effects: dict, durations: dict) -> tuple[str, bo
     return TOKEN.sub(one, text or ""), whole
 
 
-def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None) -> dict:
+def yields(items: list[dict], reagents: set[str]) -> dict[str, list[int]]:
+    """profession -> the craft reagents its gathering (or disenchanting) yields, by the client's Item subclass."""
+    out: dict[str, list[int]] = {}
+    for r in items:
+        if r["ID"] in reagents and r.get("ClassID") == TRADE_GOODS and r.get("SubclassID") in YIELD:
+            out.setdefault(YIELD[r["SubclassID"]], []).append(int(r["ID"]))
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
+def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None, reagents: set[str] = frozenset()) -> dict:
     classes = {r["ID"]: r["Filename"].upper() if r.get("Filename") else r["Name_lang"].upper().replace(" ", "")
                for r in rows["ChrClasses"]}
     races = {}
@@ -124,7 +138,8 @@ def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None) -> dict
                 and int(r.get("ContainerSlots") or 0) > 0 and name and not name.startswith(("Deprecated", "Test ")):
             bags[r["ID"]] = {"name": name, "slots": int(r["ContainerSlots"]), "req": int(r.get("RequiredLevel") or 0)}
     bags = dict(sorted(bags.items(), key=lambda kv: int(kv[0])))
-    same = old and old.get("races") == out_races and old.get("bags") == bags
+    made_of = yields(rows["Item"], set(reagents))
+    same = old and old.get("races") == out_races and old.get("bags") == bags and old.get("yields") == made_of
     return {"schema": 1,
             "source": {"client": {"build": build, "product": "wowf", "tables": TABLES},
                        "note": "classes: CharBaseInfo (the race/class pairs the client lets you make); faction: "
@@ -132,9 +147,11 @@ def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None) -> dict
                                "`classes` when the row is for some classes only; text: Spell's tooltip with its "
                                "numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: "
                                "ItemSparse's plain bags (any bag, not bound on pickup, slots = ContainerSlots), "
-                               "the rows Forever's client holds"},
+                               "the rows Forever's client holds; yields: the craft reagents "
+                               "(data/craft-reference.json) each gathering profession yields, by Item.SubclassID (Trade Goods: 7 Metal & Stone = "
+                               "Mining, 9 Herb = Herbalism, 6 Leather = Skinning, 12 Enchanting = Enchanting)"},
             "date": old["date"] if same else datetime.now(UTC).strftime("%Y-%m-%d"),
-            "races": out_races, "bags": bags}
+            "races": out_races, "bags": bags, "yields": made_of}
 
 
 def check(ref: dict, doc: dict) -> list[str]:
@@ -164,7 +181,9 @@ def main(argv: list[str]) -> int:
     export = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(export)  # tools/class_reference/export.py: the one fetch
     build = ref["source"]["client"]["build"]
-    doc = build_doc({t: export.wago_rows(t, build) for t in TABLES}, build, old)
+    craft = json.loads(CRAFT.read_text(encoding="utf-8"))
+    reagents = {str(i) for r in (craft.get("recipes") or {}).values() for i, _n in r.get("r") or []}
+    doc = build_doc({t: export.wago_rows(t, build) for t in TABLES}, build, old, reagents)
     a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{len(doc['races'])} races, {len(doc['bags'])} bags, build {build}")
     return 0

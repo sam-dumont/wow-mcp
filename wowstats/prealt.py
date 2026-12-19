@@ -421,16 +421,70 @@ def profession_route(line: int, faction: str, main: Main, prices: dict | None, s
             "craft_hours": round(crafting.route_seconds(rt) / 3600, 1)}
 
 
+CRAFTS = ("Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring")
+GATHERERS = ("Herbalism", "Mining", "Skinning")
+
+
+def _uses(crafts: set[str]) -> dict[str, int]:
+    """gathering profession (or Enchanting's disenchanting) -> how many recipes of `crafts` take a reagent it
+    yields (data/alt-reference.json yields: the client's Item subclass of each craft reagent)."""
+    made = {k: set(v) for k, v in (reference().get("yields") or {}).items()}
+    lines = {craftdata.line_of(c) for c in crafts} - {None}
+    out = dict.fromkeys(made, 0)
+    for r in (craftdata.reference().get("recipes") or {}).values():
+        if r.get("p") in lines:
+            ids = {int(i) for i, _n in r.get("r") or []}
+            for k, v in made.items():
+                if ids & v:
+                    out[k] += 1
+    return out
+
+
+def choose_pair(meta: list[str], main_has: list[str]) -> dict:
+    """The alt's two professions beside the main's. The class meta's pair when it shares none of the main's;
+    else a gatherer whose output the main's crafts take most (recipes counted), with the craft the account has
+    no one for that takes that gatherer's output most (the meta's own craft first); the runner-up: the meta's
+    pair, else the next gatherer. Each says why with its count."""
+    have = set(main_has)
+    if meta and not have & set(meta):
+        return {"pick": meta,
+                "why": f"the class meta's pair; the main has neither ({', '.join(main_has) or 'none read'})",
+                "runner_up": None}
+    feeds = _uses(have & set(CRAFTS))
+    gath = sorted((g for g in GATHERERS if g not in have), key=lambda g: (-feeds.get(g, 0), g))
+    if not gath:
+        return {"pick": meta, "why": "the main has every gatherer: the class meta's pair", "runner_up": None}
+    g = gath[0]
+    takes = {c: _uses({c}).get(g, 0) for c in CRAFTS if c not in have}
+    craft = next((c for c in meta if c in takes), None) or max(takes, key=lambda c: (takes[c], c), default=None)
+    pick = [g] + ([craft] if craft else [])
+    why = (f"{g} feeds the main's {' and '.join(sorted(have & set(CRAFTS))) or 'crafts'}: {feeds.get(g, 0)} of "
+           f"their recipes take what it gathers; " if feeds.get(g) else f"{g}: the main gathers nothing it yields; ")
+    if craft:
+        why += (f"{craft}: no one on the account has it (main: {', '.join(main_has)}), "
+                f"{takes[craft]} of its recipes take {g}'s output"
+                + (" and the class meta names it" if craft in meta else ""))
+    second = gath[1] if len(gath) > 1 else None
+    runner = ([g, second] if second else None)
+    return {"pick": pick, "why": why,
+            "meta_pair_duplicates_main": [p for p in meta if p in have] or None,
+            "runner_up": runner, "runner_up_why": (f"two gatherers for the main: {g} and {second} "
+                                                   f"({feeds.get(second, 0)} of the main's recipes take {second}'s "
+                                                   "output); no craft of its own") if runner else None,
+            "basis": "recipes: data/craft-reference.json (Polestar Codex, client); what each gatherer yields: the "
+                     "client's Item subclass (data/alt-reference.json yields)", "authority": CLIENT}
+
+
 def profession_section(cls: str, faction: str, main: Main, asked: list[str], prices: dict | None,
                        scan: dict | None) -> dict:
     pair, said = _meta_pair(cls)
-    picked = asked or pair
+    main_has = [str(p.get("name")) for p in main.professions if p.get("name")]
+    chosen = {"pick": asked, "why": "asked", "runner_up": None} if asked else choose_pair(pair, main_has)
+    picked = chosen["pick"]
     out: dict = {"main_has": [{"profession": p.get("name"), "rank": p.get("rank")} for p in main.professions]
                  or "unknown: no profession read for the main",
                  "class_meta": said or "unknown: no profession statement for the class in the class-meta lane",
-                 "planned": picked, "planned_from": "asked" if asked else "the class meta's first statement's title",
-                 "pick": "the model's call: a pair beside the main's, e.g. a gatherer that feeds the main's crafts, "
-                         "or the meta's pair when the main has the gathering; say why"}
+                 "class_meta_pair": pair, "planned": picked, "chosen": chosen}
     routes = {}
     for name in picked:
         line = craftdata.line_of(name)
@@ -499,25 +553,44 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
     gear_c = sum(b["copper"] for b in gear.get("by_bracket") or [])
     prof_c = sum((r.get("mats_copper") or 0) + (r.get("recipes_copper") or 0)
                  for r in prof["routes"].values() if isinstance(r, dict))
-    parts = {"training": train["copper"], "riding": ride["copper"], "boe_gear": gear_c, "profession_mats": prof_c,
+    rides = {f"riding_{t['level']}": t["copper"] for t in ride["tiers"]}
+    parts = {"training": train["copper"], **rides, "boe_gear": gear_c, "profession_mats": prof_c,
              **({"bags": first_bags} if first_bags is not None else {})}
     total = sum(parts.values())
-    gold = {"training": train, "riding": ride, "parts_copper": parts, "total_copper": total,
+    # When each part is needed: at the start (bags, the first brackets), by each bracket (training, gear), at a
+    # riding tier's level; what's due by a level is the sum up to it.
+    due: dict[int, int] = {}
+    for b in train["by_bracket"]:
+        due[b["levels"][0]] = due.get(b["levels"][0], 0) + b["copper"]
+    for b in gear.get("by_bracket") or []:
+        due[b["levels"][0]] = due.get(b["levels"][0], 0) + b["copper"]
+    for t in ride["tiers"]:
+        due[t["level"]] = due.get(t["level"], 0) + t["copper"]
+    due[1] = due.get(1, 0) + (first_bags or 0) + prof_c
+    when, run = [], 0
+    for lv in sorted(due):
+        run += due[lv]
+        when.append({"by_level": lv, "copper": due[lv], "so_far_copper": run, "so_far": price_text(run)})
+    gold = {"training": train, "riding": ride, "parts_copper": parts, "total_copper": total, "when": when,
             "total": price_text(total),
             "f": " + ".join(parts) + " = " + " + ".join(str(v) for v in parts.values()) + f" = {total} copper",
             "main_gold_copper": main.gold_copper,
             "main_gold": price_text(main.gold_copper) if main.gold_copper is not None
             else "unknown: no gold read for the main",
             **({"main_covers": main.gold_copper >= total} if main.gold_copper is not None else {}),
-            "note": "bags: four of the biggest the house lists at its cheapest; boe_gear: every bracket's slots "
-                    "bought, the most it takes (quest rewards replace many)"}
+            "note": "riding_40 and riding_60: each tier's training with its mount, due at its level; when: what is "
+                    "due by each level (a bracket's training and gear at its first level, bags and profession "
+                    "materials at 1), so_far its running sum; bags: four of the biggest the house lists at its "
+                    "cheapest; boe_gear: every bracket's slots bought, the most it takes (quest rewards replace "
+                    "many)"}
     mats_send = []
     for name, r in prof["routes"].items():
         for m in r.get("mats") or [] if isinstance(r, dict) else []:
             if "main_holds" in m:
                 mats_send.append({"item": m["item"], "item_id": m["item_id"], "count": m["main_holds"], "for": name,
                                   "need": m["need"]})
-    send = {"bags": bags["main_holds"] if isinstance(bags["main_holds"], list) else [],
+    # A copy: the size cut (tools.fit, after a deepcopy that keeps shared lists shared) would cut both.
+    send = {"bags": [dict(b) for b in bags["main_holds"]] if isinstance(bags["main_holds"], list) else [],
             "gear": gear_send, "mats": mats_send,
             "gold": {"suggest_copper": total, "f": "gold.total_copper"},
             "how": "what the main holds that the alt can use, by mail on the same realm; gear only when it doesn't "

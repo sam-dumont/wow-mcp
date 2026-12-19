@@ -18,16 +18,16 @@ from wowstats.mcp.store import Store
 NOW = datetime.now(UTC)
 T = (NOW - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
 DAY = (NOW - timedelta(days=1)).date().isoformat()
-BACKPACK, RUNECLOTH_BAG, RUNECLOTH, LINEN = 4500, 14046, 14047, 2589
+BACKPACK, RUNECLOTH_BAG, RUNECLOTH, LINEN, LIGHT_LEATHER = 4500, 14046, 14047, 2589, 2318
 OVERSEERS_CLOAK, DEFIAS_RING = 1190, 1077  # BoE, worn by any class from 15 and 21
 FIRECALLER_CLOAK, SLUDGE_BAND, SWAMP_BAND = 284187, 286535, 285089  # BoE, listed at the house
 SHEET = {"_time": T, "feed": "wow-gear", "class": "PRIEST", "race": "Gnome", "faction": "Alliance", "level": 60,
          "spec": "Shadow", "items": json.dumps([]),
          "professions": json.dumps([{"name": "Tailoring", "rank": 300}, {"name": "Enchanting", "rank": 280}])}
 BAGS = {"_time": T, "feed": "wow-bags", "bags": json.dumps([BACKPACK, RUNECLOTH, OVERSEERS_CLOAK]),
-        "bank": json.dumps([DEFIAS_RING, LINEN, RUNECLOTH_BAG]),
+        "bank": json.dumps([DEFIAS_RING, LINEN, RUNECLOTH_BAG, LIGHT_LEATHER]),
         "bags_n": json.dumps([[BACKPACK, 1], [RUNECLOTH, 60], [OVERSEERS_CLOAK, 1]]),
-        "bank_n": json.dumps([[DEFIAS_RING, 1], [LINEN, 40], [RUNECLOTH_BAG, 2]])}
+        "bank_n": json.dumps([[DEFIAS_RING, 1], [LINEN, 40], [RUNECLOTH_BAG, 2], [LIGHT_LEATHER, 50]])}
 SNAP = {"_time": T, "feed": "wow-character", "level": 60, "money_copper": 12_345_678, "zone": "Ironforge"}
 LEVEL = {"_time": T, "kind": "level", "level": 60}
 PRICES = {BACKPACK: 90_000, RUNECLOTH_BAG: 120_000, FIRECALLER_CLOAK: 5_000, SLUDGE_BAND: 7_000,
@@ -93,8 +93,13 @@ def test_prices_come_from_the_accounts_house(plans):
         g = out["gold"]
         assert g["total_copper"] == sum(g["parts_copper"].values()) and g["parts_copper"]["bags"] == 4 * PRICES[
             BACKPACK]
-        assert g["parts_copper"]["riding"] == sum(t["copper"] for t in g["riding"]["tiers"])
-        assert [t["level"] for t in g["riding"]["tiers"]] == [40, 60]
+        # The riding tiers apart, each due at its level, and what is due by each level sums to the total.
+        tiers = {t["level"]: t["copper"] for t in g["riding"]["tiers"]}
+        assert list(tiers) == [40, 60]
+        assert (g["parts_copper"]["riding_40"], g["parts_copper"]["riding_60"]) == (tiers[40], tiers[60])
+        when = {w["by_level"]: w for w in g["when"]}
+        assert when[40]["copper"] >= tiers[40] and when[60]["copper"] >= tiers[60]
+        assert g["when"][-1]["so_far_copper"] == g["total_copper"]
         assert g["main_gold_copper"] == 12_345_678 and g["main_covers"] is (g["total_copper"] <= 12_345_678)
 
 
@@ -104,11 +109,20 @@ def test_what_the_main_holds_is_in_send(plans):
         assert {b["item_id"] for b in send["bags"]} == {BACKPACK, RUNECLOTH_BAG}
         gear = {g["item_id"]: g["where"] for g in send["gear"]}
         assert gear.get(OVERSEERS_CLOAK) == "bags" and gear.get(DEFIAS_RING) == "bank"
-    # A Warlock's tailoring route takes the main's cloth (the meta's pair: Tailoring first).
-    wl = plans["Warlock"]
-    assert wl["professions"]["planned"][0] == "Tailoring"
-    cloth = {m["item_id"]: m["count"] for m in wl["send"]["mats"]}
-    assert cloth.get(LINEN) == 40
+    # The Warlock's meta pair is the main's own (Tailoring and Enchanting): the alt gets a pair beside it, a
+    # gatherer that feeds the main's crafts and a craft no one on the account has, and the main's leather goes.
+    pro = plans["Warlock"]["professions"]
+    assert pro["class_meta_pair"] == ["Tailoring", "Enchanting"]
+    assert not set(pro["planned"]) & {"Tailoring", "Enchanting"} and pro["chosen"]["runner_up"]
+    assert pro["chosen"]["meta_pair_duplicates_main"] == ["Tailoring", "Enchanting"]
+    gatherer = next(p for p in pro["planned"] if p in prealt.GATHERERS)
+    assert f"{gatherer} feeds the main's Enchanting and Tailoring" in pro["chosen"]["why"]
+    assert set(pro["routes"]) == set(pro["planned"])
+    sent = {m["item_id"]: m["count"] for m in plans["Warlock"]["send"]["mats"]}
+    if "Leatherworking" in pro["planned"]:
+        assert sent.get(LIGHT_LEATHER) == 50
+    # The Shaman's meta pair (Leatherworking and Skinning) shares none of the main's: kept.
+    assert plans["Shaman"]["professions"]["chosen"]["why"].startswith("the class meta's pair")
 
 
 def test_unknowns_are_said(plans):
