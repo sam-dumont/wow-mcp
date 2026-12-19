@@ -23,8 +23,9 @@ or the account's own data), unknowns said as unknown:
   main's bags and bank as held), the alt's professions' materials (Polestar's
   route, wowstats.crafting) against the main's counts, gold to set aside
   (training per rank from wowstats.spending's chain, riding at 40 and 60
-  from the KB's riding rules, a Warlock's or Paladin's from its class mount quests), and the "send" list: what the main holds that
-  the alt can use, its gold beside the total;
+  from the KB's riding rules, a Warlock's or Paladin's from its class mount
+  quests), and the "send" list: what the main holds that the alt can use,
+  its gold beside the total;
 - professions: the main's, and the class meta's pair (KB class-meta lane), a meta profession the main has kept
   when it makes class gear that binds on pickup (client ItemSparse), the other place to a gatherer that feeds
   the account's crafts;
