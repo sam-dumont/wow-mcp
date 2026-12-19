@@ -440,6 +440,19 @@ _guard = threading.Lock()
 
 
 def shared() -> Catalog:
+    return _held()
+
+
+def held() -> Catalog | None:
+    """The process's own catalog with the cards kept on disk read (Catalog.read_kept, never a download), or None
+    while it holds none: what a copy's probe reads (wowstats.analysis.prep.advice). The process's catalog itself,
+    never what stands in for `shared` (a page test's fake catalog)."""
+    cat = _held()
+    cat.read_kept()
+    return cat if cat.on and cat.cards else None
+
+
+def _held() -> Catalog:
     global _shared
     with _guard:
         if _shared is None:
