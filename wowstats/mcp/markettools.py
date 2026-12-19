@@ -327,7 +327,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         # The whole house: read and summarized once for every call of the
         # same person, house and range until a new scan arrives (#680).
         key = ("prices-house", *flight, args.get("char"), args.get("ruleset"), args.get("faction"),
-               ctx.default_char, ahshared.latest_scan(own, loc, start, end))
+               ctx.default_char, ahshared.scan_mark(own, loc, start, end))
 
         def whole():
             cols = None

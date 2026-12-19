@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 
 from wowstats import pricehistory, ui
 
@@ -29,6 +30,8 @@ class Scans:
             return [{"t": max(self.days, default=""), "n": n}]
         if "stats by (scan_day)" in query:
             return [{"scan_day": d, "n": len(v)} for d, v in self.days.items()]
+        if "scan_day:=" not in query:
+            return []  # the characters' houses (Store._houses): none here
         day = re.search(r'scan_day:="?([\d-]+)', query).group(1)
         return [{"item_key": k, "scan_day": day, "realm": "Normal", "faction": "Alliance", "lo": lo, "hi": hi,
                  "av": av, "name": name, "item_id": k, "t": f"{day}T12:00:00Z"}
@@ -68,7 +71,7 @@ def test_the_store_reads_each_scan_day_once_then_only_the_newest_again():
         ("4306", "Silk Cloth", 120, "2026-12-02", 1)]
     assert st.history("999") is None
     sz = st.size()
-    assert sz["items"] == 2 and sz["points"] == 4 and sz["bytes"] == 4 * 4 * 8
+    assert sz["items"] == 2 and sz["points"] == 4 and sz["bytes"] == 4 * 6 * 8
 
 
 def test_a_house_sized_history_stays_compact_and_answers_in_milliseconds():
@@ -80,7 +83,7 @@ def test_a_house_sized_history_stays_compact_and_answers_in_milliseconds():
     st.refresh(Scans(days), "")
     built = time.perf_counter() - t0
     sz = st.size()
-    assert sz["points"] == 300000 and sz["bytes"] == 300000 * 32  # 9.2 MiB of arrays
+    assert sz["points"] == 300000 and sz["bytes"] == 300000 * 48  # 13.7 MiB of arrays
     t0 = time.perf_counter()
     for i in range(1, 101):
         st.history(str(i * 17))
@@ -187,3 +190,49 @@ def test_stores_refreshing_at_once_read_each_house_day_once_and_log_their_phases
     assert re.fullmatch(r" \(2 days: list [\d.]+ s, own read [\d.]+ s, house read [\d.]+ s \(\d of 4 house-days "
                         r"from another store's read\), rows [\d.]+ s, merge [\d.]+ s\)", text), text
     assert not pricehistory.HOUSE_DAYS._rows  # nothing kept once the refreshes are done
+
+
+def test_a_cold_prices_answer_reads_nothing_once_the_store_has_read(tmp_path, monkeypatch):
+    """The whole house's prices (the MCP's `prices`, the page's price list) come from the price history
+    store's read, made per new scan: a cold call made 9 store reads and took 11.9 s on a 55,000-item house
+    (rebuild_perf first_ask --house). Same answer as the live read, and what the store read goes with it."""
+    from types import SimpleNamespace
+
+    from wowstats import ahshared, answerdeps, eventstore, stores
+    from wowstats.mcp import tools
+
+    day = (datetime.now(UTC) - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    char = "Ada-Normal"
+    evs = [{"_time": day.isoformat(), "feed": "wow-character", "char": char, "realm": "Normal",
+            "faction": "Alliance", "source_id": "character:1"}]
+    for d in (0, 2):
+        t = day - timedelta(days=d)
+        evs += [{"_time": t.isoformat(), "feed": "wow-prices", "char": char, "source_id": f"price:{i}:{d}",
+                 "item_id": 1000 + i, "item_key": str(1000 + i), "item_name": f"Item {i}",
+                 "price_copper": 100 + i + d, **({"price_high_copper": 200 + i} if i % 2 else {}), "available": 3,
+                 "scan_day": t.strftime("%Y-%m-%d"), "realm": "Normal", "faction": "Alliance"} for i in range(30)]
+    loc = f"sqlite:{tmp_path}"
+    eventstore.get(loc).append(0, [json.dumps(e).encode() for e in evs])
+    own = stores.Store(loc, account_id=0)
+    ctx = tools.Ctx(store=SimpleNamespace(events=own), default_char=char, env={})
+    start = datetime.now(UTC) - timedelta(days=30)
+    live_rows, live = ahshared.price_rows(own, "", start=start), tools.t_prices(ctx, {})
+
+    ph = pricehistory.Store()
+    assert ph.refresh(own, "")
+    ahshared.prepare(own, "", ph)
+    reads = []
+    real = stores.Store.vl_direct
+    monkeypatch.setattr(stores.Store, "vl_direct", lambda self, q, *a, **k: reads.append(q) or real(self, q, *a, **k))
+    with answerdeps.capturing() as deps:
+        got = tools.t_prices(ctx, {})
+    assert reads == [] and got == live and got["items"] and got["house"] == {"ruleset": "Normal", "faction": "Alliance"}
+    assert answerdeps.events_token(loc, 0, "*", "wow-prices") in deps  # an upload after it makes it stale
+
+    def norm(rows):
+        return sorted((r["item_key"], r["scan_day"], r["ruleset"], r["faction"], int(r["lo"]),
+                       int(r["hi"]) if r.get("hi") is not None else None, int(r["av"]), r.get("name"),
+                       str(r.get("item_id")), r["source"], stores.parse_t(r["t"])) for r in rows)
+
+    assert norm(ahshared.price_rows(own, "", start=start)) == norm(live_rows) and len(live_rows) == 60
+    assert reads == []

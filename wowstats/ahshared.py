@@ -59,6 +59,7 @@ import re
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Mapping
 from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
@@ -261,10 +262,21 @@ def one_house(rows: list[dict], home: tuple[str, str | None] | None, *, exact: b
     return {"ruleset": key[0] or None, "faction": key[1] or None}, houses[key]
 
 
-def character_house(own, char: str) -> tuple[str, str | None] | None:
+def character_house(own, char: str, live: bool = False) -> tuple[str, str | None] | None:
     """Use the character's realm and side first. Without its realm record,
     use a single Auctionator key attached to that character. Multiple keys
-    need an explicit selection; other characters cannot select a default."""
+    need an explicit selection; other characters cannot select a default.
+    From the person's price history store when it read the character
+    (prepare), unless `live`."""
+    hit = None if live else _PREPARED.get(store_key(own))
+    src = hit[1]() if hit else None
+    if src is not None and src.mark is not None:
+        found, home = src.house_of(char)
+        if found:
+            from wowstats import answerdeps
+
+            answerdeps.replay(src.deps)
+            return home
     rows = own.vl_direct(f'{own.stream} {_char_filter(char)} feed:="wow-character" realm:* '
                          "| stats by (char, realm, faction, race) max(_time) as t",
                          ("char", "realm", "faction", "race"), {"t": "maxtime"})
@@ -553,6 +565,32 @@ _CACHE: dict[tuple, tuple[float, object]] = {}
 CACHE_S = 60  # how long a whole-house answer is kept; a new scan changes its key at once
 
 
+# The price history store of a person's App (wowstats.pricehistory.Store) by
+# their store (store_key) and shared space: price_rows, character_house and
+# scan_mark answer from it once it has read, with no read of the store. Set
+# by the builder after the store's first read (prebuilt.Prebuilt.price_history).
+_PREPARED: dict = {}
+
+
+def prepare(own, loc: str, source) -> None:
+    """`source` (rows, house_of, mark, deps) answers `own`'s price reads with shared space `loc`."""
+    _PREPARED[store_key(own)] = (loc, weakref.ref(source))  # goes with its App
+
+
+def prepared(own, loc: str):
+    """The source prepare set for `own` and `loc`, once it has read; else None."""
+    hit = _PREPARED.get(store_key(own))
+    src = hit[1]() if hit is not None and hit[0] == loc else None
+    return src if src is not None and src.mark is not None else None
+
+
+def scan_mark(own, loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
+    """latest_scan, or the prepared store's mark when it answers the reads (prepare): a key that changes
+    with every scan the answers read."""
+    src = prepared(own, loc)
+    return f"prepared:{src.mark}" if src is not None else latest_scan(own, loc, start, end)
+
+
 def latest_scan(own, loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
     """The newest scan event's time and the count of scan events in the
     person's own scans and the shared space (any house): a key that
@@ -687,6 +725,11 @@ def fingerprint(rows) -> str:
     return derived(rows, "fingerprint", _fingerprint)
 
 
+def shape(keys: tuple) -> dict:
+    """The field index Rows of these fields share."""
+    return _SHAPES.get(keys) or _SHAPES.setdefault(keys, {k: i for i, k in enumerate(keys)})
+
+
 def compact(rows: list[dict]) -> Rows:
     """`rows` as Rows: one field index per shape, and each text value kept
     once however many rows repeat it (scan days, houses, times, prices).
@@ -695,9 +738,7 @@ def compact(rows: list[dict]) -> Rows:
     out = Rows()
     for r in rows:
         keys = tuple(r)
-        at = _SHAPES.get(keys)
-        if at is None:
-            at = _SHAPES.setdefault(keys, {k: i for i, k in enumerate(keys)})
+        at = _SHAPES.get(keys) or shape(keys)
         out.append(Row(at, tuple(texts.setdefault(v, v) if type(v) is str else v for v in r.values())))
     return out
 
@@ -716,8 +757,20 @@ def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[d
     """The scans as the price list reads them (scans() with PRICE_AGG):
     item_key, scan_day, ruleset, faction, lo, hi, av, name, item_id, t.
     `items`: only these item ids' rows (what the bags hold), not the house.
-    The whole house inside a build (build_scope): read once per window for
-    every reader of the build (#752)."""
+    From the person's price history store once it has read (prepare): no
+    read of the store on the request. Else the whole house inside a build
+    (build_scope): read once per window for every reader of the build
+    (#752)."""
+    src = prepared(own, loc)
+
+    def read(where: str = "") -> list[dict]:
+        if src is None:
+            return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
+        from wowstats import answerdeps
+
+        answerdeps.replay(src.deps)
+        return src.rows(start, items)
+
     if not items and start is not None:
         memo = _HOUSE.get(store_key(own))
         if memo is not None:
@@ -729,12 +782,10 @@ def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[d
             hit = memo.get(key)
             if hit is None:
                 # What the read read goes with it: each reader declares it (answerdeps).
-                hit = memo[key] = single_flight(("house", id(memo), *key), lambda: eventcache.computed(
-                    lambda: scans(own, loc, PRICE_AGG, PRICE_OPS, start=start)))
+                hit = memo[key] = single_flight(("house", id(memo), *key), lambda: eventcache.computed(read))
             eventcache.replay(hit[1])
             return hit[0]
-    where = "item_key:in(" + ", ".join(f'"{int(i)}"' for i in items) + ")" if items else ""
-    return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
+    return read("item_key:in(" + ", ".join(f'"{int(i)}"' for i in items) + ")" if items else "")
 
 
 # Inside a build of a person's answers (build_scope): the whole house's

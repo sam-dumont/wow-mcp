@@ -43,9 +43,10 @@ pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_on
 
 # A warm MCP call's store reads: the MCP works its answers out at every
 # call (not served from the set; its own cut is the owner's to decide). The
-# reads are the roster's and the character's realm and faction lookups.
+# reads are the roster's; the character's realm and faction come from the
+# price history store's read (ahshared.prepare), none on the call.
 # next_moves: none, its Overview is the one the first call worked out (#752).
-TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 0}
+TOOLS = {"character_summary": 1, "gear": 0, "next_moves": 0}
 
 
 BUILDER = "prebuilt"  # the builder's thread (prebuilt.start; screenshots.full_view)

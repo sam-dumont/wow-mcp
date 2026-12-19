@@ -19,7 +19,9 @@ each with its own read of the same scans (one per build); --profile prints
 the run's top functions by cumulative time. First ask times the lazy set
 as the server keeps it: after each write (--kinds position, fight, gear),
 the check, the MCP's roster and each --tools answer's first request, with
---lines the wall time of each source line on the way (LineSampler).
+--lines the wall time of each source line on the way (LineSampler), the
+store reads each made and its answer's sha256; --house adds a house of
+--items items of the character's own scans.
 """
 
 import argparse
@@ -41,7 +43,7 @@ import time_machine
 from tests import degraded
 from tools.answer_review.stack import peak_rss_mb
 from tools.loadtest import sampler
-from wowstats import ahshared, eventstore, ingest, ui
+from wowstats import ahshared, eventstore, ingest, stores, ui
 from wowstats.analysis import copies
 from wowstats.logsql import fmt_time
 from wowstats.plan import facts
@@ -388,7 +390,25 @@ class LineSampler:
                                      sorted(self.own.items(), key=lambda kv: -kv[1])[:120]]}), flush=True)
 
 
-def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tuple[str, ...], lines: bool) -> None:
+def house_events(char: str, items: int, now: datetime) -> list[dict]:
+    """A production-sized house of `char`'s own Auctionator scans (wow-prices events): `items` items on
+    the demo's Alliance house, 1 to 13 scan days each over the last 26 days, as house_rows' rows."""
+    rows = []
+    for i in range(1, items + 1):
+        for day in range(i % 13 + 1):
+            t = now - timedelta(days=day * 2, hours=i % 7 + 1)
+            d = t.date().isoformat()
+            rows.append({"_time": fmt_time(t), "char": char, "component": "wow", "feed": "wow-prices",
+                         "layer": "app", "item_id": str(100000 + i), "item_key": str(100000 + i),
+                         "item_name": f"Bench Item {i}", "price_copper": str(100 + (i * 37 + day * 11) % 90_000),
+                         "price_high_copper": str(200 + (i * 53 + day * 7) % 120_000),
+                         "available": str(1 + (i + day) % 40), "scan_day": d, "realm": "Dawnwatch",
+                         "faction": "Alliance", "source_id": f"bench:{i}:{d}"})
+    return rows
+
+
+def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tuple[str, ...], lines: bool,
+              house_items: int = 0) -> None:
     """The lazy set as the server keeps it: a cold check, the page and the
     asked MCP answers worked out (a builder that served the person before),
     then per write: the check, and each asked answer's first request after
@@ -406,6 +426,8 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
         loc = f"sqlite:{tmp}/events"
         store = eventstore.get(loc)
         n = seed(store, rows, histories)
+        if house_items:
+            n += store.append(0, house_events(char, house_items, now))
         print(json.dumps({"fixture": f"account {account}" if account else "demo", "char": char, "events": n}),
               flush=True)
         del rows
@@ -430,6 +452,14 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
         def ask(key: str, label: str, sample: bool) -> float:
             if lines:
                 took.clear()
+            reads = []
+            real_read = stores.Store.vl_direct
+
+            def counted(self, query, *a, **k):
+                reads.append(query)
+                return real_read(self, query, *a, **k)
+
+            stores.Store.vl_direct = counted
             t0, c0 = time.perf_counter(), time.thread_time()
             if sample:
                 with LineSampler(threading.get_ident()) as ls:
@@ -437,8 +467,11 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
             else:
                 app.prebuilt.work_out(key, ui.call_of(key), None)
             wall, cpu = time.perf_counter() - t0, time.thread_time() - c0
+            stores.Store.vl_direct = real_read
             print(json.dumps({"call": f"{label} first {key.split(':')[2]}", "wall_s": round(wall, 3),
-                              "cpu_s": round(cpu, 3), "peak_rss_mib": peak_rss_mb(), **work_done()}), flush=True)
+                              "cpu_s": round(cpu, 3), "store_reads": len(reads), "reads": [q[:160] for q in reads],
+                              "peak_rss_mib": peak_rss_mb(),
+                              "sha256": digest((app.prebuilt.answers or {}).get(key)), **work_done()}), flush=True)
             if sample:
                 ls.report(f"{label} {key}")
                 print(json.dumps({"same_rows_s": dict(sorted(took.items(), key=lambda kv: -kv[1]))}), flush=True)
@@ -576,6 +609,8 @@ if __name__ == "__main__":
     parser.add_argument("--tools", default="character_summary",
                         help="first_ask: the MCP answers asked after each write, comma-separated")
     parser.add_argument("--lines", action="store_true", help="first_ask: line-level wall time of each first request")
+    parser.add_argument("--house", action="store_true",
+                        help="first_ask: add a house of --items items of the character's own scans")
     parser.add_argument("--accounts", type=int, default=3, help="house_prices: accounts built in a row")
     parser.add_argument("--chars", type=int, default=7, help="house_prices: characters per account")
     parser.add_argument("--items", type=int, default=55_000, help="house_prices: items in the house")
@@ -592,7 +627,7 @@ if __name__ == "__main__":
                      tuple(p for p in args.profile.split(",") if p), args.account)
     elif args.case == "first_ask":
         first_ask(args.histories or 1, args.account, [k for k in (args.kinds or "position").split(",") if k],
-                  tuple(t for t in args.tools.split(",") if t), args.lines)
+                  tuple(t for t in args.tools.split(",") if t), args.lines, args.items if args.house else 0)
     elif args.case == "house_prices":
         house_prices(args.accounts, args.chars, args.items, bool(args.profile))
     elif args.case == "dungeons":

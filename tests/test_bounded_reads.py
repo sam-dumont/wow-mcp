@@ -125,6 +125,23 @@ def test_one_full_page_load_reads_the_store_a_bounded_number_of_times(fake_vl, r
     assert w.tables and all("char:in(" not in q for q, _, _ in fake_vl.queries[before:])
 
 
+def test_the_price_list_reads_no_scans_once_the_price_history_has_read(fake_vl, run_app, tmp_path):
+    """The auction scans (2 of the page load's queries above, and the whole house again for the MCP's
+    `prices`) come from the price history store, read per new scan by the builder (ahshared.prepare)."""
+    last = parse_t(fake_vl.rows[-1]["_time"])
+    fake_vl.rows += [{"_time": stores.iso(last), "feed": "wow-prices", "char": CHAR, "item_id": str(2589 + i),
+                      "item_key": str(2589 + i), "price_copper": str(40 + i), "scan_day": last.date().isoformat(),
+                      "realm": "Fixture", "faction": "Alliance", "source_id": f"price:{i}"} for i in range(5)]
+    app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": "http://vl.invalid",
+                  "MODEL3D": "off", "DEFAULT_CHAR": CHAR, "HOME": str(tmp_path)})
+    app.prebuilt.price_history()
+    assert app.price_history.mark is not None
+    before = len(fake_vl.queries)
+    status, _, body = run_app(app).get("/api/prices")
+    assert status == 200 and len(json.loads(body)["items"]) == 5
+    assert not [q for q, _, _ in fake_vl.queries[before:] if "wow-prices" in q]
+
+
 class SlowStore:
     """Counts what the cache asks; answers from `rows`."""
 
