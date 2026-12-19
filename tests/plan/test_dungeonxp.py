@@ -211,3 +211,54 @@ def test_dungeon_options_carries_the_labelled_kill_xp(monkeypatch, tmp_path, pri
     for name, k in seen.items():
         if V.key(name) in panel:
             assert panel[V.key(name)] == k, name
+
+
+# ---------------------------------------------------------------- a dungeon asked by name
+
+
+def _options(monkeypatch, tmp_path, inp, **args) -> dict:
+    monkeypatch.setattr(plantools, "_inputs", lambda ctx, a: inp)
+    return plantools.t_dungeon_options(tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)}),
+                                       {"char": "Testpriest-Fixture", **args})
+
+
+def test_a_dungeon_named_far_under_the_level_answers_with_its_gray_creatures_and_loot(monkeypatch, tmp_path,
+                                                                                    priest):
+    """A level-59 farming Zul'Farrak (issue #712's tool, refused before: "no dungeon in range now or within 5
+    levels matches"): the dungeon is answered whatever the level, with what still pays kill XP, every drop by
+    boss (Gahz'rilla's, a boss the game spawns by script, included) and its quests' rewards."""
+    at59 = {**priest, "level": 59}
+    zf = _options(monkeypatch, tmp_path, at59, dungeon="Zul'Farrak")
+    assert [d["name"] for d in zf["dungeons"]] == ["Zul'Farrak"] and "why" not in zf
+    d = zf["dungeons"][0]
+    a = d["at_your_level"]
+    assert a["gray_up_to"] == G.grey(59, RULE) and a["gray"] in ("some", "all")
+    assert a["gray_kinds"] == sum(1 for m in D.entry("Zul'Farrak")[1]["mobs"] if m[3] <= a["gray_up_to"])
+    assert a["levels_from"].startswith("Classic") and a["kill_xp_per_run"] == d["gain"]["kill_xp"]["xp"]
+    gz = next(b for b in d["bosses"] if b["boss"] == "Gahz'rilla")
+    assert gz["level"] == [46, 46] and gz["gray"] is True and "script" in gz["spawn"]
+    drops = [i for i in d["boss_loot"] if i["boss"] == "Gahz'rilla"]
+    assert {"Gahz'rilla Fang", "Gahz'rilla Scale Armor"} <= {i["item"] for i in drops}
+    assert gz["drops"] == len(drops) + gz.get("upgrades_in_top_items", 0)
+    chances = [i["chance_pct"] for i in d["boss_loot"] if i["chance_pct"] is not None]
+    assert chances == sorted(chances, reverse=True)  # the likeliest first: a cut answer loses the rarest
+    carrot = next(q for q in d["dungeon_quests"] if q["quest_id"] == 2770)
+    assert [r["item_id"] for r in carrot["rewards"]] == [11122]
+    assert d["gold"]["per_run_copper"] is None and "not in the data" in d["gold"]["why"]
+
+    # A wing all of whose creatures are gray: 0 kill XP a run.
+    lib = _options(monkeypatch, tmp_path, at59, dungeon="library")["dungeons"][0]
+    assert lib["at_your_level"]["gray"] == "all" and lib["at_your_level"]["kill_xp_per_run"] == 0
+    # A dungeon it ran: its own gold, per run and per hour.
+    st = _options(monkeypatch, tmp_path, priest, dungeon="stockade")["dungeons"][0]
+    assert st["gold"]["per_run_copper"] == st["redo"]["gold_copper_per_run"] and st["gold"]["per_run"]
+
+
+def test_the_ranked_list_keeps_its_level_window(monkeypatch, tmp_path, priest):
+    """Without `dungeon` the list is the planner's, as before: the level window, none of the named parts."""
+    at59 = {**priest, "level": 59}
+    ranked = _options(monkeypatch, tmp_path, at59)["dungeons"]
+    assert ranked and all(d["max"] >= 57 and d["min"] <= 64 for d in ranked)
+    assert "Zul'Farrak" not in {d["name"] for d in ranked}
+    assert not any({"at_your_level", "bosses", "boss_loot", "dungeon_quests", "gold"} & d.keys() for d in ranked)
+    assert [d["rank"] for d in ranked] == list(range(1, len(ranked) + 1))

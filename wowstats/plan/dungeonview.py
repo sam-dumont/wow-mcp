@@ -267,7 +267,9 @@ def other_sides(inp: dict, known: dict, aid: str) -> bool:
     return bool(d.get("other_side")) and not d.get("quests")
 
 
-def build(inp: dict) -> dict:
+def build(inp: dict, named: str | None = None) -> dict:
+    """The panel's blocks; `named` (part of a dungeon's name, lower case) keeps the dungeons whose name holds
+    it, whatever the character's level, in place of the ones that matter at its level."""
     level = inp["level"]
     who = inp.get("who") or {}
     p = E.pace(inp)
@@ -285,11 +287,14 @@ def build(inp: dict) -> dict:
         return other_sides(inp, known, aid)
 
     pick = set(trips_by)
-    for aid, a in known.items():
+    if named is not None:
+        # A dungeon asked by name: its block at any level (a level-59 farming Zul'Farrak), nothing else.
+        pick = {aid for aid, a in known.items() if named in a["name"].lower()}
+    for aid, a in known.items() if named is None else ():
         lo, hi = a["levels"]
         if hi >= level - 2 and lo <= level + OPENS_WITHIN and not theirs(aid):
             pick.add(aid)
-    if not pick - set(trips_by):
+    if named is None and not pick - set(trips_by):
         ahead = sorted((a["levels"][0], a["name"], aid) for aid, a in known.items()
                        if a["levels"][0] > level and not theirs(aid))
         pick |= {aid for *_, aid in ahead[:NEXT_UP]}

@@ -450,13 +450,18 @@ def trip_stats(trips: list[dict]) -> dict:
     return out
 
 
-def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[dict]:
+def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False, named: str | None = None) -> list[dict]:
     """Every dungeon in range now or within 5 levels, valued as a whole trip
     from his own trips, with the gear it holds for him and, for those he has
     done, the value of one more run and of looping it. Each lists its top 4
-    items and 3 quest rewards; `all_loot` lists them all (a dungeon asked by
-    name: the answer is that dungeon's, issue #712)."""
-    from . import vsguide, wings
+    items and 3 quest rewards; `all_loot` lists them all.
+
+    `named` (part of a name, lower case) answers for the dungeons whose name
+    holds it at any level, in place of the level window (issue #712; a
+    level-59 asking about Zul'Farrak): all their loot, plus what a run is
+    worth at this level (`at_your_level`: the gray creatures, the kill XP
+    left), every drop by boss (`boss_loot`) and the gold from its runs."""
+    from . import dungeonloot, dungeonxp, vsguide, wings
     from .dungeongain import drop_value
     from .dungeonview import build as panel
     from .dungeonview import drop_items, gain_named, known_areas, other_sides
@@ -465,7 +470,8 @@ def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[di
     level = inp["level"]
     # Polestar's list against each (wowstats.plan.vsguide), as the Dungeons
     # panel has it: one answer for the panel, the Overview and the MCP.
-    blocks = {pkey(b["name"]): b for b in panel(inp)["dungeons"]}
+    blocks = {pkey(b["name"]): b for b in panel(inp, named)["dungeons"]}
+    all_loot = all_loot or named is not None
     by_inst = dungeon_items(inp)
     ts = trip_stats(inp.get("trips") or [])
     pace_xph, pace_from = recent_pace(inp, p)
@@ -492,7 +498,10 @@ def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[di
     out = []
     for k, d in names.items():
         lo, hi = d["min"], d["max"]
-        if hi < level - 2 or lo > level + 5 or pkey(d["name"]) in theirs:
+        if named is not None:
+            if named not in d["name"].lower():
+                continue
+        elif hi < level - 2 or lo > level + 5 or pkey(d["name"]) in theirs:
             continue
         b = blocks.get(k)
         rewards = b["quest_rewards"] if b else []
@@ -559,12 +568,44 @@ def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[di
                    if entry.get("trip") and entry["expected_gain_per_clear"] is not None else None)
         entry["value"] = {"xp_per_hour": g["xp_per_hour"] if g and not g["kills_unknown"] else None,
                           "gear_per_hour": g_per_h, "vs_pace_xp_per_hour": round(pace_xph)}
+        if named is not None:
+            entry.update(_named(inp, d["name"], level, entry, g, dungeonxp, dungeonloot))
         out.append(entry)
     # The same order as the panel. Its whole-trip XP/h already counts quest hand-ins.
     out.sort(key=lambda e: order.get(dkey(e["name"]), len(order)))
     for i, e in enumerate(out, 1):
         e["rank"] = i
     return out
+
+
+def _named(inp: dict, name: str, level: int, entry: dict, g: dict | None, dungeonxp, dungeonloot) -> dict:
+    """What a dungeon asked by name is worth at this level, whatever its
+    range: the gray creatures and the kill XP a run still gives, every drop
+    by boss, and the gold from the character's own runs, or why not."""
+    at = dungeonxp.at_level(name, level)
+    k = (g or {}).get("kill_xp") or {}
+    if at is not None:
+        at["kill_xp_per_run"] = k.get("xp")
+        at["kill_xp_label"] = k.get("label")
+    loop = (entry.get("redo") or {}).get("loop") or {}
+    gold = ({"per_run_copper": entry["redo"].get("gold_copper_per_run"),
+             "per_hour_copper": loop.get("gold_copper_per_hour"), "from": f"your {entry['redo']['runs']} run(s)"}
+            if entry.get("redo") else
+            {"per_run_copper": None, "per_hour_copper": None,
+             "why": "not in the data: no run of it recorded for this character"})
+    qs = [{**q, "xp_share": share(inp, level, q["level"])} for q in dungeonloot.quests(name)]
+    # The bosses apart (level, gray, how each spawns), their drops in one list by chance, the likeliest first,
+    # so an answer cut to size loses the rarest; the upgrades are in top_items already, scored for the character.
+    scored = {t.get("item_id") for t in entry["top_items"]}
+    bosses, loot = [], []
+    for b in dungeonloot.by_boss(name, level):
+        rest = [{**i, "boss": b["boss"]} for i in b["items"] if i["item_id"] not in scored]
+        n = len(b["items"]) - len(rest)
+        bosses.append({**{k: v for k, v in b.items() if k != "items"}, "drops": len(b["items"]),
+                       **({"upgrades_in_top_items": n} if n else {})})
+        loot += rest
+    loot.sort(key=lambda i: (i["chance_pct"] is None, -(i["chance_pct"] or 0)))
+    return {"at_your_level": at, "bosses": bosses, "boss_loot": loot, "dungeon_quests": qs, "gold": gold}
 
 
 def gear_estimate(points, known) -> str:
@@ -647,6 +688,7 @@ def redo(inp: dict, mine: list[dict], entry: dict, mount: dict, quests_open: lis
     loop_s = max(inside, 3600 / cap) if inside and cap else inside
     hours_loop = loop_s / 3600 if loop_s else None
     out = {"runs": n, "levels": lvls, "time_s": round(run_s) if run_s else None, "inside_s": round(inside),
+           "gold_copper_per_run": round(gold_run),
            "xp_inside": round(xp_in) if xp_in is not None else None, "xp_per_hour_run": xph_run,
            "loot_items_per_run": round(items_n, 1), "vendor_copper_per_run": round(vendor),
            "boe_seen": [{"name": b.get("name"), "quality": b.get("quality"), "ah_copper": b.get("ah_copper")}
