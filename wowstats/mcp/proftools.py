@@ -288,7 +288,10 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
 
 
 def _inventory(who: craftdata.Who) -> dict:
-    states = {k: "counted" if (who.held or {}).get(k) is not None
+    # An empty container read without counts has nothing to count: counted (gearsheets.counts_known, the
+    # inventory's and the holdings' own answer).
+    states = {k: "counted" if (who.held or {}).get(k) is not None or (k in who.ids_by_place
+                                                                     and not who.ids_by_place[k])
               else "ids_only" if k in who.ids_by_place else "unobserved" for k in ("bags", "bank")}
     out = {"counts_known": states["bags"] == "counted" and states["bank"] != "ids_only",
            "bags_at": who.held_at.get("bags"), "bank_at": who.held_at.get("bank"), "containers": states}

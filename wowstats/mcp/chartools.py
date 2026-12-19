@@ -85,11 +85,30 @@ def _every_character(ctx: Ctx) -> dict:
     order = sorted({c["char"]: c.get("last_seen") or "" for c in seen if c.get("char")}.items(),
                    key=lambda kv: kv[1], reverse=True)
     rows = []
-    for c, _ in order:
+    now = datetime.now(UTC)
+    for c, seen_at in order:
         one = t_character_summary(ctx, {"char": c}, brief=True)
-        rows.append({k: one.get(k) for k in SUMMARY_ROW})
+        row = {k: one.get(k) for k in SUMMARY_ROW}
+        # Its age from the newest record of any feed (the list's), the summary's own when that has none.
+        rows.append({**row, **seen_age(seen_at or row.get("last_seen"), now)})
     return {"characters": rows, "total": len(rows),
-            "note": None if rows else "no character seen yet"}
+            "note": None if rows else "no character seen yet",
+            **({"stale_note": STALE_NOTE} if any(r.get("stale") for r in rows) else {})}
+
+
+# A row older than a week has missed at least one weekly reset (Tuesday in the US, Wednesday in Europe): its
+# lockouts, writs and the balance changes since are newer than what it says.
+STALE_DAYS = 7
+STALE_NOTE = (f"stale: the character wasn't seen for {STALE_DAYS} days or more (seen_days_ago), so its row is as "
+              "of last_seen: say how old it is before advising on it, and that logging in with it once updates it.")
+
+
+def seen_age(last_seen, now: datetime) -> dict:
+    """{seen_days_ago, stale} of a row from its last_seen; {} when it has none."""
+    if not last_seen:
+        return {}
+    days = (now - parse_t(last_seen)).days
+    return {"seen_days_ago": days, "stale": days >= STALE_DAYS}
 
 
 def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:

@@ -167,13 +167,10 @@ def held_value(held: dict | None, who: craftdata.Who, cards=None, upgrades=()) -
     cool = _cooldown_inputs(who)
     ups = {int(i) for i in upgrades}
     lines, totals = [], {"sell": 0, "material": 0, "upgrade": 0, "keep": 0}
-    counts_known = True
     unpriced: list[str] = []
     for r in rows:
         iid = r["item_id"]
         n = r["total"]
-        if n is None:
-            counts_known = False
         n = n or max(1, (r["bags"] or 0) + (r["bank"] or 0))
         card = _card(cards, iid)
         u = unit_values(iid, who, card)
@@ -240,7 +237,7 @@ def held_value(held: dict | None, who: craftdata.Who, cards=None, upgrades=()) -
         lines.append(line)
     lines.sort(key=lambda x: (-x["copper"], x["item"]))
     at = (held or {}).get("at") or {}
-    return {"lines": lines, "copper": totals, "counts_known": counts_known and bool(held), "unpriced": unpriced,
+    return {"lines": lines, "copper": totals, "counts_known": gearsheets.counts_known(held), "unpriced": unpriced,
             "bags_at": at.get("bags"), "bank_at": at.get("bank"),
             "bank_seen": (held or {}).get("bank") is not None, "bank_days": who.bank_days}
 

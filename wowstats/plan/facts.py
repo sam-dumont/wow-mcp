@@ -529,6 +529,30 @@ def since_local(t: float) -> str:
     return datetime.fromtimestamp(t, ZoneInfo(prep.base.TZ_NAME)).strftime("%Y-%m-%dT%H:%M:%S")
 
 
+# Each race's home city, as the client's faction id (data/forever-reference.json `factions`): the standing the
+# riding discount (riding.city_discount) asks for. Skyborne has none in the data: its discount stays unknown.
+HOME_FACTION = {"human": 72, "dwarf": 47, "gnome": 54, "nightelf": 69, "orc": 76, "scourge": 68, "undead": 68,
+                "tauren": 81, "troll": 530}
+
+
+def home_standing(sem, race) -> dict | None:
+    """The character's standing with its race's home city: {faction, reaction (1 Hated..8 Exalted), standing},
+    the newest reputation read (rep_reaction_now); None when the race has no home city in HOME_FACTION or no
+    read names it."""
+    fid = HOME_FACTION.get("".join(ch for ch in str(race or "").lower() if ch.isalpha()))
+    if fid is None or sem is None:
+        return None
+    from wowstats import state as S
+
+    rows = ask(sem, metrics=["rep_reaction_now"], group_by=["faction_id"])
+    got = next((r for r in rows if _i(r.get("faction_id")) == fid and r.get("rep_reaction_now") is not None), None)
+    if not got:
+        return None
+    reaction = int(got["rep_reaction_now"])
+    return {"faction": (forever.faction(fid) or {}).get("name") or f"faction {fid}", "reaction": reaction,
+            "standing": S.REACTION_NAMES.get(reaction, str(reaction))}
+
+
 def riding_known(db, sem: tuple | None = None) -> dict:
     """{riding_skill, riding_from}: the riding rank any read saw (0: none;
     the riding model's riding_rank: Altoholic's spellbook, the Recorder's
@@ -1301,7 +1325,8 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "dungeon_quests": dungeon_quests(knowledge, side, runs),
         "gear_score": (advice or {}).get("gear_score"),
         "quests_done": sorted(quests_done), "quests_done_from": quests.counts(quests_done),
-        "mount": {**mount_facts(knowledge), **riding_known(db, sem)},
+        "mount": {**mount_facts(knowledge), **riding_known(db, sem),
+                  "home_standing": home_standing(sem, meta.get("race"))},
         "rules": {"quest_xp_share": cite(share_rule) | {"value": share_rule["value"]} if share_rule else None,
                   "rested_accrual": cite(acc) | {"value": acc["value"]} if acc else None},
         "rested_burn": rested_burn(db, sem),

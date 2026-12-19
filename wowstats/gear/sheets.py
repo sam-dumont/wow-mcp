@@ -293,6 +293,16 @@ def held_items(held: dict | None) -> list[dict]:
     return out
 
 
+def counts_known(held: dict | None) -> bool:
+    """Whether every item held has its count: the bags read, and each container read either counted or empty
+    (a bank opened with nothing in it has no counts to send, and nothing to count). The one answer for the
+    inventory, the holdings (wowstats.holdings) and the professions' bags: they said false and true of the same
+    bags (an empty bank read without counts)."""
+    if not held or held.get("bags") is None:
+        return False
+    return all(r["total"] is not None for r in held_items(held))
+
+
 def held_where(held: dict | None) -> dict[int, str]:
     """item ID -> "bags" or "bank" from a wow-bags event's lists
     (wowstats.plan.facts.newest_bags' shape); the bags win when both hold it."""

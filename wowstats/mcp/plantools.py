@@ -37,6 +37,7 @@ from wowstats.links import dungeon_guides, dungeon_url
 from wowstats.money import price_text
 from wowstats.options import formula, horizon
 from wowstats.options.formula import num
+from wowstats.plan import dungeonview as DV
 from wowstats.plan import estimate as E
 from wowstats.plan import planner, price, store, write
 from wowstats.stores import opt_num
@@ -710,6 +711,10 @@ def _one_boss(d: dict, boss: str) -> dict:
     return out
 
 
+FIRST_OPENS_WHY = ("no dungeon is open at this level: first_opens names the first ones, the level their door "
+                   "opens (opens_from door: ForeverDB's) or else the Group Finder's minimum, with their levels")
+
+
 @answers
 def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     sort = str(args.get("sort") or "rank").strip().lower()
@@ -749,6 +754,8 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
                          **({"boss_why": d["boss_why"]} if d.get("boss_why") else {}),
                           **_dungeon_links(d.get("name"))} for d in dl],
             **({"why": f"no dungeon's name holds {asked!r}"} if asked and not dl else {}),
+            **({"first_opens": DV.first_opens(int(inp["level"]), inp["who"].get("faction")), "why": FIRST_OPENS_WHY}
+               if not asked and not dl and isinstance(inp.get("level"), int | float) else {}),
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",
             "note": "sorted_by rank is the planner's order (`rank`); gear puts first the most expected gear per "
                     "clear for this character (expected_gain_per_clear, then gear per trip hour): lead with that "
@@ -1084,14 +1091,14 @@ PLAN_TOOLS: tuple[C.Tool, ...] = (
            t_price_options),
     C.Tool("next_step", "Next 45 minutes",
            "The first 45 minutes of a plan: the block(s), why, a town stop if it falls there, the two quests "
-           "most worth dropping.", S({"char": CHAR}), t_next_step),
+           "most worth dropping.", S({"char": CHAR, "alt": C.ALT}), t_next_step),
     C.Tool("mount_goal", "Mount progress",
            "Each riding tier from the knowledge base: gold needed, gold now, net gold per hour over recent "
            "sessions and all-time (`rates`, each with spent, income and the unexplained part), three ETAs in "
            "played hours (recent, all-time, income alone) and in levels, `purse_fell`, whether the "
            "character is behind, priced gold options, and `holdings`: what the bags and bank would sell for now "
            "(auction house or vendor prices, top items). For 'what can I sell for my mount'.",
-           S({"char": CHAR}), t_mount_goal),
+           S({"char": CHAR, "alt": C.ALT}), t_mount_goal),
     C.Tool("whats_new", "New this week",
            "The play analysis' findings new in the last days, those that held again on newer play, those "
            "dropped, and the nudges. `age`: how old the analysis is, as in play_analysis.",

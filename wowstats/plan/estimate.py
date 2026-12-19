@@ -737,6 +737,7 @@ def mounts(inp: dict, p: dict) -> dict:
     holds, and the other two times still stand (never "never"). `rates`
     names each rate with its window and n."""
     m = inp.get("mount") or {}
+    disc = city_discount(m)
     gr = inp.get("gold_rate") or {}
     rate_c = gr.get("copper_per_hour")
     every = gr.get("all_time") or {}
@@ -806,8 +807,8 @@ def mounts(inp: dict, p: dict) -> dict:
                       "played_to_level_s": round(hrs_to_level) if hrs_to_level is not None else None,
                       "gold_at_level_copper": round(at_level_gold) if at_level_gold is not None else None,
                       "behind": bool(not bought and None not in (at_level_gold, need) and at_level_gold < need),
-                      "discounted_copper": round(need * (1 - m["discount"]["pct"] / 100))
-                      if m.get("discount") and not quest else None})
+                      "discounted_copper": round(need * (1 - disc["pct"] / 100))
+                      if disc and disc.get("applies") is not False and need is not None and not quest else None})
         if not bought:
             committed = target
     current = next((t for t in tiers if not t["bought"]), None)
@@ -838,8 +839,26 @@ def mounts(inp: dict, p: dict) -> dict:
                         else "no record explains the fall: repairs, vendor and auction purchases and mail have none")}
     return {"tiers": tiers, "current": current, "gold_copper": gold, "gold_rate": inp.get("gold_rate"),
             "rates": rates, "purse_fell": fell,
-            "behind": bool(current and current["behind"]), "discount": m.get("discount"),
+            "behind": bool(current and current["behind"]), "discount": disc,
             "unknown": (m.get("unknown") or []) + missing, "level": level, "xp": xp}
+
+
+def city_discount(m: dict) -> dict | None:
+    """The riding discount (riding.city_discount) against the character's own standing with its home city
+    (facts.home_standing): `applies` true at the standing it asks or above, false below it, None when no read
+    says the standing. A discount below its standing prices no tier (discounted_copper None); an unknown one
+    still does, said as conditional (`why`)."""
+    d = m.get("discount")
+    if not d:
+        return None
+    from wowstats import state as S
+
+    need = S.STANDINGS.get(str(d.get("reputation") or "").lower())
+    have = m.get("home_standing")
+    if need is None or not have:
+        return {**d, "applies": None, "why": "the standing with the home city isn't read: discounted_copper holds "
+                                             f"only at {d.get('reputation') or 'its standing'} or above"}
+    return {**d, "applies": have["reaction"] >= need, "standing_now": have["standing"], "with": have["faction"]}
 
 
 def played_to(inp: dict, route: dict, factor: float, target: int) -> float | None:

@@ -605,9 +605,11 @@ def test_the_block_carries_only_the_characters_own_changes(records):
     with_weaving = balance.build_of(build_answer(Shadow_Weaving=2))
     assert "Shadow Weaving gives more." in said("PRIEST", "Shadow", 12, build=with_weaving)
     assert "Holy Fire hits harder." in said("PRIEST", "Shadow", 20, build=no_weaving)
-    # No build read: a talent of the spec's tree is kept, another tree's isn't; no level: every spell.
-    assert "Shadow Weaving gives more." in said("PRIEST", "Shadow", 12)
-    assert "Shadow Weaving gives more." not in said("PRIEST", "Holy", 12)
+    # No build read: a talent of the spec's tree is kept from the level its tier opens (15), another tree's isn't;
+    # no level: every spell.
+    assert "Shadow Weaving gives more." in said("PRIEST", "Shadow", 15)
+    assert "Shadow Weaving gives more." not in said("PRIEST", "Shadow", 12)
+    assert "Shadow Weaving gives more." not in said("PRIEST", "Holy", 15)
     assert "Holy Fire hits harder." in said("PRIEST", None, None)
     # A spell change counts on any spell it names, a rank's numeral aside: Instant Poison II (28) before Deadly
     # Poison (30).
@@ -615,6 +617,28 @@ def test_the_block_carries_only_the_characters_own_changes(records):
         "spell:2835", ["spell:8687"])
     assert "Poisons hit harder." in said("ROGUE", None, 28) and "Poisons hit harder." not in said("ROGUE", None, 26)
     assert len(balance.listing("PRIEST", "Shadow", 12)["rules"]) == 5  # the full list: every priest's and everyone's
+
+
+def test_a_low_level_block_leaves_out_content_above_its_level(records):
+    """A level-1 character's block holds no raid's or level-55 dungeon's change and no talent its tier doesn't
+    open; its class's changes and the world's stay at every level, a dungeon beside a raid too. The count of
+    what was left out rides along; the rules_in_force tool keeps every row."""
+    records(rec("raidloot", effect="Late raid boss loot gets a modest item-level increase."),
+            rec("spire", effect="Three Blackrock Spire bosses reclassified as Elite."),
+            rec("bop", effect="Bind-on-Pickup loot from a dungeon or raid boss goes to those present."),
+            rec("drinks", effect="Drinks restore 25% more mana."),
+            rec("hunters", ["HUNTER"], effect="All Hunter specs deal less damage."),
+            rec("bolt", ["HUNTER"], effect="Hunter pets resist Shadow Bolt."),
+            rec("lonewolf", ["HUNTER"], subject="talent:415370", effect="Lone Wolf: 15% more damage."))
+    low = set(effects(balance.block("HUNTER", None, 1)))
+    assert low == {"Bind-on-Pickup loot from a dungeon or raid boss goes to those present.",
+                   "Drinks restore 25% more mana.", "All Hunter specs deal less damage.",
+                   "Hunter pets resist Shadow Bolt."}
+    assert balance.block("HUNTER", None, 1)["beyond_level"]["n"] == 3
+    top = balance.block("HUNTER", None, 60)
+    assert len(effects(top)) == 7 and "beyond_level" not in top
+    assert "Three Blackrock Spire bosses reclassified as Elite." in effects(balance.block("HUNTER", None, 55))
+    assert len(balance.listing("HUNTER", None, 1)["rules"]) == 7
 
 
 def test_a_row_closes_only_by_a_newer_rows_supersedes_and_moves_to_the_history():
