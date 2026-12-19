@@ -440,12 +440,19 @@ def _lists(v, path: str = ""):
             yield from _lists(x, f"{path}[{i}]")
 
 
-def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False) -> dict:
+def _is_range(name: str, x: list) -> bool:
+    """A level range ([lo, hi]) is one value: cut to [lo] it reads as one level (the patch notes of 2026-12-19
+    cut a Druid guide's contradictions to their first level, PR #1017)."""
+    return name == "levels" and all(isinstance(v, (int, float)) for v in x)
+
+
+def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False, before_last: tuple[str, ...] = ()) -> dict:
     """The answer under `cap` characters: the list that weighs most loses
     its last quarter until it fits (never below one entry), side lists
     (what's coming, open questions...) first, citations and contradictions
-    (TRIM_LAST) only once nothing else is left to cut; then long strings
-    are cut. `trimmed` says what went, and how to ask for less."""
+    (TRIM_LAST) only once nothing else is left to cut, the lists at the
+    paths `before_last` just before them; then long strings are cut.
+    `trimmed` says what went, and how to ask for less."""
     if _size(out) <= cap:
         return out
     out = copy.deepcopy(out)
@@ -455,21 +462,24 @@ def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False) -> dict:
                     "or query, a lower limit) for what was left out."}
     out["trimmed"] = note
     while _size(out) > cap:
-        lists = [(p, x) for p, x in _lists(out) if len(x) > 1 and not p.startswith("trimmed")]
-        if not lists:
-            break
         def name(p: str) -> str:
             return re.sub(r"\[\d+\]", "", p).rsplit(".", 1)[-1]
 
+        lists = [(p, x) for p, x in _lists(out) if len(x) > 1 and not p.startswith("trimmed")
+                 and not _is_range(name(p), x)]
+        if not lists:
+            break
+
         side = [(p, x) for p, x in lists if name(p) in TRIM_FIRST]
-        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)]
+        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)
+                and p not in before_last]
         if inner_first and not side:
             # An answer that isn't a page of a list (gear's slots, a plan's blocks): each entry's own lists
             # (its ways, its sources) before whole entries; a paged answer (offset, total) pages instead.
             paged = isinstance(out.get("offset"), int) and isinstance(out.get("total"), int)
             inner = [(p, x) for p, x in rest if "." in p or "[" in p]
             rest = (rest if paged else inner) or rest
-        lists = side or rest or lists
+        lists = side or rest or [(p, x) for p, x in lists if p in before_last] or lists
         path, big = max(lists, key=lambda px: _size(px[1]))
         keep = max(1, len(big) - max(1, len(big) // 4))
         cut[path] = cut.get(path, 0) + len(big) - keep
@@ -532,7 +542,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     out, seen = _run_tool(ctx, tool, name, args)
     out, read_of = _with_as_of(out, seen, bare)
     world, unnamed = _state_and_class_rules(ctx, name, args, out)
-    out = _kb_fit(name, out, world, unnamed)
+    out, unnamed = _kb_fit(name, out, world, unnamed)
     out = _sources_footnotes(ctx, tool, name, args, out, bare, read_of)
     out = _rules_footnotes(ctx, name, args, out, unnamed)
     out = _front_notes(name, out, world)
@@ -638,14 +648,23 @@ def _state_and_class_rules(ctx: Ctx, name: str, args: dict, out) -> tuple:
 
 
 def _kb_fit(name: str, out, world, unnamed):
-    """A knowledge-base answer under its cap. The reserve is the footnotes' own: the fixed note added to a
-    knowledge-base text answer is set aside too, or it took ~330 of the 1,500 and a longer coverage line cut
-    the answer."""
+    """A knowledge-base answer under its cap, and the class's rules in force cut with it. The reserve is the
+    footnotes' own: the fixed note added to a knowledge-base text answer is set aside too, or it took ~330 of
+    the 1,500 and a longer coverage line cut the answer.
+
+    The rules grow with every patch day, so they are cut with the answer rather than set aside whole: their
+    oldest days go once the answer's own lists are as short as they go, before its citations and
+    contradictions (the hotfixes of 2026-12-19 cut a Druid guide's contradictions, PR #1017). The rules_in_force
+    tool has every day."""
     if name not in KB_TOOLS or not isinstance(out, dict):
-        return out
+        return out, unnamed
     note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
-    return fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
-               - (_size({"rules_in_force": unnamed}) if unnamed else 0))
+    cap = KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
+    if not unnamed:
+        return fit(out, cap), unnamed
+    # The rules sit under their own key while they are cut (the answer has none: _state_and_class_rules).
+    got = fit({**out, "rules_in_force": unnamed}, cap, before_last=("rules_in_force.rules",))
+    return got, got.pop("rules_in_force")
 
 
 def _sources_footnotes(ctx: Ctx, tool: Tool, name: str, args: dict, out, bare: bool, read_of):

@@ -80,6 +80,20 @@ def test_fit_cuts_side_lists_first_citations_last_and_says_so():
     assert size(long) <= 3000 and long["text"].endswith("[cut]")
 
 
+def test_fit_keeps_level_ranges_and_cuts_old_rule_days_before_contradictions():
+    """PR #1017: a day of patch notes grew a Druid guide's rules; the cut took each contradiction's level range
+    down to its first level, then would have cut the contradictions while the oldest rule days stayed."""
+    out = {"talents": [{"text": "t" * 200, "levels": [20, 40]}] * 4,
+           "contradictions": [{"text": "x" * 300, "levels": [30, 39]}] * 4,
+           "rules_in_force": {"rules": [{"date": f"2026-12-{d:02}", "effects": ["e" * 300]} for d in range(19, 9, -1)]}}
+    got = tools.fit(out, cap=3500, before_last=("rules_in_force.rules",))
+    assert size(got) <= 3500
+    assert got["contradictions"] == out["contradictions"]
+    assert all(t["levels"] == [20, 40] for t in got["talents"])
+    days = got["rules_in_force"]["rules"]
+    assert days == out["rules_in_force"]["rules"][:len(days)] and got["trimmed"]["cut"]["rules_in_force.rules"]
+
+
 def test_the_class_guide_sends_what_the_next_bracket_repeats_once(ctx):
     g = tools.call(ctx, "class_guide", {"class": "Paladin", "level": 30})
     assert g["next"].get("same_as_now")
