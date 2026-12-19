@@ -119,6 +119,10 @@ EXPORTS: tuple[Export, ...] = (
     # spell-cooldowns (2026-12-10: run by hand only, it sat at 71309 while class-reference took 71346).
     Export("spell-costs", (*PY, "tools/class_reference/costs.py"), ("data/spell-costs.json",),
            ("client-build",), "tools/class_reference/costs.py", reads=("data/class-reference.json",)),
+    # Races, racials and bags for a new alt (class_guide's `alt`), at class-reference's build too.
+    Export("alt-reference", (*PY, "tools/class_reference/alt_reference.py"), ("data/alt-reference.json",),
+           ("client-build",), "tools/class_reference/alt_reference.py",
+           reads=("data/class-reference.json", "data/craft-reference.json")),
     # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
     # (tools/polestar_notes.py, `notes`), behind the release's own; the craft export reads the
     # release's Codex (tools/polestar_codex.py, `codex`) before them, for what the guides buy.

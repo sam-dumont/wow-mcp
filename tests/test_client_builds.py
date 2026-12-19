@@ -31,6 +31,7 @@ DAILY = {
     "class-reference.json": [("source", "client", "build")],
     "spell-cooldowns.json": [("source", "client", "build")],
     "spell-costs.json": [("source", "client", "build")],
+    "alt-reference.json": [("source", "client", "build")],
     "forever-reference.json": [("source", "client_tables", "build")],
     "craft-reference.json": [("source", "client_tables", "build")],
     "travel-reference.json": [("source", "client_tables", "build")],

@@ -43,7 +43,8 @@ BUILD = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,7}){3}")
 PRODUCT_NAME = re.compile(r"[a-z0-9_]{1,32}")
 # Every client table the server and its tools read from wago.tools.
 WAGO_TABLES = frozenset({
-    "AreaTable", "ArmorLocation", "ChrClasses", "CurvePoint", "GroupFinderActivity", "Item", "ItemAppearance",
+    "AreaTable", "ArmorLocation", "CharBaseInfo", "ChrClasses", "ChrRaces", "CurvePoint", "GroupFinderActivity",
+    "Item", "ItemAppearance",
     "ItemArmorQuality", "ItemArmorShield", "ItemArmorTotal", "ItemDamageOneHand", "ItemDamageOneHandCaster",
     "ItemDamageRanged", "ItemDamageThrown", "ItemDamageTwoHand", "ItemDamageTwoHandCaster", "ItemDamageWand",
     "ItemBonus", "ItemEffect", "ItemLimitCategory", "ItemModifiedAppearance", "ItemNameDescription",
