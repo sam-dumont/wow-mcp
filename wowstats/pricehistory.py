@@ -1,7 +1,7 @@
 """Every auction house item's price history (feed wow-prices, Auctionator's
 scans): one compact store per person's App, made after a build when a new
 scan arrived (wowstats.prebuilt check; the stores refreshing together read
-each house's shared day rows once, HouseDays), served one item at a time on request
+each house's shared day rows once and finish them once, HouseDays and HousePart), served one item at a time on request
 (the full page's /api/price-history, the MCP prices tool's `history`).
 
 A scan is about 30k items, one scan day each; the history since the first
@@ -22,6 +22,7 @@ them (deps): an upload after it makes the answers built from it stale.
 
 from __future__ import annotations
 
+import functools
 import re
 import threading
 import time
@@ -34,7 +35,7 @@ from wowstats.logsql import fmt_time
 
 KEY = re.compile(r"(?:g:)?\d+(?::[\w-]+)*")
 NONE = -1  # an absent highest price or count in the arrays
-P = 6  # a point's numbers: day ordinal, lo, hi, available, t (microseconds), code (_code)
+P = 6  # a point's numbers: day ordinal, lo, hi, available, t (microseconds), code (_entry)
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # The prices card shows 60 rows of a search (web/app.js renderPrices): a search fills them.
 SEARCH_MAX = 60
@@ -56,13 +57,9 @@ def _ord(day: str) -> int:
     return date.fromisoformat(day).toordinal()
 
 
-def _code(r) -> int:
-    """A row's source (ahshared.SOURCES' index) and whether it had a name and an item id."""
-    src = ahshared.SOURCES.index(r["source"]) if r.get("source") in ahshared.SOURCES else 0
-    return src << 2 | bool(r.get("name")) << 1 | bool(r.get("item_id"))
-
-
+@functools.lru_cache(maxsize=1 << 16)
 def _us(t) -> int:
+    """A row's newest event time in microseconds (a scan's items share a handful of times: kept)."""
     if not t:
         return NONE
     from wowstats.stores import parse_t
@@ -72,6 +69,8 @@ def _us(t) -> int:
 
 
 def _num(v) -> int:
+    if type(v) is str and 0 < len(v) < 16 and v.isascii() and v.isdigit():
+        return int(v)  # what int(round(float(v))) gives a whole number below 2**53, without the float
     try:
         return int(round(float(v)))
     except (TypeError, ValueError):
@@ -153,18 +152,19 @@ class Store:
                 rows = ahshared.own_rows(own, ahshared.PRICE_AGG, ahshared.PRICE_OPS, a, z, where=where)
                 took["own"] += time.monotonic() - t
                 t = time.monotonic()
-                for h in houses if day in shared_days else ():
-                    got, mine = HOUSE_DAYS.get(me, (loc, h, day, smark), lambda h=h: ahshared.at_last_scan(
-                        ahshared.house_rows(loc, h, ahshared.PRICE_AGG, ahshared.PRICE_OPS, a, z, where=where),
-                        LAST_OUTS))
-                    rows += got
+                parts: dict[tuple, HousePart] = {}
+                built = [0.0]
+                # A side house's rows lose the neutral house's values (ahshared.unmixed): the neutral one first.
+                for h in sorted(houses, key=lambda h: h[1] != ahshared.NEUTRAL) if day in shared_days else ():
+                    parts[h], mine = HOUSE_DAYS.get(me, (loc, h, day, smark), lambda h=h: HousePart.read(
+                        loc, h, a, z, where, parts.get((h[0], ahshared.NEUTRAL)), built))
                     shared += not mine
-                took["houses"] += time.monotonic() - t
+                took["houses"] += time.monotonic() - t - built[0]
                 t = time.monotonic()
-                rows = ahshared.finish(rows, ahshared.PRICE_AGG, ahshared.PRICE_OPS)
-                took["rows"] += time.monotonic() - t
+                entries = _combine(ahshared.at_last_scan(rows, LAST_OUTS), [parts[h] for h in houses if h in parts])
+                took["rows"] += time.monotonic() - t + built[0]
                 t = time.monotonic()
-                self._merge(day, rows)
+                self._merge(day, entries)
                 took["merge"] += time.monotonic() - t
         finally:
             HOUSE_DAYS.leave(me)
@@ -177,30 +177,34 @@ class Store:
                            **{k: round(v, 2) for k, v in took.items()}}
         return True
 
-    def _merge(self, day: str, rows) -> None:
+    def _merge(self, day: str, entries) -> None:
+        """One scan day's points (_entry, in ahshared.finish's order for each item) into the arrays."""
         d = _ord(day)
+        points, names = self.points, self.names
         with self._lock:
-            for r in rows:
-                key, lo = r.get("item_key"), _num(r.get("lo"))
-                if not key or lo == NONE:
+            for key, house, pt, name, item_id in entries:
+                if name or key not in names:
+                    names[key] = (name or (names.get(key) or (None, None))[0] or catalog_name(key, item_id), item_id)
+                by = points.get(key)
+                if by is None:
+                    by = points[key] = {}
+                a = by.get(house)
+                if a is None:
+                    by[house] = array("q", (d, *pt))
                     continue
-                key = str(key)
-                house = f'{r.get("ruleset") or ""}/{r.get("faction") or ""}'
-                if r.get("name") or key not in self.names:
-                    item_id = _num(r.get("item_id"))
-                    item_id = item_id if item_id != NONE else None
-                    self.names[key] = (r.get("name") or (self.names.get(key) or (None, None))[0]
-                                       or catalog_name(key, item_id), item_id)
-                a = self.points.setdefault(key, {}).setdefault(house, array("q"))
-                pt = (d, lo, _num(r.get("hi")), _num(r.get("av")), _us(r.get("t")), _code(r))
-                at = _find(a, d)
-                if at is None:
-                    a.extend(pt)
-                    if len(a) > P and a[-2 * P] > d:  # an older day read late: keep the days in order
+                last = a[-P]
+                if last < d:
+                    a.extend((d, *pt))
+                elif last == d:  # the same day again, read whole: its row as the read gives it now
+                    a[-P + 1:] = array("q", pt)
+                else:
+                    at = _find(a, d)
+                    if at is not None:
+                        a[at + 1:at + P] = array("q", pt)
+                    else:  # an older day read late: keep the days in order
+                        a.extend((d, *pt))
                         flat = sorted(tuple(a[i:i + P]) for i in range(0, len(a), P))
                         a[:] = array("q", [v for p in flat for v in p])
-                else:  # the same day again, read whole: its row as the read gives it now
-                    a[at:at + P] = array("q", pt)
 
     def size(self) -> dict:
         with self._lock:
@@ -329,7 +333,9 @@ class HouseDays:
     with the (loc, house, day, shared mark) keys it will read; the first to ask a key reads it
     (ahshared.single_flight: one asking meanwhile waits for it), and the rows wait here for the other
     joined stores that still need them, so a store a few days behind takes them too. Rows nobody
-    joined still needs are dropped at once: nothing is kept past the refreshes that overlap."""
+    joined still needs are dropped at once: nothing is kept past the refreshes that overlap.
+    What is shared is the house's HousePart: its rows finished too, which each store did again on the
+    same rows (rows 26-30 s and merge 17-22 s a refresh, v0.16.32, 19 Dec)."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -351,7 +357,7 @@ class HouseDays:
         return any(key in n for n in self._needs.values())
 
     def get(self, who, key: tuple, read) -> tuple[list, bool]:
-        """`key`'s rows, and whether this store read them itself."""
+        """`key`'s HousePart (what read() gives), and whether this store read it itself."""
         with self._lock:
             self._needs.get(who, set()).discard(key)
             if key in self._rows:
@@ -368,6 +374,99 @@ class HouseDays:
 
 
 HOUSE_DAYS = HouseDays()
+
+
+def _entry(r) -> tuple | None:
+    """A finished row (a group's winner, before ahshared.latest_out) as the store keeps it: (item key, house,
+    the point's numbers after its day, name, item id); None: not kept (no key or no lowest price)."""
+    key, lo = r.get("item_key"), _num(r.get("lo"))
+    if not key or lo == NONE:
+        return None
+    item_id = _num(r.get("item_id"))
+    src = ahshared.source_of(r)
+    code = (ahshared.SOURCES.index(src) if src in ahshared.SOURCES else 0) << 2 | bool(r.get("name")) << 1 \
+        | bool(r.get("item_id"))
+    return (str(key), f'{r.get("ruleset") or ""}/{r.get("faction") or ""}',
+            (lo, _num(r.get("hi")), _num(r.get("av")), _us(r.get("t")), code), r.get("name") or None,
+            item_id if item_id != NONE else None)
+
+
+def _groups(rows, neutral) -> dict[tuple, tuple]:
+    """ahshared.finish's groups of `rows` (already at their latest scan) with the Blackwater values of
+    `neutral(key)`: group key -> (rank, winner, _entry)."""
+    return {k: (rank, r, _entry(r)) for k, (rank, r) in ahshared.latest_groups(
+        ahshared.unmix(rows, neutral), ahshared.BY).items()}
+
+
+class HousePart:
+    """One house's day rows (ahshared.house_rows at their latest scan) and their finished groups, the same
+    for every store that reads the house that day: made once and shared (HouseDays), with the points the
+    store keeps already worked out. Read-only once made. A side house's rows are finished with its
+    ruleset's neutral house's Blackwater values (ahshared.unmixed): `ctx`, that house's part."""
+
+    __slots__ = ("rows", "neutral", "groups")
+
+    def __init__(self, rows: list, ctx: HousePart | None):
+        self.rows = rows
+        self.neutral = ahshared.neutral_values(rows)
+        self.groups = _groups(rows, (ctx or self).neutral.get)
+
+    @classmethod
+    def read(cls, loc: str, h: tuple, a: datetime, z: datetime, where: str, ctx, built: list) -> HousePart:
+        rows = ahshared.at_last_scan(ahshared.house_rows(loc, h, ahshared.PRICE_AGG, ahshared.PRICE_OPS, a, z,
+                                                         where=where), LAST_OUTS)
+        t = time.monotonic()
+        part = cls(rows, ctx)
+        built[0] += time.monotonic() - t
+        return part
+
+
+def _combine(own: list, parts: list) -> list:
+    """The day's _entry points of ahshared.finish(own + each part's rows): the same rows, the same order for
+    each item (own groups first, then the houses in order), without finishing the shared houses again.
+    Every row a group, a Blackwater value or a winner can touch has the same item and day (and ruleset),
+    so the houses' groups stand unless an own row shares their group or adds a Blackwater value."""
+    mine = ahshared.neutral_values(own)
+    houses = [p.neutral for p in parts if p.neutral]
+
+    def neutral(k):
+        got = [n[k] for n in (*houses, mine) if k in n]
+        if len(got) < 2:
+            return got[0] if got else None
+        return set().union(*(g[0] for g in got)), set().union(*(g[1] for g in got))
+
+    redo: dict[int, dict] = {}  # a part's groups finished again with the own Blackwater values
+    if mine:
+        for i, p in enumerate(parts):
+            rows = [r for r in p.rows if (r.get("ruleset"), r.get("item_key"), r.get("scan_day")) in mine]
+            if rows:
+                again = _groups(rows, neutral)
+                redo[i] = {k: again.get(k) for k in {tuple(r.get(f, "") for f in ahshared.BY) for r in rows}}
+    out, taken = [], set()
+    for k, (rank, r) in ahshared.latest_groups(ahshared.unmix(own, neutral) if (houses or mine) else own,
+                                               ahshared.BY).items():
+        e = None
+        for i, p in enumerate(parts):
+            again = redo.get(i, {})
+            hit = again[k] if k in again else p.groups.get(k)
+            if hit is not None and hit[0] > rank:  # the first of the best: an own row on a tie
+                e = hit[2]
+                break
+        else:
+            e = _entry(r)
+        taken.add(k)
+        if e is not None:
+            out.append(e)
+    for i, p in enumerate(parts):
+        again = redo.get(i, {})
+        for k, (_rank, _r, e) in p.groups.items():
+            if k in taken:
+                continue
+            if k in again:
+                e = again[k][2] if again[k] is not None else None
+            if e is not None:
+                out.append(e)
+    return out
 
 
 def _find(a: array, d: int) -> int | None:

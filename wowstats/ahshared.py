@@ -100,16 +100,33 @@ def latest_rows(rows: list[dict], by: tuple) -> list[dict]:
     own time (`scan_at`, Profiteer's) is later than a source that keeps only
     the day (Auctionator, ForeverDB); two of those on one day: the lower
     price, as one merged day was before. Each row says its `source`."""
+    return [latest_out(r) for _, r in latest_groups(rows, by).values()]
+
+
+def scan_rank(r: Mapping) -> tuple:
+    """A row's rank in latest_rows: a scan time first, then the later scan, then the lower price."""
+    at, lo = _number(r.get("scan_at")), _number(r.get("lo", r.get("price_copper")))
+    return (at is not None, at or 0, -lo if lo is not None else float("-inf"))
+
+
+def latest_groups(rows, by: tuple) -> dict[tuple, tuple]:
+    """latest_rows before its output: `by` key -> (scan_rank, row), the first of the best rank, the keys in
+    the order they first came."""
     out: dict[tuple, tuple] = {}
+    blank = ("",) * len(by)
     for r in rows:
-        at, lo = _number(r.get("scan_at")), _number(r.get("lo", r.get("price_copper")))
-        rank = (at is not None, at or 0, -lo if lo is not None else float("-inf"))
-        k = tuple(r.get(f, "") for f in by)
+        rank = scan_rank(r)
+        k = tuple(map(r.get, by, blank))
         cur = out.get(k)
         if cur is None or rank > cur[0]:
             out[k] = (rank, r)
-    return [{**{f: v for f, v in r.items() if f not in ("house_from", "price_from", "scan_at")},
-             "source": source_of(r)} for _, r in out.values()]
+    return out
+
+
+def latest_out(r: Mapping) -> dict:
+    """latest_rows' row of a group's winner."""
+    return {**{f: v for f, v in r.items() if f not in ("house_from", "price_from", "scan_at")},
+            "source": source_of(r)}
 
 
 def _number(v) -> float | None:
@@ -503,6 +520,13 @@ def unmixed(rows: list[dict]) -> list[dict]:
     same item, ruleset and day names the values that are Blackwater's: a
     high or a listed equal to it is unknown for the faction's house, and a
     low equal to it leaves no low of the faction's own, so the row goes."""
+    neutral = neutral_values(rows)
+    return unmix(rows, neutral.get) if neutral else rows
+
+
+def neutral_values(rows) -> dict[tuple, tuple[set, set]]:
+    """unmixed's Blackwater values: (ruleset, item_key, scan_day) -> (its lows, its most listed) of the
+    labelled neutral scans among `rows`."""
     neutral: dict[tuple, tuple[set, set]] = {}
     for r in rows:
         if str(r.get("faction") or "").title() == NEUTRAL and source_of(r) != "auctionator":
@@ -511,12 +535,16 @@ def unmixed(rows: list[dict]) -> list[dict]:
                 lows.add(lo)
             if (av := _number(r.get(_field(r, _LISTED)))) is not None:
                 listed.add(av)
-    if not neutral:
-        return rows
+    return neutral
+
+
+def unmix(rows, neutral) -> list:
+    """unmixed with the Blackwater values given by `neutral(key)` (neutral_values' get, or several's)."""
     out = []
     for r in rows:
-        seen = (neutral.get((r.get("ruleset"), r.get("item_key"), r.get("scan_day")))
-                if source_of(r) == "auctionator" and str(r.get("faction") or "").title() != NEUTRAL else None)
+        seen = neutral((r.get("ruleset"), r.get("item_key"), r.get("scan_day")))
+        if seen is not None and (source_of(r) != "auctionator" or str(r.get("faction") or "").title() == NEUTRAL):
+            seen = None
         if seen is None:
             out.append(r)
             continue
