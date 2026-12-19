@@ -256,10 +256,23 @@ METRICS = [
 ]
 
 
+def forget(url: str) -> None:
+    """What the process keeps by a store's address (the account's list, the MCP's Views, the event cache):
+    a fake that starts on a port an earlier one used is another store, never that one's rows. The OS hands
+    a closed fake's port to a later one; within the list's minute a test's unknown character passed as
+    known (19 Dec, CI)."""
+    from wowstats import eventcache
+    from wowstats.mcp import reads
+
+    for kept in (reads._MISSING, reads._VIEWS, eventcache._SHARED):
+        for k in [k for k in list(kept) if k and k[0] == url]:
+            kept.pop(k, None)
+
+
 class FakeStores:
     """Both stores on one port: /select/logsql/query and /api/v1/query."""
 
-    def __init__(self, logs=None, metrics=None, raw=RAW, char=CHAR):
+    def __init__(self, logs=None, metrics=None, raw=RAW, char=CHAR, port: int = 0):
         # `raw` (the character's events) answers the event cache first: a
         # rule's rows may be a callable, given the request's parameters.
         self.logs_rules = (raw_rules(raw, char) if raw is not None else []) + (logs if logs is not None else LOGS)
@@ -297,8 +310,9 @@ class FakeStores:
         # A backlog over the default 5: the Overview's rules (next_moves,
         # sanity_check) send their queries 8 at a time, like the web page.
         server = type("Server", (ThreadingHTTPServer,), {"request_queue_size": 64})
-        self.httpd = server(("127.0.0.1", 0), H)
+        self.httpd = server(("127.0.0.1", port), H)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        forget(self.url)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     def close(self):
