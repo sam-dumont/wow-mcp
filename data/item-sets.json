@@ -3,7 +3,7 @@
  "source": {
   "via": "wago.tools",
   "product": "wowf",
-  "build": "1.60.1.71427",
+  "build": "1.60.1.71542",
   "tables": [
    "ItemSet",
    "ItemSetSpell",
@@ -11,13 +11,13 @@
    "ItemSparse"
   ],
   "hotfix_cache": {
-   "build": 71427,
+   "build": 71542,
    "rows": {
     "ItemSet": 9,
     "ItemSetSpell": 60,
-    "SpellEffect": 1805
+    "SpellEffect": 1869
    },
-   "items": 865,
+   "items": 947,
    "note": "ItemSet, ItemSetSpell, SpellEffect and ItemSparse's set from a same-build Forever DBCache.bin, over the files' rows"
   },
   "units": "a piece's share of the set's scored bonuses (their total over the set's size); percent lines as rating: hit 10, crit 14, dodge 12, parry 15, block 5, haste 10, expertise 10",

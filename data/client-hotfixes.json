@@ -2,7 +2,7 @@
  "schema": 1,
  "source": {
   "hotfix_cache": "DBCache.bin",
-  "build": "1.60.1.71427",
+  "build": "1.60.1.71542",
   "tables": {
    "SpellReagents": 227
   },

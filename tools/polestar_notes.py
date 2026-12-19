@@ -62,6 +62,11 @@ RECHECKED = {
                     "spells in recipes or recipeInfo (475 trainer costs, recipes only). The 71427 client tables "
                     "have no Trainer or TrainerSpell table (wago.tools) and SkillLineAbility no cost column. "
                     "None verified: none moved.",
+    "1.60.1.71542": "2026-12-19: Polestar v0.5.0.3 (Polestar, Codex, Guides and the forever-professions pack) "
+                    "ships no rank price field (no rankCost or price per rank anywhere). ForeverDB 0.91.1's "
+                    "Recipes.lua (build 71346) has no rank spell: its only Journeyman and Expert rows are the "
+                    "camp's campfire recipes. The 71542 hotfix cache carries recipe reagents only, no trainer "
+                    "price. None verified: none moved.",
 }
 FILES = {
     "addon/Polestar_Guides/Guides.lua": "e2de421e9f11c334f085e615c1b73b5e89831266fe38656f912bd9525ee922d4",

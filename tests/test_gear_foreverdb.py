@@ -125,6 +125,16 @@ def test_every_ladder_score(ref, ladders):
     assert off <= 56 and worst <= 0.051, (off, worst)
 
 
+# Items 1.60.1.71542's hotfix cache moved after the ladders were saved (test_game_items_score_like_foreverdb).
+HOTFIX_71542 = frozenset({
+        21524, 21525, 272693, 272770, 272771, 272772, 272773, 272774, 272775, 272776, 272777, 272786, 272787,
+        272788, 272789, 272790, 272791, 272792, 272793, 272818, 272819, 272820, 272821, 272822, 272823, 272824,
+        272825, 272838, 272839, 272840, 272841, 272842, 272843, 272844, 272845, 272846, 272847, 272848, 272849,
+        272850, 272856, 272857, 273421, 273422, 273423, 273424, 273425, 273426, 273427, 273428, 275981, 275982,
+        275983, 275984, 278157, 278158, 278468,
+})
+
+
 def test_game_items_score_like_foreverdb(ref, ladders):
     """The items themselves, from the game's own tables (data/game-items.json,
     tools/game_items/export.py; owner 2026-11-24): every ladder item scored
@@ -149,8 +159,10 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     The client wins where it moved after the ladders were saved: Wildstalker's Spaulders (273902), re-itemised in
     1.60.1.71346's hotfix cache (agility 22, 1% crit; the ladder's is the 71139 row), is left out (2026-12-10), and so
     is Quel'Serrar (18348), raised in 1.60.1.71427's (item level 65 to 70, 75-114 to 82-124 damage, stamina 11 to 13;
-    2026-12-15). The floor drops by their ladder rows."""
-    newer_than_ladder = {273902, 18348}
+    2026-12-15). 1.60.1.71542's (2026-12-18) moved 57 more: the Premier PvP sets and weapons and the Warden's
+    Signets went up 3 to 5 item levels (Premier Field Marshal's Plate Armor 65 to 70), and the Red and Green
+    Winter Hats became cosmetic with no armour. The floor drops by their ladder rows."""
+    newer_than_ladder = {273902, 18348, *HOTFIX_71542}
     game = itemdata.game_items()["items"]
     block = itemdata.game_items()["source"]["shield_block"]["table"]
     same = off = missing = added = skipped = 0
