@@ -173,6 +173,13 @@ def test_stores_refreshing_at_once_read_each_house_day_once_and_log_their_phases
             shared.go.set()
 
     monkeypatch.setattr(pricehistory.HOUSE_DAYS, "join", join)
+    built, real_init = [], pricehistory.HousePart.__init__
+
+    def init(self, rows, ctx):
+        built.append(len(rows))
+        real_init(self, rows, ctx)
+
+    monkeypatch.setattr(pricehistory.HousePart, "__init__", init)
     stores = [pricehistory.Store(), pricehistory.Store()]
     runs = [threading.Thread(target=st.refresh, args=(Scans({}), "shared")) for st in stores]
     for t in runs:
@@ -181,6 +188,8 @@ def test_stores_refreshing_at_once_read_each_house_day_once_and_log_their_phases
         t.join(10)
     # Two houses (the side's and the ruleset's neutral one) a day, two days: four reads, not eight.
     assert sorted(shared.day_reads) == sorted(set(shared.day_reads)) and len(shared.day_reads) == 4
+    # Finished once too (rows and merge were 26-30 s and 17-22 s a refresh, each store on the same house).
+    assert len(built) == 4 and stores[0].points == stores[1].points and stores[0].names == stores[1].names
     for st in stores:
         assert [p["lo"] for p in st.history("2592")["houses"][0]["series"]] == [40, 35]
         assert st.history("4306")["houses"][0]["faction"] == "Neutral"
@@ -236,3 +245,58 @@ def test_a_cold_prices_answer_reads_nothing_once_the_store_has_read(tmp_path, mo
 
     assert norm(ahshared.price_rows(own, "", start=start)) == norm(live_rows) and len(live_rows) == 60
     assert reads == []
+
+
+def test_a_store_finishes_the_shared_houses_once_and_its_own_scans_as_the_whole_read_would():
+    """The houses' finished groups are shared (HousePart) and each person's own scans combined after: the
+    same points, in the same order for each item, as ahshared.finish over the own and the houses' rows. Own
+    rows tie, win, lose and add a Blackwater value (a labelled neutral scan of their own)."""
+    from wowstats import ahshared
+    from wowstats.pricehistory import HousePart, _combine, _entry
+
+    day = "2026-12-02"
+
+    def row(key, faction, lo, src="auctionator", **more):
+        return {"item_key": key, "scan_day": day, "ruleset": "PvE", "faction": faction, "price_from": src,
+                "lo": str(lo), "hi": str(lo * 2), "av": "3", "name": f"Item {key}", "item_id": key,
+                "t": f"{day}T12:00:00Z", **more}
+
+    side = [row("1", "Alliance", 50), row("1", "Alliance", 45, "profiteer", scan_at="1764676800"),
+            row("2", "Alliance", 70), row("3", "Alliance", 30), row("4", "Alliance", 80),
+            row("5", "Alliance", 90, name=""), row("6", "Alliance", 40), row("7", "Alliance", 66),
+            {**row("8", "Alliance", 1), "lo": ""}]
+    neutral = [row("3", "Neutral", 30, "foreverdb"), row("4", "Neutral", 81, "foreverdb", av="3"),
+               row("9", "Neutral", 12, "foreverdb")]
+
+    def mine(key, lo, faction="Alliance", **more):
+        r = {**row(key, faction, lo, **more), "house_from": more.pop("src", "auctionator")}
+        r.pop("price_from")
+        return r
+
+    own = [mine("2", 70), mine("6", 39), mine("7", 66, name=""), mine("10", 5), mine("4", 80),
+           {**mine("7", 60, faction="Neutral"), "house_from": "foreverdb"}]
+    n = HousePart(neutral, None)
+    parts = [HousePart(side, n), n]
+    got = _combine(ahshared.at_last_scan([dict(r) for r in own], pricehistory.LAST_OUTS), parts)
+    want = ahshared.finish([dict(r) for r in own] + side + neutral, ahshared.PRICE_AGG, ahshared.PRICE_OPS)
+
+    def by_item(entries):
+        out = {}
+        for key, house, pt, name, item_id in entries:
+            out.setdefault(key, []).append((house, pt, name, item_id))
+        return out
+
+    as_finished = [_entry({**r, "price_from": r["source"]}) for r in want]
+    assert by_item(got) == by_item(e for e in as_finished if e) and len(got) == 11
+    # The profiteer scan wins its day, the Blackwater low takes item 3's side row out, the own neutral
+    # scan of item 7 makes the side's most listed Blackwater's (unknown), on the house's row too.
+    assert [h for h, *_ in by_item(got)["3"]] == ["PvE/Neutral"] and by_item(got)["1"][0][1][0] == 45
+    assert [(h, pt[:3]) for h, pt, *_ in by_item(got)["7"]] == [("PvE/Alliance", (66, 132, -1)),
+                                                               ("PvE/Neutral", (60, 120, 3))]
+    # Without the own scan of item 7's side row: the house's row is finished again with the own value.
+    rest = [own[0], own[1], own[5]]
+    got = _combine(ahshared.at_last_scan([dict(r) for r in rest], pricehistory.LAST_OUTS), parts)
+    want = ahshared.finish([dict(r) for r in rest] + side + neutral, ahshared.PRICE_AGG, ahshared.PRICE_OPS)
+    assert by_item(got) == by_item(e for r in want if (e := _entry({**r, "price_from": r["source"]})))
+    assert [(h, pt[:3]) for h, pt, *_ in by_item(got)["7"]] == [("PvE/Neutral", (60, 120, 3)),
+                                                               ("PvE/Alliance", (66, 132, -1))]

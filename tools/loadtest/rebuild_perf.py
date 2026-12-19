@@ -1,4 +1,5 @@
-"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|first_ask|prices|house_prices|dungeons].
+"""Local replay: uv run python -m tools.loadtest.rebuild_perf
+[uploads|answers|first_ask|prices|house_prices|price_history|dungeons].
 
 Uploads time Prebuilt.check after seeding the full fixture, then after each
 of four one-position uploads. Prices time the planner starting from an
@@ -21,7 +22,12 @@ as the server keeps it: after each write (--kinds position, fight, gear),
 the check, the MCP's roster and each --tools answer's first request, with
 --lines the wall time of each source line on the way (LineSampler), the
 store reads each made and its answer's sha256; --house adds a house of
---items items of the character's own scans.
+--items items of the character's own scans. Price history refreshes
+--accounts price history stores together (each App's, after one check)
+over 29 days of a house of --items items (a side house and its neutral
+one), the first account's own scans 90% of the house, the second's 5%,
+the others none, and prints each store's phases and the sha256 of what it
+keeps.
 """
 
 import argparse
@@ -593,9 +599,90 @@ def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
         pstats.Stats(prof).sort_stats("cumulative").print_stats(30)
 
 
+def price_history(accounts: int, items: int) -> None:
+    """Price history stores of `accounts` accounts refreshing together over 29 scan days of one ruleset's
+    side house (`items` items, each on sale 5 to 25 days; a fifth also in ForeverDB's neutral read)."""
+    import random
+    import re
+
+    from wowstats import pricehistory
+
+    days = [(datetime(2026, 11, 20, tzinfo=UTC) + timedelta(days=i)).date().isoformat() for i in range(29)]
+    rnd = random.Random(7)
+    side: dict[str, list] = {d: [] for d in days}
+    neutral: dict[str, list] = {d: [] for d in days}
+    for i in range(1, items + 1):
+        for k in sorted(rnd.sample(range(29), rnd.randint(5, 25))):
+            d, lo = days[k], 100 + (i * 37 + k * 11) % 90_000
+            side[d].append({"item_key": str(i), "lo": str(lo), **({"hi": str(lo * 2)} if i % 3 else {}),
+                            "av": str(1 + (i + k) % 40), **({"name": f"Item {i}"} if i % 11 else {}),
+                            **({"item_id": str(i)} if i % 13 else {}), "t": f"{d}T{i % 20:02d}:00:00Z",
+                            "price_from": "auctionator"})
+            if i % 5 == 0:
+                neutral[d].append({"item_key": str(i), "lo": str(lo + k % 2), "hi": str(lo * 3),
+                                   "av": str(1 + i % 9), "name": f"Item {i}", "item_id": str(i),
+                                   "t": f"{d}T23:00:00Z", "price_from": "foreverdb"})
+
+    def scan_day(query):
+        return re.search(r'scan_day:="?([\d-]+)', query).group(1)
+
+    class Scans:
+        def __init__(self, n: int, share: float):
+            self.stream, self.n, self.share = f"account:{n}", n, share
+
+        def vl_direct(self, query, keys=(), ops=None, limit=0, start=None, end=None):
+            if "max(_time) as t, count() as n" in query:
+                return [{"t": days[-1], "n": self.n}]
+            if "stats by (scan_day)" in query:
+                return [{"scan_day": d, "n": 1} for d in days]
+            if "scan_day:=" not in query:
+                return []
+            if self.stream == "shared":
+                d = scan_day(query)
+                ruleset, faction = re.search(r'ruleset:="([^"]+)" faction:="([^"]+)"', query).groups()
+                return [{"scan_day": d, "ruleset": ruleset, "faction": faction, **r}
+                        for r in (neutral if faction == ahshared.NEUTRAL else side)[d]]
+            d = scan_day(query)
+            out = []
+            for r in side[d]:
+                if int(r["item_key"]) % 100 < self.share * 100:
+                    r = {k: v for k, v in r.items() if k != "price_from"}
+                    if int(r["item_key"]) % 7 == 0:
+                        r["lo"] = str(int(r["lo"]) + 1)  # an own scan a copper apart: the lower one wins
+                    out.append({"scan_day": d, "realm": "PvE", "faction": "Alliance", "house_from": "auctionator",
+                                **r})
+            return out
+
+    def digest_of(st) -> str:
+        h = hashlib.sha256()
+        for k in sorted(st.points):
+            h.update(repr((k, st.names[k], sorted((x, a.tobytes()) for x, a in st.points[k].items()))).encode())
+        return h.hexdigest()
+
+    shared = Scans(0, 0)
+    shared.stream = "shared"
+    owns = [Scans(n + 1, (0.9, 0.05)[n] if n < 2 else 0.0) for n in range(accounts)]
+    stores_ = [pricehistory.Store() for _ in owns]
+    with (patch.object(ahshared, "store", lambda loc: shared),
+          patch.object(ahshared, "homes", lambda own: {("PvE", "Alliance")})):
+        t0, c0 = time.perf_counter(), time.process_time()
+        runs = [threading.Thread(target=st._read, args=(o, "bench", "mark"))
+                for st, o in zip(stores_, owns, strict=True)]
+        for t in runs:
+            t.start()
+        for t in runs:
+            t.join()
+    print(json.dumps({"call": "price history refresh, every account", "items": items,
+                      "item_days": sum(len(v) for v in side.values()), "wall_s": round(time.perf_counter() - t0, 2),
+                      "cpu_s": round(time.process_time() - c0, 2)}), flush=True)
+    for n, st in enumerate(stores_):
+        print(json.dumps({"account": n + 1, **st.size()["phases"], "sha256": digest_of(st)}), flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["uploads", "answers", "first_ask", "prices", "house_prices", "dungeons"],
+    parser.add_argument("case", choices=["uploads", "answers", "first_ask", "prices", "house_prices", "price_history",
+                                           "dungeons"],
                         default="uploads", nargs="?")
     parser.add_argument("--kinds", default="position,fight,gear,late,delete,unknown",
                         help="answers: the writes, in order (position, fight, gear, late, delete, unknown)")
@@ -611,9 +698,10 @@ if __name__ == "__main__":
     parser.add_argument("--lines", action="store_true", help="first_ask: line-level wall time of each first request")
     parser.add_argument("--house", action="store_true",
                         help="first_ask: add a house of --items items of the character's own scans")
-    parser.add_argument("--accounts", type=int, default=3, help="house_prices: accounts built in a row")
+    parser.add_argument("--accounts", type=int, default=3,
+                        help="house_prices: accounts built in a row; price_history: stores refreshing together")
     parser.add_argument("--chars", type=int, default=7, help="house_prices: characters per account")
-    parser.add_argument("--items", type=int, default=55_000, help="house_prices: items in the house")
+    parser.add_argument("--items", type=int, default=55_000, help="house_prices, price_history: items in the house")
     parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
     args = parser.parse_args()
     if args.histories is not None and args.histories < 1:
@@ -630,6 +718,8 @@ if __name__ == "__main__":
                   tuple(t for t in args.tools.split(",") if t), args.lines, args.items if args.house else 0)
     elif args.case == "house_prices":
         house_prices(args.accounts, args.chars, args.items, bool(args.profile))
+    elif args.case == "price_history":
+        price_history(args.accounts, args.items)
     elif args.case == "dungeons":
         dungeons(args.histories or 15)
     else:
