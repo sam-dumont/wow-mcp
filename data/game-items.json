@@ -3,7 +3,7 @@
  "source": {
   "via": "wago.tools",
   "product": "wowf",
-  "build": "1.60.1.71427",
+  "build": "1.60.1.71542",
   "tables": [
    "ItemSparse",
    "Item",
@@ -29,14 +29,14 @@
    "Spell"
   ],
   "hotfix_cache": {
-   "build": 71427,
-   "items": 6850,
+   "build": 71542,
+   "items": 7086,
    "effect_rows": {
     "ItemXItemEffect": 44,
     "ItemEffect": 71,
-    "SpellEffect": 1805,
-    "SpellCastingRequirements": 120,
-    "SpellAuraRestrictions": 18
+    "SpellEffect": 1869,
+    "SpellCastingRequirements": 137,
+    "SpellAuraRestrictions": 19
    },
    "note": "ItemSparse, Item, ItemLimitCategory and the equip spells (ItemXItemEffect, ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"
   },
@@ -974,6 +974,7 @@
     "only in Cavernous or Underground areas, not a scored stat": 1,
     "only in Desert areas, not a scored stat": 1,
     "only in Forest and Grassland areas, not a scored stat": 5,
+    "only in Mountainous areas, not a scored stat": 1,
     "only in Snowy areas, not a scored stat": 1,
     "only in Swamp areas, not a scored stat": 1,
     "only in some areas, not a scored stat": 35,
@@ -990,14 +991,14 @@
     "MinReputation",
     "RequiredPVPRank"
    ],
-   "build": "1.60.1.71427",
+   "build": "1.60.1.71542",
    "items": 848
   },
   "bind": {
    "column": "Bonding",
-   "build": "1.60.1.71427",
+   "build": "1.60.1.71542",
    "era_build": "1.15.9.70576",
-   "items": 16320
+   "items": 16374
   }
  },
  "items": {
@@ -156289,11 +156290,9 @@
    "req": 0,
    "quality": 2,
    "class": 4,
-   "subclass": 1,
+   "subclass": 5,
    "bind": "pickup",
-   "stats": {
-    "armor": 2
-   },
+   "stats": {},
    "from": "hotfix"
   },
   "21525": {
@@ -156303,11 +156302,9 @@
    "req": 0,
    "quality": 2,
    "class": 4,
-   "subclass": 1,
+   "subclass": 5,
    "bind": "pickup",
-   "stats": {
-    "armor": 2
-   },
+   "stats": {},
    "from": "hotfix"
   },
   "21526": {
@@ -265783,35 +265780,6 @@
   "266151": {
    "name": "Twisted Bough of the World Tree",
    "inv": 17,
-   "ilvl": 62,
-   "req": 60,
-   "quality": 4,
-   "class": 2,
-   "subclass": 10,
-   "speed": 3000,
-   "dmg": [
-    104,
-    157
-   ],
-   "allow": 1104,
-   "bind": "pickup",
-   "stats": {
-    "dps": 43.5,
-    "heal": 169,
-    "int": 36,
-    "sp": 56,
-    "spi": 15,
-    "sta": 10
-   },
-   "spell_power": {
-    "heal": 169,
-    "sp": 56
-   },
-   "table_dps": 58.5
-  },
-  "266152": {
-   "name": "Bough of the World Tree",
-   "inv": 17,
    "ilvl": 65,
    "req": 60,
    "quality": 4,
@@ -265838,34 +265806,63 @@
    },
    "table_dps": 61.5
   },
+  "266152": {
+   "name": "Bough of the World Tree",
+   "inv": 17,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 10,
+   "speed": 3000,
+   "dmg": [
+    119,
+    180
+   ],
+   "allow": 1104,
+   "bind": "pickup",
+   "stats": {
+    "dps": 49.833333333333336,
+    "heal": 184,
+    "int": 39,
+    "sp": 61,
+    "spi": 16,
+    "sta": 11
+   },
+   "spell_power": {
+    "heal": 184,
+    "sp": 61
+   },
+   "table_dps": 67.16666666666667
+  },
   "266153": {
    "name": "Taldramir, the Whispering Wood",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 72,
    "req": 60,
    "quality": 5,
    "class": 2,
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    109,
-    165
+    124,
+    186
    ],
    "allow": 1104,
    "bind": "pickup",
    "stats": {
-    "dps": 45.666666666666664,
-    "heal": 176,
-    "int": 38,
-    "sp": 58,
-    "spi": 15,
-    "sta": 10
+    "dps": 51.666666666666664,
+    "heal": 188,
+    "int": 40,
+    "sp": 62,
+    "spi": 16,
+    "sta": 11
    },
    "spell_power": {
-    "heal": 176,
-    "sp": 58
+    "heal": 188,
+    "sp": 62
    },
-   "table_dps": 61.5
+   "table_dps": 69.33333333333333
   },
   "267090": {
    "name": "Semblance of Twilight",
@@ -265964,6 +265961,26 @@
    "subclass": 0,
    "bind": "pickup",
    "stats": {}
+  },
+  "269027": {
+   "name": "Sonya's Darkened Glaive",
+   "inv": 13,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2500,
+   "dmg": [
+    90,
+    168
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 51.6,
+    "sta": -11
+   },
+   "from": "hotfix"
   },
   "269327": {
    "name": "Edge of Oblivion",
@@ -272936,23 +272953,24 @@
   "272452": {
    "name": "Premier High Warlord's Blade",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 7,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272453": {
    "name": "Premier Magus Footwraps",
@@ -273703,7 +273721,7 @@
   "272498": {
    "name": "Premier Warlord's Magus Cowl",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273711,18 +273729,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
+    "armor": 85,
     "critRating": 14,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "272499": {
    "name": "Premier General's Magus Trousers",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273730,19 +273749,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
+    "armor": 94,
     "critRating": 7,
-    "heal": 18,
-    "int": 17,
-    "sp": 18,
-    "sta": 34
+    "heal": 19,
+    "int": 18,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272500": {
    "name": "Premier Warlord's Magus Raiment",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273750,19 +273769,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "critRating": 14,
-    "heal": 18,
-    "int": 12,
-    "sp": 18,
-    "sta": 34
+    "armor": 107,
+    "critRating": 15,
+    "heal": 19,
+    "int": 13,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272501": {
    "name": "Premier General's Magus Amice",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273770,18 +273789,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272502": {
    "name": "Premier Legionnaire's Magus Sash",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273789,17 +273808,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272503": {
    "name": "Premier Legionnaire's Magus Cuffs",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273807,17 +273827,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272504": {
    "name": "Premier Centurion's Magus Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273825,18 +273846,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
+    "armor": 72,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272505": {
    "name": "Premier Champion's Magus Handguards",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273844,17 +273865,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272506": {
    "name": "Premier Warlord's Mortarplate Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273862,16 +273884,17 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
-    "critRating": 14,
-    "sta": 34,
-    "str": 21
-   }
+    "armor": 792,
+    "critRating": 15,
+    "sta": 35,
+    "str": 22
+   },
+   "from": "hotfix"
   },
   "272507": {
    "name": "Premier Warlord's Mortarplate Headpiece",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273879,103 +273902,17 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 669,
+    "armor": 697,
     "critRating": 14,
-    "sta": 34,
+    "sta": 35,
     "str": 18
-   }
+   },
+   "from": "hotfix"
   },
   "272508": {
    "name": "Premier General's Mortarplate Leggings",
    "inv": 7,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 13,
-    "armor": 646,
-    "sta": 34,
-    "str": 21
-   },
-   "from": "hotfix"
-  },
-  "272509": {
-   "name": "Premier General's Mortarplate Shoulders",
-   "inv": 3,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "armor": 553,
-    "critRating": 14,
-    "sta": 26,
-    "str": 14
-   },
-   "from": "hotfix"
-  },
-  "272510": {
-   "name": "Premier Centurion's Mortarplate Boots",
-   "inv": 8,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 11,
-    "armor": 507,
-    "sta": 28,
-    "str": 13
-   },
-   "from": "hotfix"
-  },
-  "272511": {
-   "name": "Premier Legionnaire's Mortarplate Armguards",
-   "inv": 9,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "armor": 323,
-    "sta": 21,
-    "str": 13
-   }
-  },
-  "272512": {
-   "name": "Premier Legionnaire's Mortarplate Girdle",
-   "inv": 6,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 10,
-    "armor": 415,
-    "sta": 26,
-    "str": 17
-   }
-  },
-  "272513": {
-   "name": "Premier Champion's Mortarplate Gauntlets",
-   "inv": 10,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -273984,15 +273921,105 @@
    "bind": "pickup",
    "stats": {
     "agi": 14,
-    "armor": 461,
-    "sta": 26,
+    "armor": 693,
+    "sta": 35,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
+  "272509": {
+   "name": "Premier General's Mortarplate Shoulders",
+   "inv": 3,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 578,
+    "critRating": 14,
+    "sta": 27,
     "str": 14
-   }
+   },
+   "from": "hotfix"
+  },
+  "272510": {
+   "name": "Premier Centurion's Mortarplate Boots",
+   "inv": 8,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 530,
+    "sta": 29,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "272511": {
+   "name": "Premier Legionnaire's Mortarplate Armguards",
+   "inv": 9,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 337,
+    "sta": 22,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "272512": {
+   "name": "Premier Legionnaire's Mortarplate Girdle",
+   "inv": 6,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "armor": 433,
+    "sta": 27,
+    "str": 17
+   },
+   "from": "hotfix"
+  },
+  "272513": {
+   "name": "Premier Champion's Mortarplate Gauntlets",
+   "inv": 10,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 482,
+    "sta": 27,
+    "str": 14
+   },
+   "from": "hotfix"
   },
   "272514": {
    "name": "Premier Warlord's Dragonhide Hauberk",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274000,17 +274027,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "critRating": 14,
+    "armor": 210,
+    "critRating": 15,
     "int": 8,
-    "sta": 37,
-    "str": 12
-   }
+    "sta": 39,
+    "str": 13
+   },
+   "from": "hotfix"
   },
   "272515": {
    "name": "Premier Warlord's Dragonhide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274019,15 +274047,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 9,
-    "armor": 210,
-    "sta": 37,
-    "str": 18
-   }
+    "armor": 218,
+    "sta": 38,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272516": {
    "name": "Premier General's Dragonhide Epaulets",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274036,9 +274065,9 @@
    "bind": "pickup",
    "stats": {
     "agi": 8,
-    "armor": 188,
+    "armor": 195,
     "int": 6,
-    "sta": 28,
+    "sta": 29,
     "str": 12
    },
    "from": "hotfix"
@@ -274046,7 +274075,7 @@
   "272517": {
    "name": "Premier General's Dragonhide Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274055,17 +274084,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 11,
-    "armor": 173,
-    "dodgeRating": 12,
-    "sta": 34,
-    "str": 17
+    "armor": 184,
+    "dodgeRating": 13,
+    "sta": 35,
+    "str": 18
    },
    "from": "hotfix"
   },
   "272518": {
    "name": "Premier Legionnaire's Dragonhide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274074,15 +274103,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 7,
-    "armor": 86,
-    "sta": 20,
+    "armor": 90,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "272519": {
    "name": "Premier Centurion's Dragonhide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274091,9 +274121,9 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 136,
+    "armor": 141,
     "int": 8,
-    "sta": 26,
+    "sta": 27,
     "str": 14
    },
    "from": "hotfix"
@@ -274101,7 +274131,7 @@
   "272520": {
    "name": "Premier Champion's Dragonhide Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274110,15 +274140,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 163,
-    "sta": 26,
+    "armor": 169,
+    "sta": 27,
     "str": 16
-   }
+   },
+   "from": "hotfix"
   },
   "272521": {
    "name": "Premier Legionnaire's Dragonhide Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274127,16 +274158,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 111,
+    "armor": 115,
     "int": 8,
-    "sta": 26,
+    "sta": 27,
     "str": 14
-   }
+   },
+   "from": "hotfix"
   },
   "272522": {
    "name": "Premier Legionnaire's Shadowhide Girdle",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274145,15 +274177,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "armor": 111,
-    "sta": 26,
+    "armor": 115,
+    "sta": 27,
     "str": 10
-   }
+   },
+   "from": "hotfix"
   },
   "272523": {
    "name": "Premier Centurion's Shadowhide Treads",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274161,16 +274194,16 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "agi": 20,
-    "armor": 176,
-    "sta": 26
+    "agi": 21,
+    "armor": 182,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272524": {
    "name": "Premier Legionnaire's Shadowhide Armsplints",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274179,14 +274212,15 @@
    "bind": "pickup",
    "stats": {
     "agi": 13,
-    "armor": 86,
-    "sta": 21
-   }
+    "armor": 90,
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "272525": {
    "name": "Premier Champion's Shadowhide Mitts",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274194,16 +274228,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 28,
-    "armor": 123,
+    "ap": 29,
+    "armor": 128,
     "critRating": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272526": {
    "name": "Premier Warlord's Shadowhide Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274212,16 +274247,17 @@
    "bind": "pickup",
    "stats": {
     "ap": 16,
-    "armor": 160,
+    "armor": 167,
     "critRating": 14,
     "dodgeRating": 12,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "272527": {
    "name": "Premier General's Shadowhide Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274229,17 +274265,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 28,
-    "armor": 148,
+    "ap": 29,
+    "armor": 154,
     "critRating": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272528": {
    "name": "Premier Warlord's Shadowhide Breastplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274247,16 +274283,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "armor": 197,
-    "critRating": 14,
-    "sta": 37
-   }
+    "ap": 33,
+    "armor": 210,
+    "critRating": 15,
+    "sta": 39
+   },
+   "from": "hotfix"
   },
   "272529": {
    "name": "Premier General's Shadowhide Legguards",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274264,17 +274301,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "agi": 17,
-    "armor": 173,
-    "dodgeRating": 12,
-    "sta": 37
+    "agi": 18,
+    "armor": 184,
+    "dodgeRating": 13,
+    "sta": 39
    },
    "from": "hotfix"
   },
   "272530": {
    "name": "Premier Warlord's Chain Chestpiece",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274282,17 +274319,18 @@
    "allow": 4,
    "bind": "pickup",
    "stats": {
-    "agi": 18,
-    "ap": 24,
-    "armor": 416,
-    "int": 12,
-    "sta": 34
-   }
+    "agi": 19,
+    "ap": 25,
+    "armor": 446,
+    "int": 13,
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272531": {
    "name": "Premier Warlord's Chain Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274301,16 +274339,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 18,
-    "ap": 24,
-    "armor": 338,
+    "ap": 25,
+    "armor": 353,
     "int": 12,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272532": {
    "name": "Premier General's Chain Legguards",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274318,18 +274357,18 @@
    "allow": 4,
    "bind": "pickup",
    "stats": {
-    "agi": 17,
-    "armor": 364,
-    "dodgeRating": 12,
-    "int": 12,
-    "sta": 34
+    "agi": 18,
+    "armor": 390,
+    "dodgeRating": 13,
+    "int": 13,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272533": {
    "name": "Premier General's Chain Shoulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274338,16 +274377,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "ap": 18,
-    "armor": 312,
-    "sta": 26
+    "ap": 19,
+    "armor": 326,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272534": {
    "name": "Premier Centurion's Chain Sabatons",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274356,17 +274395,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 14,
-    "ap": 18,
-    "armor": 286,
+    "ap": 19,
+    "armor": 298,
     "int": 7,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272535": {
    "name": "Premier Legionnaire's Chain Wristguards",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274375,15 +274414,16 @@
    "bind": "pickup",
    "stats": {
     "ap": 12,
-    "armor": 182,
+    "armor": 190,
     "int": 10,
-    "sta": 21
-   }
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "272536": {
    "name": "Premier Champion's Chain Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274392,16 +274432,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "ap": 18,
-    "armor": 260,
+    "ap": 19,
+    "armor": 271,
     "int": 10,
-    "sta": 27
-   }
+    "sta": 28
+   },
+   "from": "hotfix"
   },
   "272537": {
    "name": "Premier Legionnaire's Chain Girdle",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274410,15 +274451,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "armor": 234,
+    "armor": 244,
     "int": 10,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272538": {
    "name": "Premier Centurion's Linked Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274426,11 +274468,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
+    "armor": 298,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 21,
+    "sta": 22,
     "str": 13
    },
    "from": "hotfix"
@@ -274438,7 +274480,7 @@
   "272539": {
    "name": "Premier Champion's Linked Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274446,18 +274488,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
+    "armor": 271,
     "heal": 14,
     "int": 10,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 11
-   }
+   },
+   "from": "hotfix"
   },
   "272540": {
    "name": "Premier Legionnaire's Linked Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274465,16 +274508,17 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
+    "armor": 244,
     "int": 12,
-    "sta": 26,
+    "sta": 27,
     "str": 15
-   }
+   },
+   "from": "hotfix"
   },
   "272541": {
    "name": "Premier Legionnaire's Linked Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274482,16 +274526,17 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
+    "armor": 190,
     "int": 7,
-    "sta": 20,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "272542": {
    "name": "Premier Warlord's Linked Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274499,17 +274544,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
+    "armor": 446,
+    "critRating": 15,
     "int": 11,
-    "sta": 34,
-    "str": 16
-   }
+    "sta": 35,
+    "str": 17
+   },
+   "from": "hotfix"
   },
   "272543": {
    "name": "Premier Warlord's Linked Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274517,17 +274563,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
+    "armor": 353,
     "critRating": 14,
     "int": 11,
-    "sta": 34,
+    "sta": 35,
     "str": 16
-   }
+   },
+   "from": "hotfix"
   },
   "272544": {
    "name": "Premier General's Linked Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274535,18 +274582,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "dodgeRating": 12,
+    "armor": 390,
+    "dodgeRating": 13,
     "int": 10,
-    "sta": 34,
-    "str": 18
+    "sta": 35,
+    "str": 19
    },
    "from": "hotfix"
   },
   "272545": {
    "name": "Premier General's Linked Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274554,11 +274601,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
+    "armor": 326,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -274677,7 +274724,7 @@
   "272554": {
    "name": "Premier Centurion's Felweave Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274685,18 +274732,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 18,
-    "int": 12,
-    "sp": 18,
-    "sta": 26
+    "armor": 72,
+    "heal": 19,
+    "int": 13,
+    "sp": 19,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272555": {
    "name": "Premier Legionnaire's Felweave Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274704,17 +274751,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272556": {
    "name": "Premier Champion's Felweave Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274722,17 +274770,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272557": {
    "name": "Premier Legionnaire's Felweave Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274740,17 +274789,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272558": {
    "name": "Premier General's Felweave Mantle",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274758,19 +274808,19 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "critRating": 7,
     "heal": 14,
     "int": 12,
     "sp": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272559": {
    "name": "Premier Warlord's Felweave Hood",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274778,17 +274828,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 121,
+    "armor": 126,
     "heal": 16,
     "int": 20,
     "sp": 16,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272560": {
    "name": "Premier Warlord's Felweave Robe",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274796,19 +274847,19 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
+    "armor": 107,
     "critRating": 7,
-    "heal": 23,
-    "int": 12,
-    "sp": 23,
-    "sta": 34
+    "heal": 24,
+    "int": 13,
+    "sp": 24,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272561": {
    "name": "Premier General's Felweave Pants",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274816,11 +274867,11 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
-    "heal": 18,
-    "int": 20,
-    "sp": 18,
-    "sta": 34
+    "armor": 94,
+    "heal": 19,
+    "int": 21,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
@@ -274975,7 +275026,7 @@
   "272570": {
    "name": "Premier Centurion's Satin Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -274983,18 +275034,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 19,
+    "armor": 72,
+    "heal": 20,
     "int": 13,
-    "sp": 19,
-    "sta": 26
+    "sp": 20,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272571": {
    "name": "Premier Legionnaire's Satin Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275002,17 +275053,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272572": {
    "name": "Premier Champion's Satin Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275020,17 +275072,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272573": {
    "name": "Premier Legionnaire's Satin Cinch",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275038,17 +275091,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 11,
     "int": 17,
     "sp": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272574": {
    "name": "Premier General's Satin Mantle",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275056,18 +275110,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "heal": 16,
     "int": 14,
     "sp": 16,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272575": {
    "name": "Premier Warlord's Satin Cowl",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275075,18 +275129,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
+    "armor": 85,
     "critRating": 7,
     "heal": 19,
     "int": 17,
     "sp": 19,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272576": {
    "name": "Premier Warlord's Satin Robes",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275094,18 +275149,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 140,
-    "heal": 21,
-    "int": 16,
-    "sp": 21,
-    "sta": 34
+    "armor": 149,
+    "heal": 22,
+    "int": 17,
+    "sp": 22,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272577": {
    "name": "Premier General's Satin Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -275113,12 +275168,12 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
+    "armor": 94,
     "critRating": 7,
-    "heal": 18,
-    "int": 18,
-    "sp": 18,
-    "sta": 34
+    "heal": 19,
+    "int": 19,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
@@ -275224,295 +275279,309 @@
   "272591": {
    "name": "Premier High Warlord's Shield Wall",
    "inv": 14,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
    "subclass": 6,
    "bind": "pickup",
    "stats": {
-    "armor": 2468,
-    "sta": 21,
-    "str": 9,
-    "blockValue": 44
-   }
+    "armor": 2575,
+    "sta": 19,
+    "str": 11,
+    "blockValue": 47
+   },
+   "from": "hotfix"
   },
   "272592": {
    "name": "Premier High Warlord's Cleaver",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 0,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272593": {
    "name": "Premier High Warlord's Battle Axe",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 1,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272594": {
    "name": "Premier High Warlord's Recurve",
    "inv": 15,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 2,
    "speed": 1800,
    "dmg": [
-    53,
-    80
+    55,
+    84
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.94444444444444,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.61111111111111,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272595": {
    "name": "Premier High Warlord's Crossbow",
    "inv": 26,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 18,
    "speed": 2900,
    "dmg": [
-    85,
-    129
+    90,
+    135
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.89655172413793,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.793103448275865,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272596": {
    "name": "Premier High Warlord's Razor",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    75,
-    114
+    79,
+    120
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.25,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.75,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272597": {
    "name": "Premier High Warlord's Right Claw",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272598": {
    "name": "Premier High Warlord's Left Claw",
    "inv": 22,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272599": {
    "name": "Premier High Warlord's Street Sweeper",
    "inv": 26,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 3,
    "speed": 2900,
    "dmg": [
-    85,
-    129
+    90,
+    135
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.89655172413793,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.793103448275865,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272600": {
    "name": "Premier High Warlord's Bludgeon",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272601": {
    "name": "Premier High Warlord's Pulverizer",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 5,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272602": {
    "name": "Premier High Warlord's Pig Sticker",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 6,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272603": {
    "name": "Premier High Warlord's War Staff",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 45.666666666666664,
-    "heal": 94,
-    "int": 20,
-    "sp": 94,
-    "spellPen": 5,
-    "sta": 36
+    "dps": 48.0,
+    "heal": 96,
+    "int": 18,
+    "sp": 96,
+    "spellPen": 10,
+    "sta": 37
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 94,
-    "sp": 94
+    "heal": 96,
+    "sp": 96
    },
-   "table_dps": 61.5
+   "table_dps": 64.66666666666667
   },
   "272604": {
    "name": "Premier High Warlord's Greatsword",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 8,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272606": {
    "name": "Premier Kodohide Treads",
@@ -276105,107 +276174,128 @@
   "272681": {
    "name": "Premier High Warlord's Battle Mace",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    64,
-    119
+    67,
+    125
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 31.551724137931036,
-    "heal": 176,
+    "dps": 33.10344827586207,
+    "heal": 180,
     "int": 7,
-    "mp5": 5,
-    "sp": 58,
-    "sta": 12
+    "mp5": 4,
+    "sp": 60,
+    "sta": 14
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 176,
-    "sp": 58
+    "heal": 180,
+    "sp": 60
    },
-   "table_dps": 47.241379310344826
+   "table_dps": 49.827586206896555
   },
   "272682": {
    "name": "Premier High Warlord's Destroyer",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 5,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 61.578947368421055,
-    "heal": 24,
-    "int": 24,
-    "sp": 24,
-    "sta": 25,
-    "str": 15
-   }
+    "dps": 64.60526315789474,
+    "heal": 25,
+    "int": 21,
+    "sp": 25,
+    "sta": 26,
+    "str": 14
+   },
+   "from": "hotfix"
   },
   "272683": {
    "name": "Premier High Warlord's Spellblade",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    44,
-    82
+    46,
+    86
    ],
    "bind": "pickup",
    "stats": {
-    "critRating": 14,
-    "dps": 31.5,
-    "heal": 94,
-    "int": 7,
-    "sp": 94,
-    "sta": 8
+    "critRating": 7,
+    "dps": 33.0,
+    "heal": 96,
+    "int": 11,
+    "sp": 96,
+    "sta": 14
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 94,
-    "sp": 94
+    "heal": 96,
+    "sp": 96
    },
-   "table_dps": 47.25
+   "table_dps": 49.75
   },
   "272684": {
    "name": "Premier High Warlord's Quickblade",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 7,
    "speed": 1800,
    "dmg": [
-    68,
-    102
+    71,
+    108
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.22222222222222,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.72222222222222,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272685": {
    "name": "Premier High Warlord's Tome of Destruction",
    "inv": 23,
-   "ilvl": 65,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 15,
+    "int": 12,
+    "sp": 15,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "272686": {
+   "name": "Premier High Warlord's Tome of Mending",
+   "inv": 23,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -276213,50 +276303,34 @@
    "bind": "pickup",
    "stats": {
     "heal": 18,
-    "int": 14,
-    "sp": 18,
-    "sta": 15
-   },
-   "from": "hotfix"
-  },
-  "272686": {
-   "name": "Premier High Warlord's Tome of Mending",
-   "inv": 23,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 0,
-   "bind": "pickup",
-   "stats": {
-    "heal": 28,
-    "int": 13,
-    "sp": 9,
-    "spi": 13,
-    "sta": 13
+    "int": 12,
+    "sp": 6,
+    "spi": 12,
+    "sta": 12
    },
    "from": "hotfix"
   },
   "272693": {
    "name": "Premier Grand Marshal's Longsword",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 7,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272698": {
    "name": "Premier Sergeant's Cloak",
@@ -277108,7 +277182,7 @@
   "272746": {
    "name": "Premier Knight-Champion's Silk Footwraps",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277116,18 +277190,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
+    "armor": 72,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272747": {
    "name": "Premier Knight-Captain's Silk Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277135,17 +277209,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272748": {
    "name": "Premier Knight-Captain's Silk Sash",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277153,17 +277228,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272749": {
    "name": "Premier Lieutenant Commander's Silk Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277171,17 +277247,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272750": {
    "name": "Premier Field Marshal's Silk Coronet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277189,18 +277266,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
+    "armor": 85,
     "critRating": 14,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "272751": {
    "name": "Premier Marshal's Silk Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277208,19 +277286,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
+    "armor": 94,
     "critRating": 7,
-    "heal": 18,
-    "int": 17,
-    "sp": 18,
-    "sta": 34
+    "heal": 19,
+    "int": 18,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272752": {
    "name": "Premier Field Marshal's Silk Vestments",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277228,19 +277306,19 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "critRating": 14,
-    "heal": 18,
-    "int": 12,
-    "sp": 18,
-    "sta": 34
+    "armor": 107,
+    "critRating": 15,
+    "heal": 19,
+    "int": 13,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272753": {
    "name": "Premier Marshal's Silk Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277248,18 +277326,18 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272754": {
    "name": "Premier Knight-Captain's Beasthide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277268,15 +277346,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 7,
-    "armor": 86,
-    "sta": 20,
+    "armor": 90,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "272755": {
    "name": "Premier Knight-Champion's Leather Footguards",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277284,16 +277363,16 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "agi": 20,
-    "armor": 176,
-    "sta": 26
+    "agi": 21,
+    "armor": 182,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272756": {
    "name": "Premier Knight-Captain's Beasthide Waistguard",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277302,16 +277381,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 111,
+    "armor": 115,
     "int": 8,
-    "sta": 26,
+    "sta": 27,
     "str": 14
-   }
+   },
+   "from": "hotfix"
   },
   "272757": {
    "name": "Premier Lieutenant Commander's Beasthide Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277320,15 +277400,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 163,
-    "sta": 26,
+    "armor": 169,
+    "sta": 27,
     "str": 16
-   }
+   },
+   "from": "hotfix"
   },
   "272758": {
    "name": "Premier Marshal's Beasthide Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277337,9 +277418,9 @@
    "bind": "pickup",
    "stats": {
     "agi": 8,
-    "armor": 188,
+    "armor": 195,
     "int": 6,
-    "sta": 28,
+    "sta": 29,
     "str": 12
    },
    "from": "hotfix"
@@ -277347,7 +277428,7 @@
   "272759": {
    "name": "Premier Marshal's Beasthide Legguards",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277356,17 +277437,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 11,
-    "armor": 173,
-    "dodgeRating": 12,
-    "sta": 34,
-    "str": 17
+    "armor": 184,
+    "dodgeRating": 13,
+    "sta": 35,
+    "str": 18
    },
    "from": "hotfix"
   },
   "272760": {
    "name": "Premier Field Marshal's Beasthide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277375,15 +277456,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 9,
-    "armor": 210,
-    "sta": 37,
+    "armor": 218,
+    "sta": 38,
     "str": 18
-   }
+   },
+   "from": "hotfix"
   },
   "272761": {
    "name": "Premier Field Marshal's Beasthide Breastplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277391,17 +277473,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "critRating": 14,
+    "armor": 210,
+    "critRating": 15,
     "int": 8,
-    "sta": 37,
-    "str": 12
-   }
+    "sta": 39,
+    "str": 13
+   },
+   "from": "hotfix"
   },
   "272762": {
    "name": "Premier Field Marshal's Leather Chestpiece",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277409,16 +277492,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "armor": 197,
-    "critRating": 14,
-    "sta": 37
-   }
+    "ap": 33,
+    "armor": 210,
+    "critRating": 15,
+    "sta": 39
+   },
+   "from": "hotfix"
   },
   "272763": {
    "name": "Premier Lieutenant Commander's Leather Handgrips",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277426,16 +277510,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 28,
-    "armor": 123,
+    "ap": 29,
+    "armor": 128,
     "critRating": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272764": {
    "name": "Premier Field Marshal's Leather Mask",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277444,16 +277529,17 @@
    "bind": "pickup",
    "stats": {
     "ap": 16,
-    "armor": 160,
+    "armor": 167,
     "critRating": 14,
     "dodgeRating": 12,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "272765": {
    "name": "Premier Marshal's Leather Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277461,17 +277547,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "agi": 17,
-    "armor": 173,
-    "dodgeRating": 12,
-    "sta": 37
+    "agi": 18,
+    "armor": 184,
+    "dodgeRating": 13,
+    "sta": 39
    },
    "from": "hotfix"
   },
   "272766": {
    "name": "Premier Marshal's Leather Epaulets",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277479,17 +277565,17 @@
    "allow": 8,
    "bind": "pickup",
    "stats": {
-    "ap": 28,
-    "armor": 148,
+    "ap": 29,
+    "armor": 154,
     "critRating": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272767": {
    "name": "Premier Knight-Captain's Leather Cinch",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277498,15 +277584,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "armor": 111,
-    "sta": 26,
+    "armor": 115,
+    "sta": 27,
     "str": 10
-   }
+   },
+   "from": "hotfix"
   },
   "272768": {
    "name": "Premier Knight-Champion's Beasthide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277515,9 +277602,9 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "armor": 136,
+    "armor": 141,
     "int": 8,
-    "sta": 26,
+    "sta": 27,
     "str": 14
    },
    "from": "hotfix"
@@ -277525,7 +277612,7 @@
   "272769": {
    "name": "Premier Knight-Captain's Leather Armsplints",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277534,14 +277621,15 @@
    "bind": "pickup",
    "stats": {
     "agi": 13,
-    "armor": 86,
-    "sta": 21
-   }
+    "armor": 90,
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "272770": {
    "name": "Premier Knight-Captain's Chainmail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277550,15 +277638,16 @@
    "bind": "pickup",
    "stats": {
     "ap": 12,
-    "armor": 182,
+    "armor": 190,
     "int": 10,
-    "sta": 21
-   }
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "272771": {
    "name": "Premier Knight-Champion's Chainmail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277567,17 +277656,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 14,
-    "ap": 18,
-    "armor": 286,
+    "ap": 19,
+    "armor": 298,
     "int": 7,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272772": {
    "name": "Premier Lieutenant Commander's Chainmail Grips",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277586,16 +277675,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 10,
-    "ap": 18,
-    "armor": 260,
+    "ap": 19,
+    "armor": 271,
     "int": 10,
-    "sta": 27
-   }
+    "sta": 28
+   },
+   "from": "hotfix"
   },
   "272773": {
    "name": "Premier Knight-Captain's Chainmail Girdle",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277604,15 +277694,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "armor": 234,
+    "armor": 244,
     "int": 10,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272774": {
    "name": "Premier Field Marshal's Chainmail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277621,16 +277712,36 @@
    "bind": "pickup",
    "stats": {
     "agi": 18,
-    "ap": 24,
-    "armor": 338,
+    "ap": 25,
+    "armor": 353,
     "int": 12,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272775": {
    "name": "Premier Field Marshal's Chainmail Breastplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "allow": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 19,
+    "ap": 25,
+    "armor": 446,
+    "int": 13,
+    "sta": 35
+   },
+   "from": "hotfix"
+  },
+  "272776": {
+   "name": "Premier Marshal's Chainmail Legguards",
+   "inv": 7,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277639,35 +277750,17 @@
    "bind": "pickup",
    "stats": {
     "agi": 18,
-    "ap": 24,
-    "armor": 416,
-    "int": 12,
-    "sta": 34
-   }
-  },
-  "272776": {
-   "name": "Premier Marshal's Chainmail Legguards",
-   "inv": 7,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 3,
-   "allow": 4,
-   "bind": "pickup",
-   "stats": {
-    "agi": 17,
-    "armor": 364,
-    "dodgeRating": 12,
-    "int": 12,
-    "sta": 34
+    "armor": 390,
+    "dodgeRating": 13,
+    "int": 13,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272777": {
    "name": "Premier Marshal's Chainmail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277676,16 +277769,16 @@
    "bind": "pickup",
    "stats": {
     "agi": 17,
-    "ap": 18,
-    "armor": 312,
-    "sta": 26
+    "ap": 19,
+    "armor": 326,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272778": {
    "name": "Premier Knight-Captain's Chevalier Armguards",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277693,16 +277786,17 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 323,
+    "armor": 337,
     "int": 7,
-    "sta": 20,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "272779": {
    "name": "Premier Knight-Captain's Chevalier Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277710,16 +277804,17 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 415,
+    "armor": 433,
     "int": 10,
-    "sta": 26,
+    "sta": 27,
     "str": 17
-   }
+   },
+   "from": "hotfix"
   },
   "272780": {
    "name": "Premier Lieutenant Commander's Chevalier Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277727,19 +277822,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 461,
+    "armor": 482,
     "critRating": 7,
     "heal": 7,
     "int": 7,
     "sp": 7,
-    "sta": 26,
+    "sta": 27,
     "str": 13
-   }
+   },
+   "from": "hotfix"
   },
   "272781": {
    "name": "Premier Knight-Champion's Chevalier Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277747,11 +277843,11 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 507,
+    "armor": 530,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -277759,7 +277855,7 @@
   "272782": {
    "name": "Premier Field Marshal's Chevalier Chestplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277767,17 +277863,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
-    "critRating": 14,
-    "int": 12,
-    "sta": 34,
-    "str": 15
-   }
+    "armor": 792,
+    "critRating": 15,
+    "int": 13,
+    "sta": 35,
+    "str": 16
+   },
+   "from": "hotfix"
   },
   "272783": {
    "name": "Premier Field Marshal's Chevalier Faceguard",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277785,19 +277882,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 599,
+    "armor": 626,
     "critRating": 14,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 34,
+    "sta": 35,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "272784": {
    "name": "Premier Marshal's Chevalier Legplates",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277805,19 +277903,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 646,
-    "critRating": 14,
-    "heal": 14,
-    "sp": 14,
-    "sta": 34,
-    "str": 15
+    "armor": 693,
+    "critRating": 15,
+    "heal": 15,
+    "sp": 15,
+    "sta": 35,
+    "str": 16
    },
    "from": "hotfix"
   },
   "272785": {
    "name": "Premier Marshal's Chevalier Pauldrons",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277825,11 +277923,11 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 553,
+    "armor": 578,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -277837,7 +277935,7 @@
   "272786": {
    "name": "Premier Field Marshal's Plate Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277845,16 +277943,17 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
-    "critRating": 14,
-    "sta": 34,
-    "str": 21
-   }
+    "armor": 792,
+    "critRating": 15,
+    "sta": 35,
+    "str": 22
+   },
+   "from": "hotfix"
   },
   "272787": {
    "name": "Premier Field Marshal's Plate Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277862,103 +277961,17 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 669,
+    "armor": 697,
     "critRating": 14,
-    "sta": 34,
+    "sta": 35,
     "str": 18
-   }
+   },
+   "from": "hotfix"
   },
   "272788": {
    "name": "Premier Marshal's Plate Legguards",
    "inv": 7,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 13,
-    "armor": 646,
-    "sta": 34,
-    "str": 21
-   },
-   "from": "hotfix"
-  },
-  "272789": {
-   "name": "Premier Marshal's Plate Shoulderguards",
-   "inv": 3,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "armor": 553,
-    "critRating": 14,
-    "sta": 26,
-    "str": 14
-   },
-   "from": "hotfix"
-  },
-  "272790": {
-   "name": "Premier Knight-Captain's Plate Bracers",
-   "inv": 9,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "armor": 323,
-    "sta": 21,
-    "str": 13
-   }
-  },
-  "272791": {
-   "name": "Premier Knight-Captain's Plate Girdle",
-   "inv": 6,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 10,
-    "armor": 415,
-    "sta": 26,
-    "str": 17
-   }
-  },
-  "272792": {
-   "name": "Premier Knight-Champion's Plate Boots",
-   "inv": 8,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 4,
-   "allow": 1,
-   "bind": "pickup",
-   "stats": {
-    "agi": 11,
-    "armor": 507,
-    "sta": 28,
-    "str": 13
-   },
-   "from": "hotfix"
-  },
-  "272793": {
-   "name": "Premier Lieutenant Commander's Plate Gauntlets",
-   "inv": 10,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -277967,10 +277980,100 @@
    "bind": "pickup",
    "stats": {
     "agi": 14,
-    "armor": 461,
-    "sta": 26,
+    "armor": 693,
+    "sta": 35,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
+  "272789": {
+   "name": "Premier Marshal's Plate Shoulderguards",
+   "inv": 3,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 578,
+    "critRating": 14,
+    "sta": 27,
     "str": 14
-   }
+   },
+   "from": "hotfix"
+  },
+  "272790": {
+   "name": "Premier Knight-Captain's Plate Bracers",
+   "inv": 9,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 337,
+    "sta": 22,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "272791": {
+   "name": "Premier Knight-Captain's Plate Girdle",
+   "inv": 6,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "armor": 433,
+    "sta": 27,
+    "str": 17
+   },
+   "from": "hotfix"
+  },
+  "272792": {
+   "name": "Premier Knight-Champion's Plate Boots",
+   "inv": 8,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 530,
+    "sta": 29,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "272793": {
+   "name": "Premier Lieutenant Commander's Plate Gauntlets",
+   "inv": 10,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 482,
+    "sta": 27,
+    "str": 14
+   },
+   "from": "hotfix"
   },
   "272794": {
    "name": "Premier Dreadweave Boots",
@@ -278086,7 +278189,7 @@
   "272802": {
    "name": "Premier Field Marshal's Dreadweave Coronal",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278094,17 +278197,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 121,
+    "armor": 126,
     "heal": 16,
     "int": 20,
     "sp": 16,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272803": {
    "name": "Premier Marshal's Dreadweave Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278112,18 +278216,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
-    "heal": 18,
-    "int": 20,
-    "sp": 18,
-    "sta": 34
+    "armor": 94,
+    "heal": 19,
+    "int": 21,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272804": {
    "name": "Premier Marshal's Dreadweave Shoulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278131,19 +278235,19 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "critRating": 7,
     "heal": 14,
     "int": 12,
     "sp": 14,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272805": {
    "name": "Premier Field Marshal's Dreadweave Robe",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278151,19 +278255,19 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
+    "armor": 107,
     "critRating": 7,
-    "heal": 23,
-    "int": 12,
-    "sp": 23,
-    "sta": 34
+    "heal": 24,
+    "int": 13,
+    "sp": 24,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272806": {
    "name": "Premier Knight-Captain's Dreadweave Cuffs",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278171,17 +278275,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272807": {
    "name": "Premier Knight-Champion's Dreadweave Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278189,18 +278294,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 18,
+    "armor": 72,
+    "heal": 19,
     "int": 12,
-    "sp": 18,
-    "sta": 26
+    "sp": 19,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272808": {
    "name": "Premier Lieutenant Commander's Dreadweave Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278208,17 +278313,18 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272809": {
    "name": "Premier Knight-Captain's Dreadweave Sash",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278226,12 +278332,13 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 12,
     "int": 17,
     "sp": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272810": {
    "name": "Premier Voidcloth Boots",
@@ -278384,7 +278491,7 @@
   "272818": {
    "name": "Premier Field Marshal's Voidcloth Headdress",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278392,18 +278499,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
+    "armor": 85,
     "critRating": 7,
     "heal": 19,
     "int": 17,
     "sp": 19,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "272819": {
    "name": "Premier Marshal's Voidcloth Pants",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278411,19 +278519,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
+    "armor": 94,
     "critRating": 7,
-    "heal": 18,
-    "int": 18,
-    "sp": 18,
-    "sta": 34
+    "heal": 19,
+    "int": 19,
+    "sp": 19,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272820": {
    "name": "Premier Marshal's Voidcloth Mantle",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278431,18 +278539,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
+    "armor": 78,
     "heal": 16,
     "int": 14,
     "sp": 16,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272821": {
    "name": "Premier Field Marshal's Voidcloth Vestments",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278450,18 +278558,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 140,
-    "heal": 21,
-    "int": 16,
-    "sp": 21,
-    "sta": 34
+    "armor": 149,
+    "heal": 22,
+    "int": 17,
+    "sp": 22,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "272822": {
    "name": "Premier Knight-Captain's Voidcloth Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278469,17 +278577,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
+    "armor": 46,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "272823": {
    "name": "Premier Knight-Champion's Voidcloth Sandals",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278487,18 +278596,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 19,
+    "armor": 72,
+    "heal": 20,
     "int": 13,
-    "sp": 19,
-    "sta": 26
+    "sp": 20,
+    "sta": 27
    },
    "from": "hotfix"
   },
   "272824": {
    "name": "Premier Lieutenant Commander's Voidcloth Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278506,17 +278615,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
+    "armor": 65,
     "heal": 14,
     "int": 15,
     "sp": 14,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272825": {
    "name": "Premier Knight-Captain's Voidcloth Sash",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -278524,12 +278634,13 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
+    "armor": 59,
     "heal": 11,
     "int": 17,
     "sp": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "272828": {
    "name": "Premier Plate Wristguards",
@@ -278603,295 +278714,309 @@
   "272838": {
    "name": "Premier Grand Marshal's Aegis",
    "inv": 14,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
    "subclass": 6,
    "bind": "pickup",
    "stats": {
-    "armor": 2468,
-    "sta": 21,
-    "str": 9,
-    "blockValue": 44
-   }
+    "armor": 2575,
+    "sta": 19,
+    "str": 11,
+    "blockValue": 47
+   },
+   "from": "hotfix"
   },
   "272839": {
    "name": "Premier Grand Marshal's Handaxe",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 0,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272840": {
    "name": "Premier Grand Marshal's Sunderer",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 1,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272841": {
    "name": "Premier Grand Marshal's Bullseye",
    "inv": 15,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 2,
    "speed": 1800,
    "dmg": [
-    53,
-    80
+    55,
+    84
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.94444444444444,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.61111111111111,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272842": {
    "name": "Premier Grand Marshal's Repeater",
    "inv": 26,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 18,
    "speed": 2900,
    "dmg": [
-    85,
-    129
+    90,
+    135
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.89655172413793,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.793103448275865,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272843": {
    "name": "Premier Grand Marshal's Dirk",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    75,
-    114
+    79,
+    120
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.25,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.75,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272844": {
    "name": "Premier Grand Marshal's Right Hand Blade",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272845": {
    "name": "Premier Grand Marshal's Left Hand Blade",
    "inv": 22,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272846": {
    "name": "Premier Grand Marshal's Hand Cannon",
    "inv": 26,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 3,
    "speed": 2900,
    "dmg": [
-    85,
-    129
+    90,
+    135
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 32,
-    "dps": 36.89655172413793,
-    "sta": 6
-   }
+    "ap": 20,
+    "dps": 38.793103448275865,
+    "sta": 10
+   },
+   "from": "hotfix"
   },
   "272847": {
    "name": "Premier Grand Marshal's Punisher",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.241379310344826,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.6551724137931,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272848": {
    "name": "Premier Grand Marshal's Battle Hammer",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 5,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272849": {
    "name": "Premier Grand Marshal's Glaive",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 6,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272850": {
    "name": "Premier Grand Marshal's Stave",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    109,
-    165
+    115,
+    173
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 45.666666666666664,
-    "heal": 94,
-    "int": 20,
-    "sp": 94,
-    "spellPen": 5,
-    "sta": 36
+    "dps": 48.0,
+    "heal": 96,
+    "int": 18,
+    "sp": 96,
+    "spellPen": 10,
+    "sta": 37
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 94,
-    "sp": 94
+    "heal": 96,
+    "sp": 96
    },
-   "table_dps": 61.5
+   "table_dps": 64.66666666666667
   },
   "272851": {
    "name": "Premier Grand Marshal's Claymore",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 8,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "dps": 61.578947368421055,
-    "sta": 35,
-    "str": 23
-   }
+    "dps": 64.60526315789474,
+    "sta": 36,
+    "str": 19
+   },
+   "from": "hotfix"
   },
   "272852": {
    "name": "Premier Luminous Breastplate",
@@ -278973,102 +279098,106 @@
   "272856": {
    "name": "Premier Grand Marshal's Mageblade",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    44,
-    82
+    46,
+    86
    ],
    "bind": "pickup",
    "stats": {
-    "critRating": 14,
-    "dps": 31.5,
-    "heal": 94,
-    "int": 7,
-    "sp": 94,
-    "sta": 8
+    "critRating": 7,
+    "dps": 33.0,
+    "heal": 96,
+    "int": 11,
+    "sp": 96,
+    "sta": 14
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 94,
-    "sp": 94
+    "heal": 96,
+    "sp": 96
    },
-   "table_dps": 47.25
+   "table_dps": 49.75
   },
   "272857": {
    "name": "Premier Grand Marshal's Warhammer",
    "inv": 21,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    64,
-    119
+    67,
+    125
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 31.551724137931036,
-    "heal": 176,
+    "dps": 33.10344827586207,
+    "heal": 180,
     "int": 7,
-    "mp5": 5,
-    "sp": 58,
-    "sta": 12
+    "mp5": 4,
+    "sp": 60,
+    "sta": 14
    },
+   "from": "hotfix",
    "spell_power": {
-    "heal": 176,
-    "sp": 58
+    "heal": 180,
+    "sp": 60
    },
-   "table_dps": 47.241379310344826
+   "table_dps": 49.827586206896555
   },
   "272858": {
    "name": "Premier Grand Marshal's Demolisher",
    "inv": 17,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 5,
    "speed": 3800,
    "dmg": [
-    187,
-    281
+    196,
+    295
    ],
    "bind": "pickup",
    "stats": {
-    "dps": 61.578947368421055,
-    "heal": 24,
-    "int": 24,
-    "sp": 24,
-    "sta": 25,
-    "str": 15
-   }
+    "dps": 64.60526315789474,
+    "heal": 25,
+    "int": 21,
+    "sp": 25,
+    "sta": 26,
+    "str": 14
+   },
+   "from": "hotfix"
   },
   "272859": {
    "name": "Premier Grand Marshal's Swiftblade",
    "inv": 13,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 7,
    "speed": 1800,
    "dmg": [
-    68,
-    102
+    71,
+    108
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 24,
-    "critRating": 14,
-    "dps": 47.22222222222222,
-    "sta": 2
-   }
+    "ap": 21,
+    "critRating": 7,
+    "dps": 49.72222222222222,
+    "sta": 14
+   },
+   "from": "hotfix"
   },
   "272957": {
    "name": "Theramore Shoulderguards",
@@ -280023,7 +280152,7 @@
   "273327": {
    "name": "Premier Knight-Captain's Luminous Armguards",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280031,17 +280160,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 323,
-    "heal": 18,
+    "armor": 337,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273328": {
    "name": "Premier Knight-Captain's Luminous Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280049,18 +280179,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 415,
-    "heal": 24,
+    "armor": 433,
+    "heal": 25,
     "int": 11,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273329": {
    "name": "Premier Lieutenant Commander's Luminous Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280068,17 +280199,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 461,
-    "heal": 26,
+    "armor": 482,
+    "heal": 27,
     "int": 12,
     "sp": 8,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273330": {
    "name": "Premier Knight-Champion's Luminous Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280086,19 +280218,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 507,
-    "heal": 26,
+    "armor": 530,
+    "heal": 27,
     "int": 11,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273331": {
    "name": "Premier Field Marshal's Luminous Chestplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280106,19 +280238,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
+    "armor": 792,
     "critRating": 7,
-    "heal": 33,
-    "int": 13,
+    "heal": 34,
+    "int": 14,
     "mp5": 5,
     "sp": 11,
-    "sta": 33
-   }
+    "sta": 34
+   },
+   "from": "hotfix"
   },
   "273332": {
    "name": "Premier Field Marshal's Luminous Faceguard",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280126,18 +280259,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 599,
-    "heal": 29,
+    "armor": 626,
+    "heal": 30,
     "int": 15,
     "mp5": 5,
     "sp": 10,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273333": {
    "name": "Premier Marshal's Luminous Legplates",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280145,19 +280279,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 646,
+    "armor": 693,
     "critRating": 7,
-    "heal": 33,
-    "int": 18,
+    "heal": 34,
+    "int": 19,
     "sp": 11,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273334": {
    "name": "Premier Marshal's Luminous Pauldrons",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280165,19 +280299,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 553,
-    "heal": 24,
+    "armor": 578,
+    "heal": 25,
     "int": 12,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273336": {
    "name": "Premier Centurion's Mail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280185,19 +280319,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
+    "armor": 298,
     "critRating": 14,
     "heal": 10,
     "int": 10,
     "sp": 10,
-    "sta": 21
+    "sta": 22
    },
    "from": "hotfix"
   },
   "273337": {
    "name": "Premier Champion's Mail Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280205,17 +280339,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
-    "heal": 16,
+    "armor": 271,
+    "heal": 17,
     "int": 14,
-    "sp": 16,
-    "sta": 26
-   }
+    "sp": 17,
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273338": {
    "name": "Premier Legionnaire's Mail Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280223,17 +280358,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
+    "armor": 244,
     "heal": 14,
-    "int": 18,
+    "int": 19,
     "sp": 14,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273339": {
    "name": "Premier Legionnaire's Mail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280241,17 +280377,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
+    "armor": 190,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273340": {
    "name": "Premier Warlord's Mail Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280259,18 +280396,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
-    "heal": 16,
-    "int": 14,
-    "sp": 16,
-    "sta": 34
-   }
+    "armor": 446,
+    "critRating": 15,
+    "heal": 17,
+    "int": 15,
+    "sp": 17,
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273341": {
    "name": "Premier Warlord's Mail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280278,18 +280416,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
+    "armor": 353,
     "critRating": 14,
     "heal": 16,
     "int": 14,
     "sp": 16,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273342": {
    "name": "Premier General's Mail Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280297,19 +280436,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "critRating": 14,
-    "heal": 16,
-    "int": 14,
-    "sp": 16,
-    "sta": 34
+    "armor": 390,
+    "critRating": 15,
+    "heal": 17,
+    "int": 15,
+    "sp": 17,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273343": {
    "name": "Premier General's Mail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280317,18 +280456,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
+    "armor": 326,
     "heal": 14,
     "int": 12,
     "sp": 14,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273344": {
    "name": "Premier Centurion's Ringmail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280336,18 +280475,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
-    "heal": 31,
+    "armor": 298,
+    "heal": 32,
     "int": 14,
     "sp": 10,
-    "sta": 21
+    "sta": 22
    },
    "from": "hotfix"
   },
   "273345": {
    "name": "Premier Champion's Ringmail Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280355,18 +280494,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
-    "heal": 26,
+    "armor": 271,
+    "heal": 27,
     "int": 10,
     "sp": 8,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273346": {
    "name": "Premier Legionnaire's Ringmail Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280374,18 +280514,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
-    "heal": 22,
+    "armor": 244,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273347": {
    "name": "Premier Legionnaire's Ringmail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280393,17 +280534,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
-    "heal": 18,
+    "armor": 190,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273348": {
    "name": "Premier Warlord's Ringmail Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280411,18 +280553,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
-    "heal": 31,
-    "int": 14,
+    "armor": 446,
+    "critRating": 15,
+    "heal": 32,
+    "int": 15,
     "sp": 10,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273349": {
    "name": "Premier Warlord's Ringmail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280430,18 +280573,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
-    "heal": 33,
+    "armor": 353,
+    "heal": 34,
     "int": 11,
     "sp": 11,
     "spi": 10,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "273350": {
    "name": "Premier General's Ringmail Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280449,19 +280593,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "critRating": 14,
-    "heal": 31,
-    "int": 14,
+    "armor": 390,
+    "critRating": 15,
+    "heal": 32,
+    "int": 15,
     "sp": 10,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273351": {
    "name": "Premier General's Ringmail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -280469,12 +280613,12 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
-    "heal": 22,
+    "armor": 326,
+    "heal": 23,
     "int": 13,
     "sp": 7,
     "spi": 9,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
@@ -281139,7 +281283,7 @@
   "273389": {
    "name": "Premier Knight-Captain's Lunarhide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281147,17 +281291,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 86,
+    "armor": 90,
     "heal": 7,
     "int": 10,
     "sp": 7,
-    "sta": 21
-   }
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "273390": {
    "name": "Premier Knight-Captain's Lunarhide Waistguard",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281165,17 +281310,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 111,
+    "armor": 115,
     "heal": 11,
     "int": 14,
     "sp": 11,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273391": {
    "name": "Premier Lieutenant Commander's Lunarhide Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281183,17 +281329,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 123,
-    "heal": 11,
+    "armor": 128,
+    "heal": 12,
     "int": 14,
-    "sp": 11,
-    "sta": 28
-   }
+    "sp": 12,
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273392": {
    "name": "Premier Marshal's Lunarhide Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281201,18 +281348,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 218,
+    "armor": 226,
     "heal": 11,
     "int": 11,
     "sp": 11,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273393": {
    "name": "Premier Marshal's Lunarhide Legguards",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281220,19 +281367,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 173,
-    "critRating": 14,
-    "heal": 14,
-    "int": 15,
-    "sp": 14,
-    "sta": 34
+    "armor": 184,
+    "critRating": 15,
+    "heal": 15,
+    "int": 16,
+    "sp": 15,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273394": {
    "name": "Premier Field Marshal's Lunarhide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281240,17 +281387,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 160,
+    "armor": 167,
     "heal": 13,
     "int": 18,
     "sp": 13,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "273395": {
    "name": "Premier Field Marshal's Lunarhide Breastplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281258,18 +281406,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "critRating": 14,
-    "heal": 14,
-    "int": 15,
-    "sp": 14,
-    "sta": 34
-   }
+    "armor": 210,
+    "critRating": 15,
+    "heal": 15,
+    "int": 16,
+    "sp": 15,
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273396": {
    "name": "Premier Knight-Champion's Lunarhide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281277,18 +281426,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 136,
+    "armor": 141,
     "heal": 11,
     "int": 14,
     "sp": 11,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273397": {
    "name": "Premier Knight-Captain's Dreamhide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281296,17 +281445,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 86,
-    "heal": 18,
+    "armor": 90,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273398": {
    "name": "Premier Knight-Captain's Dreamhide Waistguard",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281314,18 +281464,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 111,
-    "heal": 18,
+    "armor": 115,
+    "heal": 19,
     "int": 12,
     "sp": 6,
     "spi": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273399": {
    "name": "Premier Lieutenant Commander's Dreamhide Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281333,18 +281484,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 123,
-    "heal": 22,
+    "armor": 128,
+    "heal": 23,
     "int": 14,
     "sp": 7,
     "spi": 8,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273400": {
    "name": "Premier Marshal's Dreamhide Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281352,19 +281504,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 148,
-    "heal": 22,
+    "armor": 154,
+    "heal": 23,
     "int": 10,
     "sp": 7,
     "spi": 7,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273401": {
    "name": "Premier Marshal's Dreamhide Legguards",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281372,19 +281524,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 173,
-    "heal": 33,
-    "int": 14,
+    "armor": 184,
+    "heal": 34,
+    "int": 15,
     "sp": 11,
     "spi": 5,
-    "sta": 37
+    "sta": 39
    },
    "from": "hotfix"
   },
   "273402": {
    "name": "Premier Field Marshal's Dreamhide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281392,18 +281544,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 160,
-    "heal": 33,
+    "armor": 167,
+    "heal": 34,
     "int": 14,
     "sp": 11,
     "spi": 13,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273403": {
    "name": "Premier Field Marshal's Dreamhide Breastplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281411,18 +281564,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "heal": 44,
-    "int": 12,
-    "sp": 15,
+    "armor": 210,
+    "heal": 46,
+    "int": 13,
+    "sp": 16,
     "spi": 8,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273404": {
    "name": "Premier Knight-Champion's Dreamhide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281430,19 +281584,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 136,
-    "heal": 22,
+    "armor": 141,
+    "heal": 23,
     "int": 14,
     "sp": 7,
     "spi": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273405": {
    "name": "Premier Warlord's Wyrmhide Hauberk",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281450,18 +281604,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "critRating": 14,
-    "heal": 14,
-    "int": 15,
-    "sp": 14,
-    "sta": 34
-   }
+    "armor": 210,
+    "critRating": 15,
+    "heal": 15,
+    "int": 16,
+    "sp": 15,
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273406": {
    "name": "Premier Warlord's Wyrmhide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281469,17 +281624,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 160,
+    "armor": 167,
     "heal": 13,
     "int": 18,
     "sp": 13,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "273407": {
    "name": "Premier General's Wyrmhide Epaulets",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281487,18 +281643,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 218,
+    "armor": 226,
     "heal": 11,
     "int": 11,
     "sp": 11,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273408": {
    "name": "Premier General's Wyrmhide Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281506,19 +281662,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 173,
-    "critRating": 14,
-    "heal": 14,
-    "int": 15,
-    "sp": 14,
-    "sta": 34
+    "armor": 184,
+    "critRating": 15,
+    "heal": 15,
+    "int": 16,
+    "sp": 15,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273409": {
    "name": "Premier Legionnaire's Wyrmhide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281526,17 +281682,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 86,
+    "armor": 90,
     "heal": 7,
     "int": 10,
     "sp": 7,
-    "sta": 21
-   }
+    "sta": 22
+   },
+   "from": "hotfix"
   },
   "273410": {
    "name": "Premier Centurion's Wyrmhide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281544,18 +281701,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 136,
+    "armor": 141,
     "heal": 11,
     "int": 14,
     "sp": 11,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273411": {
    "name": "Premier Champion's Wyrmhide Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281563,17 +281720,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 123,
-    "heal": 11,
+    "armor": 128,
+    "heal": 12,
     "int": 14,
-    "sp": 11,
-    "sta": 28
-   }
+    "sp": 12,
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273412": {
    "name": "Premier Legionnaire's Wyrmhide Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281581,17 +281739,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 111,
+    "armor": 115,
     "heal": 11,
     "int": 14,
     "sp": 11,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273413": {
    "name": "Premier Warlord's Kodohide Hauberk",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281599,18 +281758,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 197,
-    "heal": 44,
-    "int": 12,
-    "sp": 15,
+    "armor": 210,
+    "heal": 46,
+    "int": 13,
+    "sp": 16,
     "spi": 8,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273414": {
    "name": "Premier Warlord's Kodohide Helmet",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281618,18 +281778,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 160,
-    "heal": 33,
+    "armor": 167,
+    "heal": 34,
     "int": 14,
     "sp": 11,
     "spi": 13,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273415": {
    "name": "Premier General's Kodohide Epaulets",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281637,19 +281798,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 148,
-    "heal": 22,
+    "armor": 154,
+    "heal": 23,
     "int": 10,
     "sp": 7,
     "spi": 7,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "273416": {
    "name": "Premier General's Kodohide Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281657,19 +281818,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 173,
-    "heal": 33,
-    "int": 14,
+    "armor": 184,
+    "heal": 34,
+    "int": 15,
     "sp": 11,
     "spi": 5,
-    "sta": 37
+    "sta": 39
    },
    "from": "hotfix"
   },
   "273417": {
    "name": "Premier Legionnaire's Kodohide Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281677,17 +281838,18 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 86,
-    "heal": 18,
+    "armor": 90,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273418": {
    "name": "Premier Centurion's Kodohide Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281695,19 +281857,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 136,
-    "heal": 22,
+    "armor": 141,
+    "heal": 23,
     "int": 14,
     "sp": 7,
     "spi": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273419": {
    "name": "Premier Champion's Kodohide Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281715,18 +281877,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 123,
-    "heal": 22,
+    "armor": 128,
+    "heal": 23,
     "int": 14,
     "sp": 7,
     "spi": 8,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273420": {
    "name": "Premier Legionnaire's Kodohide Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281734,18 +281897,19 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 111,
-    "heal": 18,
+    "armor": 115,
+    "heal": 19,
     "int": 12,
     "sp": 6,
     "spi": 12,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273421": {
    "name": "Premier Field Marshal's Mooncloth Headdress",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281753,18 +281917,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
-    "heal": 33,
+    "armor": 85,
+    "heal": 34,
     "int": 14,
     "sp": 11,
     "spi": 13,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273422": {
    "name": "Premier Marshal's Mooncloth Pants",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281772,19 +281937,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
-    "heal": 33,
-    "int": 17,
+    "armor": 94,
+    "heal": 34,
+    "int": 18,
     "sp": 11,
     "spi": 8,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273423": {
    "name": "Premier Marshal's Mooncloth Mantle",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281792,19 +281957,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
-    "heal": 26,
+    "armor": 78,
+    "heal": 27,
     "int": 10,
     "sp": 9,
     "spi": 10,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273424": {
    "name": "Premier Field Marshal's Mooncloth Vestments",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281812,19 +281977,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "heal": 40,
-    "int": 14,
-    "sp": 13,
+    "armor": 107,
+    "heal": 42,
+    "int": 15,
+    "sp": 14,
     "spi": 9,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273425": {
    "name": "Premier Knight-Captain's Mooncloth Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281832,17 +281997,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
-    "heal": 18,
+    "armor": 46,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273426": {
    "name": "Premier Knight-Champion's Mooncloth Sandals",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281850,19 +282016,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 22,
+    "armor": 72,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273427": {
    "name": "Premier Lieutenant Commander's Mooncloth Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281870,17 +282036,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
-    "heal": 26,
-    "int": 12,
+    "armor": 65,
+    "heal": 27,
+    "int": 13,
     "sp": 9,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273428": {
    "name": "Premier Knight-Captain's Mooncloth Sash",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281888,18 +282055,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
-    "heal": 22,
+    "armor": 59,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273429": {
    "name": "Premier Centurion's Silken Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281907,19 +282075,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 69,
-    "heal": 22,
+    "armor": 72,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273430": {
    "name": "Premier Legionnaire's Silken Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281927,17 +282095,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 44,
-    "heal": 18,
+    "armor": 46,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "273431": {
    "name": "Premier Champion's Silken Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281945,17 +282114,18 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 63,
-    "heal": 26,
-    "int": 12,
+    "armor": 65,
+    "heal": 27,
+    "int": 13,
     "sp": 9,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "273432": {
    "name": "Premier Legionnaire's Silken Cinch",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281963,18 +282133,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 56,
-    "heal": 22,
+    "armor": 59,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "273433": {
    "name": "Premier General's Silken Mantle",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -281982,19 +282153,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 75,
-    "heal": 26,
+    "armor": 78,
+    "heal": 27,
     "int": 10,
     "sp": 9,
     "spi": 10,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "273434": {
    "name": "Premier Warlord's Silken Cowl",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -282002,18 +282173,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 81,
-    "heal": 33,
+    "armor": 85,
+    "heal": 34,
     "int": 14,
     "sp": 11,
     "spi": 13,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "273435": {
    "name": "Premier Warlord's Silken Robes",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -282021,19 +282193,19 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "heal": 40,
-    "int": 14,
-    "sp": 13,
+    "armor": 107,
+    "heal": 42,
+    "int": 15,
+    "sp": 14,
     "spi": 9,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "273436": {
    "name": "Premier General's Silken Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -282041,12 +282213,12 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 88,
-    "heal": 33,
-    "int": 17,
+    "armor": 94,
+    "heal": 34,
+    "int": 18,
     "sp": 11,
     "spi": 8,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
@@ -284685,7 +284857,7 @@
   "274183": {
    "name": "Premier Knight-Champion's Flatmail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284693,11 +284865,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
+    "armor": 298,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 21,
+    "sta": 22,
     "str": 13
    },
    "from": "hotfix"
@@ -284705,7 +284877,7 @@
   "274184": {
    "name": "Premier Lieutenant Commander's Flatmail Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284713,18 +284885,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
+    "armor": 271,
     "heal": 14,
     "int": 10,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 11
-   }
+   },
+   "from": "hotfix"
   },
   "274185": {
    "name": "Premier Knight-Captain's Flatmail Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284732,16 +284905,17 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
+    "armor": 244,
     "int": 12,
-    "sta": 26,
+    "sta": 27,
     "str": 15
-   }
+   },
+   "from": "hotfix"
   },
   "274186": {
    "name": "Premier Knight-Captain's Flatmail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284749,16 +284923,17 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
+    "armor": 190,
     "int": 7,
-    "sta": 20,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "274187": {
    "name": "Premier Field Marshal's Flatmail Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284766,17 +284941,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
+    "armor": 446,
+    "critRating": 15,
     "int": 11,
-    "sta": 34,
-    "str": 16
-   }
+    "sta": 35,
+    "str": 17
+   },
+   "from": "hotfix"
   },
   "274188": {
    "name": "Premier Field Marshal's Flatmail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284784,17 +284960,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
+    "armor": 353,
     "critRating": 14,
     "int": 11,
-    "sta": 34,
+    "sta": 35,
     "str": 16
-   }
+   },
+   "from": "hotfix"
   },
   "274189": {
    "name": "Premier Marshal's Flatmail Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284802,18 +284979,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "dodgeRating": 12,
+    "armor": 390,
+    "dodgeRating": 13,
     "int": 10,
-    "sta": 34,
-    "str": 18
+    "sta": 35,
+    "str": 19
    },
    "from": "hotfix"
   },
   "274190": {
    "name": "Premier Marshal's Flatmail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284821,11 +284998,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
+    "armor": 326,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -284948,7 +285125,7 @@
   "274198": {
    "name": "Premier Knight-Champion's Scalemail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284956,19 +285133,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
+    "armor": 298,
     "critRating": 14,
     "heal": 10,
     "int": 10,
     "sp": 10,
-    "sta": 21
+    "sta": 22
    },
    "from": "hotfix"
   },
   "274199": {
    "name": "Premier Lieutenant Commander's Scalemail Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284976,17 +285153,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
-    "heal": 16,
+    "armor": 271,
+    "heal": 17,
     "int": 14,
-    "sp": 16,
-    "sta": 26
-   }
+    "sp": 17,
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "274200": {
    "name": "Premier Knight-Captain's Scalemail Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -284994,17 +285172,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
+    "armor": 244,
     "heal": 14,
-    "int": 18,
+    "int": 19,
     "sp": 14,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "274201": {
    "name": "Premier Knight-Captain's Scalemail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285012,17 +285191,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
+    "armor": 190,
     "heal": 12,
     "int": 10,
     "sp": 12,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "274202": {
    "name": "Premier Field Marshal's Scalemail Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285030,18 +285210,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
-    "heal": 16,
-    "int": 14,
-    "sp": 16,
-    "sta": 34
-   }
+    "armor": 446,
+    "critRating": 15,
+    "heal": 17,
+    "int": 15,
+    "sp": 17,
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "274203": {
    "name": "Premier Field Marshal's Scalemail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285049,18 +285230,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
+    "armor": 353,
     "critRating": 14,
     "heal": 16,
     "int": 14,
     "sp": 16,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "274204": {
    "name": "Premier Marshal's Scalemail Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285068,19 +285250,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "critRating": 14,
-    "heal": 16,
-    "int": 14,
-    "sp": 16,
-    "sta": 34
+    "armor": 390,
+    "critRating": 15,
+    "heal": 17,
+    "int": 15,
+    "sp": 17,
+    "sta": 35
    },
    "from": "hotfix"
   },
   "274205": {
    "name": "Premier Marshal's Scalemail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285088,18 +285270,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
+    "armor": 326,
     "heal": 14,
     "int": 12,
     "sp": 14,
-    "sta": 28
+    "sta": 29
    },
    "from": "hotfix"
   },
   "274206": {
    "name": "Premier Knight-Champion's Linkmail Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285107,18 +285289,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 286,
-    "heal": 31,
+    "armor": 298,
+    "heal": 32,
     "int": 14,
     "sp": 10,
-    "sta": 21
+    "sta": 22
    },
    "from": "hotfix"
   },
   "274207": {
    "name": "Premier Lieutenant Commander's Linkmail Gauntlets",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285126,18 +285308,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 260,
-    "heal": 26,
+    "armor": 271,
+    "heal": 27,
     "int": 10,
     "sp": 8,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "274208": {
    "name": "Premier Knight-Captain's Linkmail Waistband",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285145,18 +285328,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 234,
-    "heal": 22,
+    "armor": 244,
+    "heal": 23,
     "int": 12,
     "sp": 7,
     "spi": 11,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "274209": {
    "name": "Premier Knight-Captain's Linkmail Bracers",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285164,17 +285348,18 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 182,
-    "heal": 18,
+    "armor": 190,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "274210": {
    "name": "Premier Field Marshal's Linkmail Armor",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285182,18 +285367,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 416,
-    "critRating": 14,
-    "heal": 31,
-    "int": 14,
+    "armor": 446,
+    "critRating": 15,
+    "heal": 32,
+    "int": 15,
     "sp": 10,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "274211": {
    "name": "Premier Field Marshal's Linkmail Helm",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285201,18 +285387,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 338,
-    "heal": 33,
+    "armor": 353,
+    "heal": 34,
     "int": 11,
     "sp": 11,
     "spi": 10,
-    "sta": 37
-   }
+    "sta": 38
+   },
+   "from": "hotfix"
   },
   "274212": {
    "name": "Premier Marshal's Linkmail Leggings",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285220,19 +285407,19 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 364,
-    "critRating": 14,
-    "heal": 31,
-    "int": 14,
+    "armor": 390,
+    "critRating": 15,
+    "heal": 32,
+    "int": 15,
     "sp": 10,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "274213": {
    "name": "Premier Marshal's Linkmail Spaulders",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285240,12 +285427,12 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 312,
-    "heal": 22,
+    "armor": 326,
+    "heal": 23,
     "int": 13,
     "sp": 7,
     "spi": 9,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
@@ -285609,7 +285796,7 @@
   "274234": {
    "name": "Premier Legionnaire's Scaled Armguards",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285617,16 +285804,17 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 323,
+    "armor": 337,
     "int": 7,
-    "sta": 20,
+    "sta": 21,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "274235": {
    "name": "Premier Legionnaire's Scaled Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285634,16 +285822,17 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 415,
+    "armor": 433,
     "int": 10,
-    "sta": 26,
+    "sta": 27,
     "str": 17
-   }
+   },
+   "from": "hotfix"
   },
   "274236": {
    "name": "Premier Champion's Scaled Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285651,19 +285840,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 461,
+    "armor": 482,
     "critRating": 7,
     "heal": 7,
     "int": 7,
     "sp": 7,
-    "sta": 26,
+    "sta": 27,
     "str": 13
-   }
+   },
+   "from": "hotfix"
   },
   "274237": {
    "name": "Premier Centurion's Scaled Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285671,11 +285861,11 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 507,
+    "armor": 530,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -285683,7 +285873,7 @@
   "274238": {
    "name": "Premier Warlord's Scaled Chestplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285691,17 +285881,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
-    "critRating": 14,
-    "int": 12,
-    "sta": 34,
-    "str": 15
-   }
+    "armor": 792,
+    "critRating": 15,
+    "int": 13,
+    "sta": 35,
+    "str": 16
+   },
+   "from": "hotfix"
   },
   "274239": {
    "name": "Premier Warlord's Scaled Faceguard",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285709,19 +285900,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 599,
+    "armor": 626,
     "critRating": 14,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 34,
+    "sta": 35,
     "str": 12
-   }
+   },
+   "from": "hotfix"
   },
   "274240": {
    "name": "Premier General's Scaled Legplates",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285729,19 +285921,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 646,
-    "critRating": 14,
-    "heal": 14,
-    "sp": 14,
-    "sta": 34,
-    "str": 15
+    "armor": 693,
+    "critRating": 15,
+    "heal": 15,
+    "sp": 15,
+    "sta": 35,
+    "str": 16
    },
    "from": "hotfix"
   },
   "274241": {
    "name": "Premier General's Scaled Pauldrons",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285749,11 +285941,11 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 553,
+    "armor": 578,
     "heal": 14,
     "int": 8,
     "sp": 14,
-    "sta": 26,
+    "sta": 27,
     "str": 12
    },
    "from": "hotfix"
@@ -285838,7 +286030,7 @@
   "274248": {
    "name": "Premier Legionnaire's Lamellar Armguards",
    "inv": 9,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285846,17 +286038,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 323,
-    "heal": 18,
+    "armor": 337,
+    "heal": 19,
     "int": 12,
     "sp": 6,
-    "sta": 20
-   }
+    "sta": 21
+   },
+   "from": "hotfix"
   },
   "274249": {
    "name": "Premier Legionnaire's Lamellar Belt",
    "inv": 6,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285864,18 +286057,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 415,
-    "heal": 24,
+    "armor": 433,
+    "heal": 25,
     "int": 11,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
-   }
+    "sta": 27
+   },
+   "from": "hotfix"
   },
   "274250": {
    "name": "Premier Champion's Lamellar Gloves",
    "inv": 10,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285883,17 +286077,18 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 461,
-    "heal": 26,
+    "armor": 482,
+    "heal": 27,
     "int": 12,
     "sp": 8,
-    "sta": 28
-   }
+    "sta": 29
+   },
+   "from": "hotfix"
   },
   "274251": {
    "name": "Premier Centurion's Lamellar Boots",
    "inv": 8,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285901,19 +286096,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 507,
-    "heal": 26,
+    "armor": 530,
+    "heal": 27,
     "int": 11,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
   "274252": {
    "name": "Premier Warlord's Lamellar Chestplate",
    "inv": 5,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285921,19 +286116,20 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 738,
+    "armor": 792,
     "critRating": 7,
-    "heal": 33,
-    "int": 13,
+    "heal": 34,
+    "int": 14,
     "mp5": 5,
     "sp": 11,
-    "sta": 33
-   }
+    "sta": 34
+   },
+   "from": "hotfix"
   },
   "274253": {
    "name": "Premier Warlord's Lamellar Faceguard",
    "inv": 1,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285941,18 +286137,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 599,
-    "heal": 29,
+    "armor": 626,
+    "heal": 30,
     "int": 15,
     "mp5": 5,
     "sp": 10,
-    "sta": 34
-   }
+    "sta": 35
+   },
+   "from": "hotfix"
   },
   "274254": {
    "name": "Premier General's Lamellar Legplates",
    "inv": 7,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285960,19 +286157,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 646,
+    "armor": 693,
     "critRating": 7,
-    "heal": 33,
-    "int": 18,
+    "heal": 34,
+    "int": 19,
     "sp": 11,
-    "sta": 34
+    "sta": 35
    },
    "from": "hotfix"
   },
   "274255": {
    "name": "Premier General's Lamellar Pauldrons",
    "inv": 3,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -285980,12 +286177,12 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 553,
-    "heal": 24,
+    "armor": 578,
+    "heal": 25,
     "int": 12,
     "mp5": 4,
     "sp": 8,
-    "sta": 26
+    "sta": 27
    },
    "from": "hotfix"
   },
@@ -290396,7 +290593,7 @@
   "275981": {
    "name": "Warden's Signet of Ferocity",
    "inv": 11,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -290407,9 +290604,9 @@
    ],
    "bind": "pickup",
    "stats": {
-    "ap": 34,
+    "ap": 35,
     "hitRating": 10,
-    "sta": 14
+    "sta": 15
    },
    "from": "hotfix",
    "unique_group": 710
@@ -290417,7 +290614,7 @@
   "275982": {
    "name": "Warden's Signet of Brilliance",
    "inv": 11,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -290429,9 +290626,9 @@
    "bind": "pickup",
    "stats": {
     "critRating": 14,
-    "heal": 17,
-    "sp": 17,
-    "sta": 12
+    "heal": 18,
+    "sp": 18,
+    "sta": 13
    },
    "from": "hotfix",
    "unique_group": 710
@@ -290439,7 +290636,7 @@
   "275983": {
    "name": "Warden's Signet of Resolve",
    "inv": 11,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -290450,9 +290647,9 @@
    ],
    "bind": "pickup",
    "stats": {
-    "heal": 37,
-    "sp": 12,
-    "spi": 14,
+    "heal": 39,
+    "sp": 13,
+    "spi": 15,
     "sta": 10
    },
    "from": "hotfix",
@@ -290461,7 +290658,7 @@
   "275984": {
    "name": "Warden's Signet of Vigilance",
    "inv": 11,
-   "ilvl": 65,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -290474,7 +290671,7 @@
    "stats": {
     "defense": 8,
     "expertise": 10,
-    "sta": 18
+    "sta": 19
    },
    "from": "hotfix",
    "unique_group": 710
@@ -291827,6 +292024,28 @@
    "stats": {
     "dps": 0.75
    }
+  },
+  "276786": {
+   "name": "Quel'Shalla, the Perfect Darkness",
+   "inv": 13,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2500,
+   "dmg": [
+    90,
+    168
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 20,
+    "critRating": 14,
+    "dps": 51.6,
+    "sta": -11
+   },
+   "from": "hotfix"
   },
   "276877": {
    "name": "Brewmancer Nightcap",
@@ -295127,25 +295346,7 @@
   "278157": {
    "name": "Premier Grand Marshal's Tome of Restoration",
    "inv": 23,
-   "ilvl": 65,
-   "req": 60,
-   "quality": 4,
-   "class": 4,
-   "subclass": 0,
-   "bind": "pickup",
-   "stats": {
-    "heal": 28,
-    "int": 13,
-    "sp": 9,
-    "spi": 13,
-    "sta": 13
-   },
-   "from": "hotfix"
-  },
-  "278158": {
-   "name": "Premier Grand Marshal's Tome of Power",
-   "inv": 23,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -295153,9 +295354,27 @@
    "bind": "pickup",
    "stats": {
     "heal": 18,
-    "int": 14,
-    "sp": 18,
-    "sta": 15
+    "int": 12,
+    "sp": 6,
+    "spi": 12,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
+  "278158": {
+   "name": "Premier Grand Marshal's Tome of Power",
+   "inv": 23,
+   "ilvl": 68,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 15,
+    "int": 12,
+    "sp": 15,
+    "sta": 19
    },
    "from": "hotfix"
   },
@@ -298010,38 +298229,40 @@
   "278468": {
    "name": "Premier Grand Marshal's Barricade",
    "inv": 14,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
    "subclass": 6,
    "bind": "pickup",
    "stats": {
-    "armor": 2468,
+    "armor": 2575,
     "heal": 18,
-    "int": 9,
+    "int": 12,
     "sp": 6,
-    "sta": 21,
-    "blockValue": 44
-   }
+    "sta": 19,
+    "blockValue": 47
+   },
+   "from": "hotfix"
   },
   "278469": {
    "name": "Premier High Warlord's Barricade",
    "inv": 14,
-   "ilvl": 65,
+   "ilvl": 68,
    "req": 60,
    "quality": 4,
    "class": 4,
    "subclass": 6,
    "bind": "pickup",
    "stats": {
-    "armor": 2468,
+    "armor": 2575,
     "heal": 18,
-    "int": 9,
+    "int": 12,
     "sp": 6,
-    "sta": 21,
-    "blockValue": 44
-   }
+    "sta": 19,
+    "blockValue": 47
+   },
+   "from": "hotfix"
   },
   "278473": {
    "name": "Sky-Shorn Bracers",
@@ -299004,6 +299225,25 @@
    },
    "from": "hotfix"
   },
+  "278556": {
+   "name": "Sayaadstep Sandals",
+   "inv": 8,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 74,
+    "heal": 37,
+    "int": 25,
+    "sp": 13,
+    "spi": 11,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
   "278567": {
    "name": "Stromgarde Hood",
    "inv": 1,
@@ -299052,6 +299292,26 @@
     "hitRating": 21,
     "int": 10,
     "sp": 26
+   },
+   "from": "hotfix"
+  },
+  "278608": {
+   "name": "Demonhide Harness",
+   "inv": 5,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 215,
+    "critRating": 14,
+    "heal": 44,
+    "int": 13,
+    "sp": 15,
+    "spi": 20,
+    "sta": 23
    },
    "from": "hotfix"
   },
@@ -299132,6 +299392,23 @@
     "int": 13,
     "sta": 14,
     "str": 13
+   },
+   "from": "hotfix"
+  },
+  "278655": {
+   "name": "Felclaw Gauntlets",
+   "inv": 10,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 22,
+    "armor": 286,
+    "int": 14,
+    "sta": 15
    },
    "from": "hotfix"
   },
@@ -299324,6 +299601,25 @@
    },
    "table_dps": 67.12121212121212
   },
+  "278665": {
+   "name": "Riftbite",
+   "inv": 13,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 0,
+   "speed": 1800,
+   "dmg": [
+    65,
+    121
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 51.666666666666664
+   },
+   "from": "hotfix"
+  },
   "278666": {
    "name": "Crystalstring Hornbow",
    "inv": 15,
@@ -299421,6 +299717,97 @@
    },
    "from": "hotfix"
   },
+  "278670": {
+   "name": "Edge of Obsession",
+   "inv": 13,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 15,
+   "speed": 1800,
+   "dmg": [
+    65,
+    121
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "dps": 51.666666666666664,
+    "sta": 6
+   },
+   "from": "hotfix"
+  },
+  "278671": {
+   "name": "Parallax",
+   "inv": 17,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 10,
+   "speed": 3200,
+   "dmg": [
+    127,
+    192
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 49.84375,
+    "haste": 20,
+    "heal": 98,
+    "int": 25,
+    "mp5": 4,
+    "sp": 98,
+    "sta": 27
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 98,
+    "sp": 98
+   },
+   "table_dps": 67.03125
+  },
+  "278678": {
+   "name": "Drazhuul, Harvester of Empires",
+   "inv": 17,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 6,
+   "speed": 3800,
+   "dmg": [
+    204,
+    306
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 67.10526315789474,
+    "hitRating": 16,
+    "sta": 16,
+    "str": 25
+   },
+   "from": "hotfix"
+  },
+  "278913": {
+   "name": "Umbrinoth's Heart",
+   "inv": 2,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 40,
+    "int": 10,
+    "sp": 13,
+    "spi": 11,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
   "278914": {
    "name": "Crystalheart Skullcap",
    "inv": 1,
@@ -299436,6 +299823,61 @@
     "int": 24,
     "sp": 18,
     "spi": 23
+   },
+   "from": "hotfix"
+  },
+  "278915": {
+   "name": "Pauldrons of Shattered Summits",
+   "inv": 3,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 610,
+    "critRating": 21,
+    "hitRating": 11,
+    "str": 23
+   },
+   "from": "hotfix"
+  },
+  "278916": {
+   "name": "Waistguard of Hidden Splendor",
+   "inv": 6,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 445,
+    "critRating": 28,
+    "heal": 29,
+    "int": 9,
+    "sp": 10,
+    "sta": 7
+   },
+   "from": "hotfix"
+  },
+  "278917": {
+   "name": "Drape of the Black March",
+   "inv": 16,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 55,
+    "critRating": 21,
+    "heal": 26,
+    "int": 6,
+    "sp": 9,
+    "sta": 8
    },
    "from": "hotfix"
   },
@@ -299506,6 +299948,98 @@
     "int": 10,
     "sp": 19,
     "str": 11
+   },
+   "from": "hotfix"
+  },
+  "278922": {
+   "name": "Legion Commander Mantle",
+   "inv": 3,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 83,
+    "heal": 48,
+    "int": 19,
+    "sp": 16,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278923": {
+   "name": "Grips of Tortured Worlds",
+   "inv": 10,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 69,
+    "critRating": 21,
+    "heal": 33,
+    "int": 23,
+    "sp": 11,
+    "spi": -15,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278924": {
+   "name": "Mooncrusher Handguards",
+   "inv": 10,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 194,
+    "defense": 8,
+    "expertise": 11,
+    "sta": 22,
+    "str": 17
+   },
+   "from": "hotfix"
+  },
+  "278925": {
+   "name": "Skullforged Pauldrons",
+   "inv": 3,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 22,
+    "armor": 344,
+    "int": 20,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278926": {
+   "name": "Fallen World Girdle",
+   "inv": 6,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 458,
+    "blockValue": 23,
+    "defense": 9,
+    "heal": 9,
+    "sp": 9,
+    "sta": 22
    },
    "from": "hotfix"
   },
@@ -299687,6 +300221,23 @@
    },
    "from": "hotfix"
   },
+  "278937": {
+   "name": "Flickerstep Treads",
+   "inv": 8,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 307,
+    "int": 18,
+    "sta": 14,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
   "278938": {
    "name": "Venomclasp Gauntlets",
    "inv": 10,
@@ -299720,6 +300271,43 @@
    },
    "from": "hotfix"
   },
+  "278940": {
+   "name": "Circlet of Preserved Moments",
+   "inv": 1,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 87,
+    "heal": 86,
+    "int": 26,
+    "sp": 29
+   },
+   "from": "hotfix"
+  },
+  "278941": {
+   "name": "Songwood Grasps",
+   "inv": 10,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 131,
+    "haste": 10,
+    "heal": 19,
+    "hitRating": 19,
+    "int": 12,
+    "sp": 19,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
   "278942": {
    "name": "Gravesilk Mantle",
    "inv": 3,
@@ -299739,6 +300327,57 @@
    },
    "from": "hotfix"
   },
+  "278943": {
+   "name": "Bracers of Elsewhere",
+   "inv": 9,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 195,
+    "heal": 15,
+    "int": 8,
+    "sp": 15,
+    "spellPen": 5,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278944": {
+   "name": "Waistguard of the Inexorable",
+   "inv": 6,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 458,
+    "sta": 17,
+    "str": 19
+   },
+   "from": "hotfix"
+  },
+  "278945": {
+   "name": "The Uncertain Circle",
+   "inv": 11,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 20,
+    "expertise": 9,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
   "278947": {
    "name": "Hands of the Ancestors",
    "inv": 10,
@@ -299754,6 +300393,63 @@
     "int": 16,
     "sp": 18,
     "spi": 16
+   },
+   "from": "hotfix"
+  },
+  "278951": {
+   "name": "Darklash Girdle",
+   "inv": 6,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 22,
+    "armor": 258,
+    "critRating": 14,
+    "int": 15,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278956": {
+   "name": "Doomseer Breastplate",
+   "inv": 5,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 814,
+    "critRating": 14,
+    "heal": 59,
+    "sp": 20,
+    "spi": 29,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278957": {
+   "name": "Buriza-Do Kyanon",
+   "inv": 26,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 18,
+   "speed": 3100,
+   "dmg": [
+    99,
+    150
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 8,
+    "dps": 40.16129032258064
    },
    "from": "hotfix"
   },
@@ -299857,6 +300553,413 @@
    "bind": "pickup",
    "stats": {},
    "from": "hotfix"
+  },
+  "278964": {
+   "name": "Darlissa's Embrace",
+   "inv": 20,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 107,
+    "heal": 30,
+    "sp": 30,
+    "spellPen": 6,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "278965": {
+   "name": "Lover's Guile",
+   "inv": 6,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 21,
+    "armor": 118,
+    "hitRating": 12,
+    "sta": 16,
+    "str": 12
+   },
+   "from": "hotfix"
+  },
+  "278966": {
+   "name": "Footpads of Secret Trysts",
+   "inv": 8,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 144,
+    "critRating": 14,
+    "heal": 19,
+    "int": 10,
+    "sp": 19,
+    "spi": 20,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278967": {
+   "name": "Kilt of Eternal Devotion",
+   "inv": 7,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 390,
+    "critRating": 14,
+    "heal": 44,
+    "int": 27,
+    "sp": 15,
+    "spi": 12,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278968": {
+   "name": "Mantle of Desire",
+   "inv": 3,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 594,
+    "haste": 10,
+    "heal": 14,
+    "int": 12,
+    "sp": 14,
+    "str": 29
+   },
+   "from": "hotfix"
+  },
+  "278969": {
+   "name": "Idol of Primal Attraction",
+   "inv": 28,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 8,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278970": {
+   "name": "Legwraps of Gathering Flame",
+   "inv": 7,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 97,
+    "critRating": 14,
+    "heal": 44,
+    "int": 17,
+    "sp": 15,
+    "sta": 25
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 44,
+    "sp": 15
+   }
+  },
+  "278971": {
+   "name": "Gloves of Distant Self",
+   "inv": 10,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 67,
+    "critRating": 21,
+    "heal": 25,
+    "int": 16,
+    "sp": 25
+   },
+   "from": "hotfix"
+  },
+  "278972": {
+   "name": "Hood of Fractured Halls",
+   "inv": 1,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 20,
+    "armor": 175,
+    "hitRating": 17,
+    "int": 11,
+    "sta": 17,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
+  "278973": {
+   "name": "Warhide Vest",
+   "inv": 5,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 29,
+    "armor": 458,
+    "int": 22,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278974": {
+   "name": "Dreadbound Sabatons",
+   "inv": 8,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 559,
+    "defense": 7,
+    "heal": 34,
+    "sp": 34,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278975": {
+   "name": "Inverted Stopwatch",
+   "inv": 12,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "haste": 15
+   },
+   "from": "hotfix"
+  },
+  "278976": {
+   "name": "Footpads of Final Judgment",
+   "inv": 8,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 76,
+    "heal": 21,
+    "int": 19,
+    "sp": 21,
+    "sta": 8
+   },
+   "from": "hotfix"
+  },
+  "278977": {
+   "name": "Nightwarden Bindings",
+   "inv": 9,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 19,
+    "armor": 94,
+    "hitRating": 15,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278978": {
+   "name": "Bracers of Unending Watch",
+   "inv": 9,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 201,
+    "haste": 13,
+    "heal": 29,
+    "int": 10,
+    "sp": 10,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
+  "278979": {
+   "name": "Warden's Resolve",
+   "inv": 5,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 814,
+    "blockValue": 30,
+    "defense": 10,
+    "sta": 29,
+    "str": 20
+   },
+   "from": "hotfix"
+  },
+  "278980": {
+   "name": "Hunter's Trophy",
+   "inv": 2,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "hitRating": 16,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278981": {
+   "name": "Signet of Darkhallow",
+   "inv": 11,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 16,
+    "hitRating": 12,
+    "int": 9,
+    "sp": 16,
+    "spellPen": 3,
+    "sta": 9
+   },
+   "from": "hotfix"
+  },
+  "278985": {
+   "name": "Felbrand",
+   "inv": 21,
+   "ilvl": 70,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2400,
+   "dmg": [
+    57,
+    107
+   ],
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "dps": 34.16666666666667,
+    "haste": 18,
+    "heal": 184,
+    "sp": 61,
+    "spi": -10
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 184,
+    "sp": 61
+   },
+   "table_dps": 51.458333333333336
+  },
+  "278986": {
+   "name": "Defiance Waistcord",
+   "inv": 6,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 62,
+    "critRating": 14,
+    "heal": 33,
+    "int": 12,
+    "sp": 11,
+    "spi": 19,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278988": {
+   "name": "Legionmaster's Handgrips",
+   "inv": 10,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 286,
+    "critRating": 14,
+    "heal": 23,
+    "hitRating": 12,
+    "sp": 23,
+    "spellPen": 4,
+    "sta": 12
+   },
+   "from": "hotfix"
+  },
+  "278990": {
+   "name": "Left Tusk of Umbrinoth",
+   "inv": 12,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "hitRating": 11
+   },
+   "from": "hotfix",
+   "unique_group": 713
   },
   "278991": {
    "name": "Ancient Verdict",
@@ -300959,6 +302062,57 @@
     "sp": 9,
     "sta": 18,
     "str": 26
+   },
+   "from": "hotfix"
+  },
+  "279498": {
+   "name": "Locket of Forbidden Love",
+   "inv": 2,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "critRating": 21,
+    "expertise": 10,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "279499": {
+   "name": "Paradox Band",
+   "inv": 11,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "spArcane": 37,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "279503": {
+   "name": "Talons of the Iron Raven",
+   "inv": 10,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "armor": 139,
+    "defense": 7,
+    "expertise": 20,
+    "sta": 12,
+    "str": 20
    },
    "from": "hotfix"
   },
@@ -303689,6 +304843,22 @@
    },
    "from": "hotfix"
   },
+  "280212": {
+   "name": "Band of Fallen Ambition",
+   "inv": 11,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "hitRating": 16,
+    "str": 16
+   },
+   "from": "hotfix"
+  },
   "280213": {
    "name": "Darkened Apotheosis Signet",
    "inv": 11,
@@ -303920,7 +305090,7 @@
   "280450": {
    "name": "Manaflare Robes",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 72,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -303928,13 +305098,13 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "critRating": 14,
-    "heal": 20,
-    "hitRating": 11,
-    "int": 15,
-    "sp": 20,
-    "sta": 21
+    "armor": 110,
+    "critRating": 15,
+    "heal": 21,
+    "hitRating": 12,
+    "int": 16,
+    "sp": 21,
+    "sta": 23
    },
    "from": "hotfix"
   },
@@ -304023,7 +305193,7 @@
   "280455": {
    "name": "Manaflare Crown",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304031,12 +305201,12 @@
    "allow": 128,
    "bind": "pickup",
    "stats": {
-    "armor": 85,
-    "critRating": 14,
-    "heal": 27,
-    "int": 21,
-    "sp": 27,
-    "sta": 18
+    "armor": 87,
+    "critRating": 15,
+    "heal": 28,
+    "int": 22,
+    "sp": 28,
+    "sta": 19
    },
    "from": "hotfix"
   },
@@ -304056,6 +305226,21 @@
     "str": 15
    },
    "from": "hotfix"
+  },
+  "280573": {
+   "name": "Right Tusk of Umbrinoth",
+   "inv": 12,
+   "ilvl": 72,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "expertise": 11
+   },
+   "from": "hotfix",
+   "unique_group": 713
   },
   "280604": {
    "name": "Rage of the Storm",
@@ -304252,7 +305437,7 @@
   "280877": {
    "name": "Grimstitch Mask",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304261,8 +305446,8 @@
    "bind": "pickup",
    "stats": {
     "agi": 21,
-    "armor": 167,
-    "hitRating": 16,
+    "armor": 171,
+    "hitRating": 17,
     "sta": 22,
     "str": 18
    },
@@ -304329,7 +305514,7 @@
   "280883": {
    "name": "Demonheart Robes",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 72,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304337,12 +305522,12 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "heal": 20,
-    "hitRating": 20,
-    "int": 16,
-    "sp": 20,
-    "sta": 21
+    "armor": 110,
+    "heal": 21,
+    "hitRating": 21,
+    "int": 17,
+    "sp": 21,
+    "sta": 23
    },
    "from": "hotfix"
   },
@@ -304370,7 +305555,7 @@
   "280887": {
    "name": "Demonheart Skullcap",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304378,11 +305563,11 @@
    "allow": 256,
    "bind": "pickup",
    "stats": {
-    "armor": 85,
-    "heal": 21,
+    "armor": 87,
+    "heal": 22,
     "hitRating": 11,
     "int": 18,
-    "sp": 21,
+    "sp": 22,
     "spellPen": 4,
     "sta": 21
    },
@@ -304527,7 +305712,7 @@
   "280898": {
    "name": "Wildstalker's Helm",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304535,11 +305720,11 @@
    "allow": 4,
    "bind": "pickup",
    "stats": {
-    "agi": 21,
-    "armor": 353,
-    "critRating": 14,
-    "int": 19,
-    "sta": 20
+    "agi": 22,
+    "armor": 362,
+    "critRating": 15,
+    "int": 20,
+    "sta": 21
    },
    "from": "hotfix"
   },
@@ -304640,7 +305825,7 @@
   "280904": {
    "name": "Helm of Glory",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304648,10 +305833,10 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 626,
-    "critRating": 14,
+    "armor": 643,
+    "critRating": 15,
     "haste": 10,
-    "sta": 20,
+    "sta": 21,
     "str": 30
    },
    "from": "hotfix"
@@ -304755,7 +305940,7 @@
   "280910": {
    "name": "Greathelm of Glory",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304763,18 +305948,18 @@
    "allow": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 626,
+    "armor": 643,
     "defense": 11,
-    "expertise": 12,
+    "expertise": 13,
     "sta": 32,
-    "str": 16
+    "str": 17
    },
    "from": "hotfix"
   },
   "280912": {
    "name": "Robes of Conviction",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 72,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304782,13 +305967,13 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "critRating": 14,
-    "heal": 37,
-    "int": 15,
-    "sp": 12,
-    "spi": 15,
-    "sta": 20
+    "armor": 110,
+    "critRating": 15,
+    "heal": 39,
+    "int": 16,
+    "sp": 13,
+    "spi": 16,
+    "sta": 22
    },
    "from": "hotfix"
   },
@@ -304875,7 +306060,7 @@
   "280918": {
    "name": "Halo of Conviction",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304883,11 +306068,11 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 85,
-    "heal": 40,
+    "armor": 87,
+    "heal": 41,
     "int": 21,
-    "sp": 13,
-    "spi": 14,
+    "sp": 14,
+    "spi": 15,
     "sta": 22
    },
    "from": "hotfix"
@@ -304895,7 +306080,7 @@
   "280919": {
    "name": "Garb of Conviction",
    "inv": 20,
-   "ilvl": 65,
+   "ilvl": 72,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -304903,12 +306088,12 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 100,
-    "heal": 23,
-    "hitRating": 17,
-    "int": 16,
-    "sp": 23,
-    "sta": 21
+    "armor": 110,
+    "heal": 24,
+    "hitRating": 19,
+    "int": 17,
+    "sp": 24,
+    "sta": 23
    },
    "from": "hotfix"
   },
@@ -304997,7 +306182,7 @@
   "280924": {
    "name": "Crown of Conviction",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305005,11 +306190,11 @@
    "allow": 16,
    "bind": "pickup",
    "stats": {
-    "armor": 85,
-    "heal": 27,
-    "hitRating": 12,
-    "int": 17,
-    "sp": 27,
+    "armor": 87,
+    "heal": 28,
+    "hitRating": 13,
+    "int": 18,
+    "sp": 28,
     "sta": 21
    },
    "from": "hotfix"
@@ -305122,7 +306307,7 @@
   "280930": {
    "name": "Justice Crown",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305130,12 +306315,12 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 626,
-    "heal": 19,
-    "int": 20,
-    "sp": 19,
-    "sta": 17,
-    "str": 21
+    "armor": 643,
+    "heal": 20,
+    "int": 21,
+    "sp": 20,
+    "sta": 18,
+    "str": 22
    },
    "from": "hotfix"
   },
@@ -305244,7 +306429,7 @@
   "280936": {
    "name": "Justice Headpiece",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305252,19 +306437,19 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 626,
-    "heal": 40,
+    "armor": 643,
+    "heal": 41,
     "int": 21,
-    "sp": 13,
-    "spi": 14,
-    "sta": 21
+    "sp": 14,
+    "spi": 15,
+    "sta": 22
    },
    "from": "hotfix"
   },
   "280937": {
    "name": "Justice Greathelm",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305272,12 +306457,12 @@
    "allow": 2,
    "bind": "pickup",
    "stats": {
-    "armor": 626,
+    "armor": 643,
     "blockRating": 10,
     "defense": 7,
-    "heal": 20,
-    "int": 20,
-    "sp": 20,
+    "heal": 21,
+    "int": 21,
+    "sp": 21,
     "sta": 28
    },
    "from": "hotfix"
@@ -305489,7 +306674,7 @@
   "280951": {
    "name": "Spiritcaller Helmet",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305497,12 +306682,12 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 353,
-    "heal": 33,
+    "armor": 362,
+    "heal": 34,
     "int": 18,
     "mp5": 5,
     "sp": 11,
-    "spi": 16,
+    "spi": 17,
     "sta": 21
    },
    "from": "hotfix"
@@ -305615,7 +306800,7 @@
   "280957": {
    "name": "Spiritcaller Crown",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305623,11 +306808,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 353,
+    "armor": 362,
     "expertise": 8,
-    "heal": 20,
-    "int": 12,
-    "sp": 20,
+    "heal": 21,
+    "int": 13,
+    "sp": 21,
     "sta": 22,
     "str": 21
    },
@@ -305736,7 +306921,7 @@
   "280963": {
    "name": "Spiritcaller Headdress",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305744,11 +306929,11 @@
    "allow": 64,
    "bind": "pickup",
    "stats": {
-    "armor": 353,
-    "heal": 23,
+    "armor": 362,
+    "heal": 24,
     "hitRating": 10,
-    "int": 12,
-    "sp": 23,
+    "int": 13,
+    "sp": 24,
     "spellPen": 5,
     "sta": 22
    },
@@ -305858,7 +307043,7 @@
   "280977": {
    "name": "Grovekeeper Cover",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305866,12 +307051,12 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 167,
-    "heal": 33,
+    "armor": 171,
+    "heal": 34,
     "int": 18,
     "mp5": 5,
     "sp": 11,
-    "spi": 16,
+    "spi": 17,
     "sta": 21
    },
    "from": "hotfix"
@@ -305879,7 +307064,7 @@
   "280986": {
    "name": "Grovekeeper Headdress",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -305887,11 +307072,11 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 167,
+    "armor": 171,
     "defense": 11,
-    "dodgeRating": 12,
+    "dodgeRating": 13,
     "sta": 25,
-    "str": 18
+    "str": 19
    },
    "from": "hotfix"
   },
@@ -305993,7 +307178,7 @@
   "280992": {
    "name": "Grovekeeper Antlers",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -306001,11 +307186,11 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "agi": 14,
-    "armor": 167,
-    "int": 19,
-    "sta": 20,
-    "str": 21
+    "agi": 15,
+    "armor": 171,
+    "int": 20,
+    "sta": 21,
+    "str": 22
    },
    "from": "hotfix"
   },
@@ -306107,7 +307292,7 @@
   "280998": {
    "name": "Grovekeeper Cowl",
    "inv": 1,
-   "ilvl": 68,
+   "ilvl": 70,
    "req": 60,
    "quality": 4,
    "class": 4,
@@ -306115,13 +307300,13 @@
    "allow": 1024,
    "bind": "pickup",
    "stats": {
-    "armor": 167,
-    "heal": 18,
+    "armor": 171,
+    "heal": 19,
     "hitRating": 10,
     "int": 21,
-    "sp": 18,
-    "spi": 13,
-    "sta": 23
+    "sp": 19,
+    "spi": 14,
+    "sta": 24
    },
    "from": "hotfix"
   },
