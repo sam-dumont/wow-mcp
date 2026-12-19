@@ -343,12 +343,13 @@ def _main(ctx: C.Ctx, args: dict) -> prealt.Main | None:
             money = opt_num((last or [{}])[0].get("money_copper"))
             if money is not None:
                 break
-    profs = [{"name": p.get("name"), "rank": p.get("rank")} for p in gearsheets.sheet(s).get("professions") or []
-             if p.get("name")] if s else []
+    sheet = gearsheets.sheet(s) if s else None
+    profs = [{"name": p.get("name"), "rank": p.get("rank")} for p in (sheet or {}).get("professions") or []
+             if p.get("name")]
     lv = who.get("level")
     return prealt.Main(char, classguide.token(who.get("class")), who.get("race"), who.get("faction"),
                        int(lv) if lv else None, int(money) if money is not None else None,
-                       gearsheets.newest_bags(gearsheets.held_rows(read, C.cf(char))), profs)
+                       gearsheets.newest_bags(gearsheets.held_rows(read, C.cf(char))), profs, sheet)
 
 
 def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
@@ -388,8 +389,11 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
                "unknown": {k: A.UNKNOWN[k] for k in ("pace_own", "hours_per_day", "deaths", "reputations")},
                "say": prealt.SAY}
         note = T._size({T.KB_TEXT_FIELD: T.KB_TEXT_NOTE})
+        made = (body.get("bags") or {}).get("craft_on_main")
+        made = made if isinstance(made, list) else []
         whole = KEEP_WHOLE + tuple(f"race.by_race[{i}].racials" for i in range(len(
-            (body.get("race") or {}).get("by_race") or [])))
+            (body.get("race") or {}).get("by_race") or []))) + tuple(
+            f"bags.craft_on_main[{i}].craft.mats" for i in range(len(made)))
         return T.fit(out, T.KB_CHARS - note, before_last=whole)
 
     return R._cached(ctx, key, build, ttl=PREALT_TTL)
@@ -399,8 +403,9 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
 # to send and the training gold are the plan itself; the rules' oldest days go before them.
 KEEP_WHOLE = ("levelling.talent_order", "route.by_bracket", "send.gear", "send.mats", "send.bags",
               "gold.training.by_bracket", "gold.riding.tiers", "gold.when", "gear.by_bracket", "race.by_race",
-              "race.can_make",
-              "rules_in_force.rules")
+              "race.can_make", "professions.planned", "professions.class_meta_pair", "professions.chosen.pick",
+              "professions.chosen.runner_up", "professions.chosen.meta_pair_duplicates_main", "bags.four_by_size",
+              "bags.craft_on_main", "rules_in_force.rules")
 # Kept until an upload (reads._cached drops it on the store's next write generation) or this long: the house's
 # prices and the KB move on their own.
 PREALT_TTL = 3600
