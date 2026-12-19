@@ -252,3 +252,35 @@ def bosses_xp(name: str, level: int, rule: dict | None = None) -> float:
     _, e = entry(name)
     boss = _boss_column(e)
     return sum(per_kill(level, m[2], m[3], True, rule) for m in e.get("mobs") or [] if m[boss])
+
+
+def at_level(name: str, level: int, rule: dict | None = None) -> dict | None:
+    """Which of a dungeon's creatures still pay kill XP at `level`: their
+    levels (the kill model's roster, the wing's own for a wing), the highest
+    level that is gray (0 XP, Classic's kill formula) and how many are under
+    it. None for a dungeon without a roster or without the rule."""
+    rule = rule or G.kill_rule()
+    hit = entry(name)
+    if not hit or not rule:
+        return None
+    _, e = hit
+    w = _wing(name, e)
+    mobs = (e["wings"][w]["mobs"] if w else
+            e.get("mobs") or [m for v in (e.get("wings") or {}).values() for m in v.get("mobs") or []])
+    if not mobs:
+        return None
+    lo, hi = min(m[2] for m in mobs), max(m[3] for m in mobs)
+    capped = level >= G.MAX_LEVEL
+    g = level if capped else G.grey(level, rule)
+    gray = sum(1 for m in mobs if m[3] <= g)
+    state = "all" if gray == len(mobs) else "none" if not gray else "some"
+    classic = e.get("source") == "cmangos"
+    words = {"all": "every creature is gray: 0 kill XP", "none": "none is gray",
+             "some": f"{gray} of {len(mobs)} kinds are gray (0 XP)"}[state]
+    return {"level": level, "creature_levels": [lo, hi], "gray_up_to": g, "gray": state,
+            "creature_kinds": len(mobs), "gray_kinds": gray,
+            "levels_from": ("Classic spawn data (cMaNGOS): a Classic fallback, Forever's can differ" if classic
+                            else "Forever data"),
+            "rule": ("the level cap: no kill XP" if capped else
+                     "Classic's kill formula (the KB's xp.kill_formula): a creature at gray_up_to or under pays 0"),
+            "text": f"creatures {lo}-{hi}; at {level} gray is {g} and under: {words}"}

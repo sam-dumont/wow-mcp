@@ -188,13 +188,14 @@ TOOLS: tuple[Tool, ...] = (
          "now (time, XP, share of the level, XP/h against the recent XP rate, quests to "
          "pick up, kill XP), gear per clear; for ones it "
          "did, looping it (gold/h, runs for the mount). `sort` gear ranks by the gear it holds for the "
-         "character; `dungeon` keeps one, with all its loot.",
+         "character; `dungeon` answers for that one at any level, out of range included: all its loot by boss, "
+         "its quests' rewards, the gray creatures and kill XP left at the character's level, gold from its runs.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20), "offset": OFFSET,
                  "options": {"type": "boolean",
                              "description": "The dungeons worth running now, ranked, instead of past runs."},
                  "dungeon": {"type": "string",
-                             "description": "With options: only this dungeon (part of its name), with all its "
-                                            "items and quest rewards."},
+                             "description": "With options: only this dungeon (part of its name), at any level, "
+                                            "with all its items and quest rewards."},
                  "sort": {"type": "string", "enum": ["rank", "gear"],
                           "description": "With options: rank (the planner's order, default) or gear (the most "
                                          "expected gear per clear for the character first)."}}),

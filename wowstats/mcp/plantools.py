@@ -672,6 +672,27 @@ def _dungeon_links(name: str | None) -> dict:
 
 
 DUNGEON_SORTS = ("rank", "gear")
+# The parts only a dungeon asked by name carries (estimate.dungeons' `named`), said only then.
+NAMED_NOTE = (
+    "A dungeon named in `dungeon` is answered at any level, out of range included, with five more parts. "
+    "at_your_level: its creatures' levels, the highest level that is gray (0 XP) at the character's level, how "
+    "many kinds are gray and the kill XP a run still gives (say 0 XP when gray is 'all'); levels_from says when "
+    "the levels are a Classic fallback. bosses: each boss's level, whether it is gray, its drops ForeverDB lists "
+    "(`drops`, the upgrades among them in top_items: upgrades_in_top_items); `summon` is what calls it when the "
+    "data has it, `spawn` marks one the game spawns by script, whose trigger the data doesn't hold (kb_search the "
+    "boss). boss_loot: those other drops, the likeliest first, with the boss and the chance (seen in Forever "
+    "unless `basis` says otherwise). dungeon_quests: every quest of the dungeon with every item it rewards, "
+    "gear or not, and xp_share, the part of its XP the character still gets by the KB's rule (null: unknown). "
+    "gold: per run and per hour from the character's own runs there, or why not. ")
+
+
+def _gold_text(d: dict) -> dict:
+    """A named dungeon's gold in words beside its copper."""
+    g = d.get("gold")
+    if not g or g.get("per_run_copper") is None:
+        return {}
+    return {"gold": {**g, "per_run": price_text(g["per_run_copper"], "exact"),
+                     "per_hour": price_text(g.get("per_hour_copper"), "exact")}}
 
 
 @answers
@@ -683,10 +704,8 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
-    # A dungeon asked by name: its whole loot and quest rewards (#712).
-    dl = E.dungeons(inp, p, m, all_loot=bool(asked))
-    if asked:
-        dl = [d for d in dl if asked in str(d.get("name") or "").lower()]
+    # A dungeon asked by name: that one at any level, with its whole loot and quest rewards (#712).
+    dl = E.dungeons(inp, p, m, named=asked or None)
     if sort == "gear":
         # The gear it holds for this character first: the chance-weighted best upgrade per slot one clear
         # brings, then the gear per hour of the trip; unknown drop rates last.
@@ -701,11 +720,13 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     keep = ("rank", "name", "min", "max", "levels", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
             "expected_gain_per_clear", "known_gain_per_clear", "top_items", "quest_rewards", "deferred_quest_rewards",
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
+    named = ("at_your_level", "bosses", "boss_loot", "dungeon_quests", "gold")  # a dungeon asked by name only
     return {"char": inp["who"]["char"], "level": inp["level"],
             "pace_xp_per_hour": round(qxph) if qxph else None, "pace_from": pace_from if qxph else None,
             "sorted_by": sort, **({"dungeon": asked} if asked else {}),
-            "dungeons": [{**{k: d.get(k) for k in keep}, **_dungeon_links(d.get("name"))} for d in dl],
-            **({"why": f"no dungeon in range now or within 5 levels matches {asked!r}"} if asked and not dl else {}),
+            "dungeons": [{**{k: d.get(k) for k in keep}, **{k: d[k] for k in named if k in d}, **_gold_text(d),
+                          **_dungeon_links(d.get("name"))} for d in dl],
+            **({"why": f"no dungeon's name holds {asked!r}"} if asked and not dl else {}),
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",
             "note": "sorted_by rank is the planner's order (`rank`); gear puts first the most expected gear per "
                     "clear for this character (expected_gain_per_clear, then gear per trip hour): lead with that "
@@ -756,7 +777,7 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
                     "drop there. gain.drop_chance_pct is the estimated chance one drops per run, or null when unknown. "
                     "known_drop_chance_pct and known_gain_per_clear cover only published rates. "
                     "deferred_quest_rewards lists rewards this trip cannot collect, with the other wings or "
-                    "prerequisites still needed. " + CITE}
+                    "prerequisites still needed. " + (NAMED_NOTE if asked else "") + CITE}
 
 
 @answers
