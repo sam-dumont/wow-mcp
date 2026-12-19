@@ -683,7 +683,8 @@ NAMED_NOTE = (
     "boss). boss_loot: those other drops, the likeliest first, with the boss and the chance (seen in Forever "
     "unless `basis` says otherwise). dungeon_quests: every quest of the dungeon with every item it rewards, "
     "gear or not, and xp_share, the part of its XP the character still gets by the KB's rule (null: unknown). "
-    "gold: per run and per hour from the character's own runs there, or why not. ")
+    "gold: per run and per hour from the character's own runs there, or why not. `boss` (with `dungeon`) narrows "
+    "bosses and boss_loot to the bosses whose name holds it, their drops whole. ")
 
 
 def _gold_text(d: dict) -> dict:
@@ -695,12 +696,29 @@ def _gold_text(d: dict) -> dict:
                      "per_hour": price_text(g.get("per_hour_copper"), "exact")}}
 
 
+def _one_boss(d: dict, boss: str) -> dict:
+    """A named dungeon's bosses and boss_loot narrowed to the bosses whose name holds `boss`, every drop of
+    theirs (a size cut keeps the likeliest of the whole dungeon's), or why none."""
+    if "bosses" not in d:
+        return d
+    bosses = [b for b in d["bosses"] if boss in str(b.get("boss") or "").lower()]
+    names = {b.get("boss") for b in bosses}
+    out = {**d, "bosses": bosses, "boss_loot": [i for i in d.get("boss_loot") or [] if i.get("boss") in names]}
+    if not bosses:
+        out["boss_why"] = (f"no boss of {d['name']} holds {boss!r}: its bosses are "
+                           + ", ".join(str(b.get("boss")) for b in d["bosses"]))
+    return out
+
+
 @answers
 def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     sort = str(args.get("sort") or "rank").strip().lower()
     if sort not in DUNGEON_SORTS:
         raise C.ToolError(f"sort is one of {', '.join(DUNGEON_SORTS)}")
     asked = str(args.get("dungeon") or "").strip().lower()
+    boss = str(args.get("boss") or "").strip().lower()
+    if boss and not asked:
+        raise C.ToolError("boss narrows a dungeon's loot: name the dungeon too (dungeon)")
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
@@ -717,6 +735,8 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     # The rate every entry's vs_pace divides by, with its basis: one
     # definition (E.recent_pace).
     qxph, pace_from = E.recent_pace(inp, p)
+    if boss:
+        dl = [_one_boss(d, boss) for d in dl]
     keep = ("rank", "name", "min", "max", "levels", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
             "expected_gain_per_clear", "known_gain_per_clear", "top_items", "quest_rewards", "deferred_quest_rewards",
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
@@ -724,7 +744,9 @@ def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     return {"char": inp["who"]["char"], "level": inp["level"],
             "pace_xp_per_hour": round(qxph) if qxph else None, "pace_from": pace_from if qxph else None,
             "sorted_by": sort, **({"dungeon": asked} if asked else {}),
-            "dungeons": [{**{k: d.get(k) for k in keep}, **{k: d[k] for k in named if k in d}, **_gold_text(d),
+            **({"boss": boss} if boss else {}),
+           "dungeons": [{**{k: d.get(k) for k in keep}, **{k: d[k] for k in named if k in d}, **_gold_text(d),
+                         **({"boss_why": d["boss_why"]} if d.get("boss_why") else {}),
                           **_dungeon_links(d.get("name"))} for d in dl],
             **({"why": f"no dungeon's name holds {asked!r}"} if asked and not dl else {}),
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",

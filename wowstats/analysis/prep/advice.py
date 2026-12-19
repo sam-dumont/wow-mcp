@@ -18,13 +18,10 @@ from wowstats.gear import tables as geartables
 
 
 def _held_catalog():
-    """The item catalog this process already loaded (the pages and the plan
-    load it), or None: prep never fetches it, so a build stays offline and
-    its tests too."""
-    cat = itemcard._shared
-    if cat is None or not cat.on or not cat.cards:
-        return None
-    return cat
+    """The item catalog this process holds, read from its cache file when
+    nothing loaded it yet (Catalog.read_kept), or None: prep never fetches
+    it, so a build stays offline and its tests too."""
+    return itemcard.held()
 
 
 def _held_cards():

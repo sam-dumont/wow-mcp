@@ -313,23 +313,39 @@ class Catalog:
         with self.lock:
             if self.cards and time.time() - self.checked < DAY:
                 return
-            if not self.cards and self.file and self.file.is_file():
-                with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-                    d = json.loads(self.file.read_text(encoding="utf-8"))
-                    if d.get("format") != self.FORMAT:
-                        raise ValueError("an older cache")
-                    self.cards = {int(k): v for k, v in d["cards"].items()}
-                    self.enchants = {int(k): v for k, v in d["enchants"].items()}
-                    self.icon_files = {int(k): v for k, v in d["icon_files"].items()}
-                    self.subclasses = {tuple(int(x) for x in k.split(":")): v for k, v in d["subclasses"].items()}
-                    self.build, self.checked = d["build"], float(d["checked"])
-                if self.cards and time.time() - self.checked < DAY:
+            self._read_file()
+            if self.cards and time.time() - self.checked < DAY:
                     return
             from wowstats import upstream
 
             if upstream.fetch_later(self, self.refresh, self.file):  # a serving process: never in a request
                 return
             self._keep(self._download())
+
+    def read_kept(self) -> None:
+        """The cards kept on disk, when none are loaded yet; never a download.
+        A copy's probe reads the catalog's mark (wowstats.analysis.prep.advice):
+        held from the first build, the mark doesn't move when a page or the plan
+        loads the cards later in the same call, and the copy isn't built twice
+        (a cold dungeons call built it twice, 36 s of its 75, 2026-12-19)."""
+        if not self.on or self.cards or not self.file:
+            return
+        with self.lock:
+            self._read_file()
+
+    def _read_file(self) -> None:
+        """Under the lock: the cache file's cards, when none are loaded and the file is of this format."""
+        if self.cards or not self.file or not self.file.is_file():
+            return
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            d = json.loads(self.file.read_text(encoding="utf-8"))
+            if d.get("format") != self.FORMAT:
+                raise ValueError("an older cache")
+            self.cards = {int(k): v for k, v in d["cards"].items()}
+            self.enchants = {int(k): v for k, v in d["enchants"].items()}
+            self.icon_files = {int(k): v for k, v in d["icon_files"].items()}
+            self.subclasses = {tuple(int(x) for x in k.split(":")): v for k, v in d["subclasses"].items()}
+            self.build, self.checked = d["build"], float(d["checked"])
 
     def refresh(self) -> None:
         """The tables from wago.tools, then kept (fetch_later's work: the
@@ -424,6 +440,19 @@ _guard = threading.Lock()
 
 
 def shared() -> Catalog:
+    return _held()
+
+
+def held() -> Catalog | None:
+    """The process's own catalog with the cards kept on disk read (Catalog.read_kept, never a download), or None
+    while it holds none: what a copy's probe reads (wowstats.analysis.prep.advice). The process's catalog itself,
+    never what stands in for `shared` (a page test's fake catalog)."""
+    cat = _held()
+    cat.read_kept()
+    return cat if cat.on and cat.cards else None
+
+
+def _held() -> Catalog:
     global _shared
     with _guard:
         if _shared is None:

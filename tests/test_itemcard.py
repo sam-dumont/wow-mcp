@@ -125,6 +125,25 @@ def test_catalog_reads_wago_once(tmp_path, monkeypatch):
     assert again.card(4504)["n"] == "Dwarven Guard Cloak" and len(wago.asked) == n
 
 
+def test_a_copys_catalog_mark_is_the_kept_file_from_the_first_build(tmp_path, monkeypatch):
+    """A cold dungeons call built the character's copy twice (2026-12-19): the first build ran before
+    anything had loaded the item cards, the plan then loaded them and the mark in the copy's probe moved.
+    The prep reads the kept file itself, never wago.tools, so the first build's mark is the last one."""
+    from wowstats import upstream
+    from wowstats.analysis import prep
+
+    wago = Wago()
+    monkeypatch.setattr(upstream, "fetch", wago)
+    itemcard.Catalog("https://wago.test", "wowf", tmp_path).card(19019)  # a past process kept the file
+    n = len(wago.asked)
+    cold = itemcard.Catalog("https://wago.test", "wowf", tmp_path)
+    monkeypatch.setattr(itemcard, "_shared", cold)
+    mark = prep.catalog_mark()
+    assert mark and mark.endswith(f":{len(cold.cards)}") and len(wago.asked) == n
+    cold.card(4504)  # the plan's read later in the call
+    assert prep.catalog_mark() == mark and len(wago.asked) == n
+
+
 def test_base_items_take_the_era_clients_name(tmp_path, monkeypatch):
     """A base item Forever's tables don't name gets the Classic Era
     client's name; Forever's own name always wins; Era unreachable, the

@@ -196,6 +196,9 @@ TOOLS: tuple[Tool, ...] = (
                  "dungeon": {"type": "string",
                              "description": "With options: only this dungeon (part of its name), at any level, "
                                             "with all its items and quest rewards."},
+                 "boss": {"type": "string",
+                          "description": "With dungeon: only this boss's drops (part of its name), whole: for the "
+                                         "rarer drops a size cut left out of boss_loot."},
                  "sort": {"type": "string", "enum": ["rank", "gear"],
                           "description": "With options: rank (the planner's order, default) or gear (the most "
                                          "expected gear per clear for the character first)."}}),
@@ -418,7 +421,8 @@ TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
 # A list a total is the sum of (a dungeon's hand-ins: its xp_quests; a horizon's days: its summary.days) reads
 # as wrong when cut: last too (CI on 2026-12-09: the cap left a 22-day plan with one day).
 # Gear's slots are the whole character: cut last too (CI, 2026-12-09: 17 slots cut to 10 on a fixture).
-TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides", "handins", "days", "slots")
+# A named dungeon's bosses are its per-boss summary (level, gray, drops): last too, its boss_loot rows go first.
+TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides", "handins", "days", "slots", "bosses")
 # Lists that read as the whole of something when cut (what is left to train, class_guide's talent path to
 # to_level): last too. The path sat ~150 characters under the cap and one day's patch notes (Druid rules in
 # force, 2026-12-16) cut its last 12 picks.
@@ -734,6 +738,8 @@ def _capped(name: str, out, args: dict):
     and professions came out 2-3k over it, the links added after the cut); analysis_brief pages itself."""
     if isinstance(out, dict) and name not in UNCAPPED and _size(out) > ANSWER_CHARS:
         out = fit_body(out, ANSWER_CHARS, inner_first=name not in KB_TOOLS)
+        if name in TRIM_HOW and isinstance(out.get("trimmed"), dict):
+            out["trimmed"]["note"] = TRIM_HOW[name]
     out = strip_invisible(name, out)
     if name == "analysis_brief":
         return bounded_brief(out, args)
@@ -757,6 +763,12 @@ UNCAPPED = frozenset({"analysis_brief"})
 # a file (code.claude.com/docs/en/mcp, "MCP output limits and warnings"). The gear answer's own part is bounded at
 # 30,000 (tests/mcp/test_tool_surface.py), list_metrics' index at the same 40,000.
 ANSWER_CHARS = 40_000
+# How to ask for what a tool's cut left out, where the KB tools' slices (fit's note) don't apply.
+TRIM_HOW = {"dungeons": (
+    "The answer was cut to stay small; `cut` counts the rows left out per list. boss_loot is the likeliest "
+    "first, so its cut rows are the rarest drops: ask again with the same `dungeon` and `boss` (part of a boss's "
+    "name, from `bosses`) for that boss's drops whole. A whole dungeon or wing cut: ask again with `offset` "
+    "(next_offset).")}
 # What every answer carries besides its own part: kept whole as long as they take at most a third of the cap.
 FOOTNOTE_KEYS = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of", "score_source",
                  "where_source", "char")
@@ -1135,6 +1147,7 @@ __all__ = [
     "SourceError",
     "TOOLS",
     "TRIM_FIRST",
+    "TRIM_HOW",
     "TRIM_LAST",
     "TRIM_LAST_PATHS",
     "Tool",

@@ -254,6 +254,35 @@ def test_a_dungeon_named_far_under_the_level_answers_with_its_gray_creatures_and
     assert st["gold"]["per_run_copper"] == st["redo"]["gold_copper_per_run"] and st["gold"]["per_run"]
 
 
+def test_boss_narrows_a_named_dungeon_to_that_bosss_drops_whole(monkeypatch, tmp_path, priest):
+    """The rarer drops a size cut leaves out of boss_loot come back one boss at a time."""
+    at59 = {**priest, "level": 59}
+    whole = _options(monkeypatch, tmp_path, at59, dungeon="Zul'Farrak")["dungeons"][0]
+    gz = _options(monkeypatch, tmp_path, at59, dungeon="Zul'Farrak", boss="gahz")
+    d = gz["dungeons"][0]
+    assert gz["boss"] == "gahz" and [b["boss"] for b in d["bosses"]] == ["Gahz'rilla"]
+    assert d["boss_loot"] == [i for i in whole["boss_loot"] if i["boss"] == "Gahz'rilla"] and d["boss_loot"]
+    none = _options(monkeypatch, tmp_path, at59, dungeon="Zul'Farrak", boss="nobody")["dungeons"][0]
+    assert none["bosses"] == [] and none["boss_loot"] == [] and "Gahz'rilla" in none["boss_why"]
+    with pytest.raises(tools.ToolError, match="dungeon"):
+        _options(monkeypatch, tmp_path, at59, boss="gahz")
+
+
+def test_a_cut_named_dungeon_keeps_its_bosses_and_says_how_to_get_the_rest():
+    """Over the answer cap, boss_loot (the likeliest first) loses its rarest rows before the per-boss summary,
+    and the note says how to ask for them: Zul'Farrak at 59 was cut with 49 boss-loot rows left out."""
+    bosses = [{"boss": f"Boss {i}", "level": [44, 46], "gray": True, "drops": 40} for i in range(8)]
+    loot = [{"item": f"Item {i}", "item_id": i, "boss": f"Boss {i % 8}", "chance_pct": 100 - i / 4,
+             "note": "x" * 300} for i in range(320)]
+    out = tools._capped("dungeons", {"char": "C", "dungeons": [{"name": "Zul'Farrak", "bosses": bosses,
+                                                                "boss_loot": loot}]}, {})
+    d, t = out["dungeons"][0], out["trimmed"]
+    assert d["bosses"] == bosses and 0 < len(d["boss_loot"]) < len(loot)
+    assert d["boss_loot"] == loot[:len(d["boss_loot"])]  # the rarest went
+    assert t["cut"] == {"dungeons[0].boss_loot": len(loot) - len(d["boss_loot"])}
+    assert "`boss`" in t["note"] and "`dungeon`" in t["note"] and "offset" in t["note"]
+
+
 def test_the_ranked_list_keeps_its_level_window(monkeypatch, tmp_path, priest):
     """Without `dungeon` the list is the planner's, as before: the level window, none of the named parts."""
     at59 = {**priest, "level": 59}
