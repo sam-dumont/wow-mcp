@@ -377,8 +377,9 @@ def _class_riding(cls: str, race: str | None, faction: str, skill: int) -> dict 
         src = row.get("riding_source") or rule.get("source_url")
         return {"quest": row.get("name"), "quest_id": row.get("quest_id"),
                 "remaining_copper": row.get("remaining_copper"), "src": src,
-                "authority": "official" if "forums.blizzard.com" in str(src) else _auth(
-                    next((x.get("type") for x in rule.get("sources") or [] if x.get("url") == src), None)),
+                # The authority of the rule's own source for this URL (its `type`), else the rule's.
+                "authority": _auth(next((x.get("type") for x in rule.get("sources") or [] if x.get("url") == src),
+                                        None) or rule.get("source_type")),
                 "rule": {"name": "riding.class_quests", "says": rule.get("statement"), "date": rule.get("date"),
                          "src": rule.get("source_url")}}
     return None
