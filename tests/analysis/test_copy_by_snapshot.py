@@ -129,12 +129,14 @@ def test_rows_that_did_not_come_from_the_cache_are_checked_by_content(read, monk
     assert copies.of(st, CHAR) is first and first.snap is None
 
 
-def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch):
-    """item_values is read from the item catalog the process holds, and a
-    page or the plan loads it: a copy built before that kept an empty
-    item_values for as long as it lived (same events, another table, by
-    what the process did first). The catalog is part of what says a copy is
-    out of date; without one the loot's value reads unknown, not 0."""
+def test_a_copy_built_before_the_item_catalog_reads_its_values_again_in_place(monkeypatch):
+    """item_values is read from the item catalog the process holds. After a
+    restart the catalog's download lands in the middle of the first answer
+    (production, 2026-12-19: a cold dungeons call built the copy first with no
+    catalog, then again with it, 38.5 s of 77 s). The same events with only the
+    catalog moved: the open copy reads its item_values again in place, nothing
+    worked out from the old values survives, and no copy is built. Without a
+    catalog the loot's value reads unknown, not 0."""
     import time
     from types import SimpleNamespace
 
@@ -145,22 +147,33 @@ def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch
     st = CachedStore([*rows3(), rec("2026-11-12T10:06:00Z", 5, "loot", items="11:2", zone="Duskwood")])
     value = {"metrics": ["loot_vendor_copper", "loot_items_unpriced"]}
     try:
+        cat = itemcard.Catalog("https://wago.test", "wowf", None)  # the process's catalog, its download not in
+        monkeypatch.setattr(itemcard, "_shared", cat)
         before = copies.of(st, CHAR)
         ws = SimpleNamespace(catalog=prep.catalog_mark(), mark=None)  # as a workspace built now keeps it
         assert before.execute("SELECT COUNT(*) FROM item_values").fetchone()[0] == 0
         assert [(r["loot_vendor_copper"], r["loot_items_unpriced"]) for r in before.rows(value)] == [(None, 2)]
+        assert before.kept("k", lambda: "old values") == "old values"
         assert copies.of(st, CHAR) is before and not drive._outdated(ws)
 
-        cat = itemcard.Catalog("https://wago.test", "wowf", None)
-        cat.cards, cat.build, cat.checked = {11: {"sell": 25}}, "1.15.8.1", time.time()
-        monkeypatch.setattr(itemcard, "_shared", cat)  # a page loaded the catalog
+        builds = copies.STATS["builds"]
+        cat.cards, cat.build, cat.checked = {11: {"sell": 25}}, "1.15.8.1", time.time()  # the download lands
         after = copies.of(st, CHAR)
-        assert after is not before and before.closed and drive._outdated(ws)
+        assert after is before and not before.closed and copies.STATS["builds"] == builds
+        assert drive._outdated(ws)
         assert after.execute("SELECT * FROM item_values").fetchall() == [(11, 25)]
         assert [(r["loot_vendor_copper"], r["loot_items_unpriced"]) for r in after.rows(value)] == [(50, 0)]
+        assert after.kept("k", lambda: "new values") == "new values"
         assert copies.of(st, CHAR) is after  # and it stands while the catalog does
     finally:
         copies.clear()
+
+
+def test_only_the_item_cards_part_of_the_catalog_mark_is_read_again_in_place():
+    assert prep.cards_alone(None, "1.15.8.1:32078")
+    assert prep.cards_alone("1.15.8.1:1:suffixes-9", "1.15.8.2:2:suffixes-9")
+    assert not prep.cards_alone("1.15.8.1:1", "1.15.8.1:1:suffixes-9")  # the suffixes move the worn gear too
+    assert not prep.cards_alone("1.15.8.1:1", "1.15.8.1:1")
 
 
 @pytest.mark.parametrize("held", [False, True])
