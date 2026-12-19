@@ -8,8 +8,16 @@ A scan is about 30k items, one scan day each; the history since the first
 scan is too many rows to read per request or to prebuild as page answers.
 The store reads the scans one scan day at a time (a day is one house read's
 size, ahshared.scans), then only the days since the last one it read (the
-newest day again: its numbers widen while it lasts). Per item and house it
-keeps one array of (day, lowest, highest, most listed): 32 bytes a point.
+newest day again, read whole). Per item and house it keeps one array of
+(day, lowest, highest, most listed, newest event time, source and which
+fields the row had): 48 bytes a point.
+
+It is also what the whole house's price reads are served from once it has
+read (ahshared.prepare: the price list, the MCP's `prices`, the plan's and
+the analysis' prices): the rows ahshared.price_rows would read, made from
+the arrays (rows), and each character's house (houses), read here per new
+scan or upload instead of on the request. What its reads read goes with
+them (deps): an upload after it makes the answers built from it stale.
 """
 
 from __future__ import annotations
@@ -20,10 +28,14 @@ import time
 from array import array
 from datetime import UTC, date, datetime, timedelta
 
-from wowstats import ahshared, forever
+from wowstats import ahshared, answerdeps, eventstore, forever
+from wowstats.eventcache import norm_char
+from wowstats.logsql import fmt_time
 
 KEY = re.compile(r"(?:g:)?\d+(?::[\w-]+)*")
 NONE = -1  # an absent highest price or count in the arrays
+P = 6  # a point's numbers: day ordinal, lo, hi, available, t (microseconds), code (_code)
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # The prices card shows 60 rows of a search (web/app.js renderPrices): a search fills them.
 SEARCH_MAX = 60
 # The shared rows are read-only once read: their latest scan's values are put in before they are shared
@@ -44,6 +56,21 @@ def _ord(day: str) -> int:
     return date.fromisoformat(day).toordinal()
 
 
+def _code(r) -> int:
+    """A row's source (ahshared.SOURCES' index) and whether it had a name and an item id."""
+    src = ahshared.SOURCES.index(r["source"]) if r.get("source") in ahshared.SOURCES else 0
+    return src << 2 | bool(r.get("name")) << 1 | bool(r.get("item_id"))
+
+
+def _us(t) -> int:
+    if not t:
+        return NONE
+    from wowstats.stores import parse_t
+
+    d = parse_t(t)
+    return NONE if d.year == 1 else (d - EPOCH) // timedelta(microseconds=1)
+
+
 def _num(v) -> int:
     try:
         return int(round(float(v)))
@@ -58,19 +85,43 @@ class Store:
         self._lock = threading.Lock()
         self.mark: str | None = None  # ahshared.latest_scan at the last read
         self.last_day: str | None = None
-        # item_key -> house -> array('q') of day ordinal, lo, hi, available, ... sorted by day.
+        # item_key -> house -> array('q') of P numbers a point (day ordinal, lo, hi, ...), sorted by day.
         self.points: dict[str, dict[str, array]] = {}
         self.names: dict[str, tuple[str | None, int | None]] = {}
         self.read_s: float | None = None
         self.phases: dict = {}  # the last refresh's seconds by phase (refresh), for its log line
+        # Each character's house (ahshared.character_house, by norm_char), read per new scan or upload.
+        self.homes: dict[str, tuple | None] = {}
+        self.deps: dict = {}  # what the reads behind the store read (answerdeps), replayed by its readers
+        self._gen: int | None = None  # the person's events' write generation at the last houses read
 
     def refresh(self, own, loc: str) -> bool:
         """Read the scan days the store doesn't have yet; False when no new scan arrived. Each person's
         App keeps a store and all of them refresh after the same check: a house's shared day rows are
         read once for every store that wants them at the same time (HOUSE_DAYS)."""
-        mark = ahshared.latest_scan(own, loc)
-        if mark == self.mark:
-            return False
+        with answerdeps.capturing() as deps:
+            gen = eventstore.generation_of(own)
+            mark = ahshared.latest_scan(own, loc)
+            if mark == self.mark:
+                if gen != self._gen:  # an upload without a scan: the characters' houses may have moved
+                    self._houses(own, loc, gen, deps)
+                return False
+            new = self._read(own, loc, mark)
+            self._houses(own, loc, gen, deps)
+        return new
+
+    def _houses(self, own, loc: str, gen: int, deps: dict) -> None:
+        """Each character's house, as ahshared.character_house reads it, and what the reads read."""
+        names = {r.get("char") for r in own.vl_direct(
+            f'{own.stream} feed:in("wow-character", "{ahshared.FEED}") char:* | stats by (char) count() as n',
+            ("char",), {"n": "sum"}, limit=10000) if r.get("char")}
+        homes = {norm_char(c): ahshared.character_house(own, c, live=True) for c in sorted(names)}
+        if loc:
+            ahshared.homes(own)  # the houses' read in price_rows: its inputs too
+        with self._lock:
+            self.homes, self._gen, self.deps = homes, gen, dict(deps)
+
+    def _read(self, own, loc: str, mark: str) -> bool:
         t0 = time.monotonic()
         took = dict.fromkeys(("list", "own", "houses", "rows", "merge"), 0.0)
         smark = ahshared.shared_mark(loc)
@@ -141,21 +192,20 @@ class Store:
                     self.names[key] = (r.get("name") or (self.names.get(key) or (None, None))[0]
                                        or catalog_name(key, item_id), item_id)
                 a = self.points.setdefault(key, {}).setdefault(house, array("q"))
-                pt = (d, lo, _num(r.get("hi")), _num(r.get("av")))
+                pt = (d, lo, _num(r.get("hi")), _num(r.get("av")), _us(r.get("t")), _code(r))
                 at = _find(a, d)
                 if at is None:
                     a.extend(pt)
-                    if len(a) > 4 and a[-8] > d:  # an older day read late: keep the days in order
-                        flat = sorted(tuple(a[i:i + 4]) for i in range(0, len(a), 4))
+                    if len(a) > P and a[-2 * P] > d:  # an older day read late: keep the days in order
+                        flat = sorted(tuple(a[i:i + P]) for i in range(0, len(a), P))
                         a[:] = array("q", [v for p in flat for v in p])
-                else:  # the same day again: within a day the numbers only widen (the shipper's rev)
-                    a[at + 1] = min(a[at + 1], lo)
-                    a[at + 2], a[at + 3] = max(a[at + 2], pt[2]), max(a[at + 3], pt[3])
+                else:  # the same day again, read whole: its row as the read gives it now
+                    a[at:at + P] = array("q", pt)
 
     def size(self) -> dict:
         with self._lock:
             arrays = [a for by in self.points.values() for a in by.values()]
-            return {"items": len(self.names), "series": len(arrays), "points": sum(len(a) for a in arrays) // 4,
+            return {"items": len(self.names), "series": len(arrays), "points": sum(len(a) for a in arrays) // P,
                     "bytes": sum(a.itemsize * len(a) for a in arrays), "read_s": self.read_s,
                     "last_day": self.last_day, "phases": dict(self.phases)}
 
@@ -176,7 +226,7 @@ class Store:
         the newest day's price, its change from the day before, the range and the days. Under the lock."""
         per: dict[int, int] = {}
         for a in (self.points.get(key) or {}).values():
-            for i in range(0, len(a), 4):
+            for i in range(0, len(a), P):
                 per[a[i]] = min(per.get(a[i], a[i + 1]), a[i + 1])
         if not per:
             return {}
@@ -185,6 +235,60 @@ class Store:
         return {"price": lows[-1], "day": date.fromordinal(days[-1]).isoformat(),
                 "change": lows[-1] - lows[-2] if len(lows) > 1 else None, "min": min(lows), "max": max(lows),
                 "scans": len(days), "series": [{"day": date.fromordinal(d).isoformat(), "lo": per[d]} for d in days]}
+
+    def rows(self, start: datetime | None, items=()) -> list:
+        """The rows ahshared.price_rows(own, loc, start, items) reads, from the arrays (ahshared.Rows): one
+        per item, house and scan day whose newest event is at or after `start`; `items`: only those item
+        ids'. Made per call (55,000 items, 385,000 rows: 0.25 s), kept by the caller (a build's scope)."""
+        since = NONE if start is None else (start - EPOCH) // timedelta(microseconds=1)
+        out = ahshared.Rows()
+        days: dict[int, str] = {}
+        times: dict[int, str] = {}
+        shapes: dict[tuple, dict] = {}
+        with self._lock:
+            keys = self.points if not items else [k for k in dict.fromkeys(str(i) for i in items)
+                                                  if k in self.points]
+            for k in keys:
+                name, item_id = self.names.get(k) or (None, None)
+                ident = str(item_id) if item_id is not None else None
+                for house, a in self.points[k].items():
+                    ruleset, _, faction = house.partition("/")
+                    for i in range(0, len(a), P):
+                        t = a[i + 4]
+                        if t < since:
+                            continue
+                        day = days.get(a[i]) or days.setdefault(a[i], date.fromordinal(a[i]).isoformat())
+                        f, v = ["item_key", "scan_day", "ruleset", "faction", "lo"], [k, day, ruleset, faction,
+                                                                                     str(a[i + 1])]
+                        if a[i + 2] != NONE:
+                            f.append("hi")
+                            v.append(str(a[i + 2]))
+                        if a[i + 3] != NONE:
+                            f.append("av")
+                            v.append(str(a[i + 3]))
+                        code = a[i + 5]
+                        if code & 2 and name:
+                            f.append("name")
+                            v.append(name)
+                        if code & 1 and ident:
+                            f.append("item_id")
+                            v.append(ident)
+                        if t != NONE:
+                            f.append("t")
+                            v.append(times.get(t) or times.setdefault(
+                                t, fmt_time(EPOCH + timedelta(microseconds=t))))
+                        f.append("source")
+                        v.append(ahshared.SOURCES[code >> 2])
+                        shape = tuple(f)
+                        at = shapes.get(shape) or shapes.setdefault(shape, ahshared.shape(shape))
+                        out.append(ahshared.Row(at, tuple(v)))
+        return out
+
+    def house_of(self, char: str):
+        """(found, the character's house as ahshared.character_house gives it)."""
+        k = norm_char(char)
+        with self._lock:
+            return (k in self.homes), self.homes.get(k)
 
     def history(self, key: str) -> dict | None:
         """One item's every scan day by house: [{day, lo, hi, available}], oldest first. None: not scanned."""
@@ -201,7 +305,7 @@ class Store:
             ruleset, _, faction = house.partition("/")
             series = [{"day": date.fromordinal(a[i]).isoformat(), "lo": a[i + 1],
                        "hi": a[i + 2] if a[i + 2] != NONE else None,
-                       "available": a[i + 3] if a[i + 3] != NONE else None} for i in range(0, len(a), 4)]
+                       "available": a[i + 3] if a[i + 3] != NONE else None} for i in range(0, len(a), P)]
             out.append({"ruleset": ruleset or None, "faction": faction or None, "series": series})
         return {"item_key": key, "item": name, "item_id": item_id, "houses": out,
                 "source": "your Auctionator scans: each scan day's lowest and highest minimum buyout, and the "
@@ -268,7 +372,7 @@ HOUSE_DAYS = HouseDays()
 
 def _find(a: array, d: int) -> int | None:
     """The index of day `d`'s point in `a` (the newest days are the likely ones: searched from the end)."""
-    for i in range(len(a) - 4, -1, -4):
+    for i in range(len(a) - P, -1, -P):
         if a[i] == d:
             return i
         if a[i] < d:

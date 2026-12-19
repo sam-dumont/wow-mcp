@@ -90,6 +90,7 @@ from pathlib import Path
 
 from wowstats import (
     __version__,
+    ahshared,
     ahsource,
     answerdeps,
     answertable,
@@ -1512,11 +1513,6 @@ class Prebuilt:
                 self.price_history()
             self._cold = False
             return why
-        if self.built_at != before or why is None and getattr(self.app, "price_history", None) is not None \
-                and self.app.price_history.mark is None:
-            # A new scan is new data: it comes with a build. Before the warm-up below (15 to 68 s): its
-            # one read takes well under a second, and the page's price history waits on nothing else.
-            self.price_history()
         if self.built_at != before or (self._cold and why in (None, "market")):
             # A new set, or one read back with nothing to build: the reads it
             # doesn't serve (an MCP call with arguments, the talent history,
@@ -1531,8 +1527,10 @@ class Prebuilt:
         return why
 
     def price_history(self) -> None:
-        """The full page's price history store (wowstats.pricehistory), after the build: the scan days it
-        doesn't have yet when a new scan came in, else one count read. Never inside a build."""
+        """The full page's price history store (wowstats.pricehistory): the scan days it doesn't have yet
+        when a new scan came in, else one count read (and the characters' houses after an upload). Never
+        inside a build. Once it has read, the person's price reads are answered from it
+        (ahshared.prepare)."""
         ph = getattr(self.app, "price_history", None)
         if ph is None or self.app.view != "full" or self.app.mcp_only:
             return
@@ -1541,6 +1539,8 @@ class Prebuilt:
                 sz = ph.size()
                 log(f"price history: {sz['items']} items, {sz['points']} item-days, "
                     f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s{pricehistory.phases_text(sz)}")
+            if ph.mark is not None:
+                ahshared.prepare(self.app.store, self.app.views.settings.ah_shared, ph)
         except Exception as e:  # noqa: BLE001 - kept as it was; the next pass reads again
             log(f"price history: {e!r}")
 
@@ -1568,6 +1568,9 @@ class Prebuilt:
                 return None
             if self.lazy:
                 return self._invalidate(now, why, due, mark, gen, hide)
+            # Before the build: its price reads are answered from the price history store
+            # (ahshared.prepare), so it reads a new scan first; one count read when none came.
+            self.price_history()
             # Several people build at once, within the memory headroom; fresh data first (Memory).
             slot = MEMORY.acquire(lambda: self.lane(why), self.build_s)
             try:
