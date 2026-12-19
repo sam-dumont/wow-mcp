@@ -155,8 +155,9 @@ def _item_values(db, cards) -> None:
     SellPrice on its item card). Auction prices are ah_prices' (_ah)."""
     if cards is None:
         return
+    # fetchall: the prep's SQLite and a copy's DuckDB (copies.Copy.reprice) alike.
     ids = {i for (i,) in db.execute("SELECT item_id FROM loot_items UNION SELECT item_id FROM records "
-                                    "UNION SELECT item_id FROM quest_rewards") if i is not None}
+                                    "UNION SELECT item_id FROM quest_rewards").fetchall() if i is not None}
     out = []
     for iid in sorted(ids):
         try:

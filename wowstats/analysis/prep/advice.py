@@ -44,6 +44,15 @@ def catalog_mark() -> str | None:
     return ":".join(parts) or None
 
 
+def cards_alone(old: str | None, new: str | None) -> bool:
+    """Two catalog marks (catalog_mark) that differ in their item cards alone,
+    the suffixes' part the same: item_values is all such a change moves."""
+    def suffixes(mark: str | None) -> str:
+        return (mark or "").partition("suffixes-")[2]
+
+    return old != new and suffixes(old) == suffixes(new)
+
+
 def _upgrades(db, ups: list[dict]) -> None:
     out = []
     for u in ups:

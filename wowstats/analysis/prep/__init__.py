@@ -46,7 +46,15 @@ from wowstats import (
 from wowstats import quests as questsmod
 from wowstats import timebounds as tb
 from wowstats.analysis import activity
-from wowstats.analysis.prep.advice import _gear_fit, _held_cards, _scrub, _upgrades, advice_db, catalog_mark
+from wowstats.analysis.prep.advice import (
+    _gear_fit,
+    _held_cards,
+    _scrub,
+    _upgrades,
+    advice_db,
+    cards_alone,
+    catalog_mark,
+)
 from wowstats.analysis.prep.base import (
     COMMON,
     DROP,
@@ -1723,6 +1731,7 @@ __all__ = [
     "_upgrades",
     "advice_db",
     "build",
+    "cards_alone",
     "catalog_mark",
     "datetime",
     "drop_left",

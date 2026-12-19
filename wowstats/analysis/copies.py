@@ -121,6 +121,29 @@ class Copy:
                 return copy.deepcopy(got)
             return got
 
+    def reprice(self, probe: tuple) -> None:
+        """The item catalog loaded or changed since the build, the events and the
+        suffixes the same (prep.cards_alone): item_values read again from the
+        catalog held now, in place, and what was worked out from the old values
+        dropped. A first answer after a restart built the whole copy twice
+        when the catalog's download landed in the middle of it (38.5 s of 77 s,
+        2026-12-19). The kept file, if any, keeps its name: what it holds is
+        what the catalog gives, read again whenever the mark moves."""
+        with self.lock:
+            self._check()
+            with self.con.cursor() as cur:
+                cur.execute("BEGIN TRANSACTION")
+                try:
+                    cur.execute("DELETE FROM item_values")
+                    prep._item_values(cur, prep._held_cards())
+                    cur.execute("COMMIT")
+                except BaseException:
+                    cur.execute("ROLLBACK")
+                    raise
+            self.ro.memo.clear()
+            self._kept.clear()
+            self.probe = probe
+
     @property
     def sem(self) -> tuple:
         """(layer, read-only runner): what semantic.run and the planner take."""
@@ -438,6 +461,29 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             need += budget.current()["copy_limit"]
         lack = budget.to_close(need)
         closed_idle = False
+        with _LOCK:
+            cp = _COPIES.get(key)
+            if cp is not None and cp.probe == probe and not cp.closed:
+                cp.snap = snap or cp.snap
+                return _hand_out(key, cp)
+            # The same events, the item catalog alone moved: its values again, not a new copy.
+            same = (cp is not None and not cp.closed and cp.probe[:-1] == probe[:-1]
+                    and prep.cards_alone(cp.probe[-1], probe[-1]))
+            if same:
+                cp.users += 1  # no close for room while its values are read again
+        if same:
+            try:
+                calltrace.count("copy_repriced")
+                cp.reprice(probe)
+            except Closed:
+                pass
+            finally:
+                with _LOCK:
+                    cp.users -= 1
+            with _LOCK:
+                if _COPIES.get(key) is cp and not cp.closed:
+                    cp.snap = snap or cp.snap
+                    return _hand_out(key, cp)
         with _LOCK:
             cp = _COPIES.get(key)
             if cp is not None and cp.probe == probe and not cp.closed:
