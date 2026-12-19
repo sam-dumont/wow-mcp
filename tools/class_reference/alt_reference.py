@@ -148,7 +148,8 @@ def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None, reagent
                                "numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: "
                                "ItemSparse's plain bags (any bag, not bound on pickup, slots = ContainerSlots), "
                                "the rows Forever's client holds; yields: the craft reagents "
-                               "(data/craft-reference.json) each gathering profession yields, by Item.SubclassID (Trade Goods: 7 Metal & Stone = "
+                               "(data/craft-reference.json) each gathering profession yields, by Item.SubclassID "
+                               "(Trade Goods: 7 Metal & Stone = "
                                "Mining, 9 Herb = Herbalism, 6 Leather = Skinning, 12 Enchanting = Enchanting)"},
             "date": old["date"] if same else datetime.now(UTC).strftime("%Y-%m-%d"),
             "races": out_races, "bags": bags, "yields": made_of}
