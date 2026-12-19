@@ -235,6 +235,25 @@ def test_an_unknown_character_is_an_error(fake_ctx):
     assert not inmem.call(fake_ctx, "levels", {"char": CHAR.replace("-", " ")}).is_error
 
 
+def test_a_new_store_on_a_port_another_used_is_read_afresh():
+    """19 Dec, CI: `levels` for an unknown character answered as if known, once. A store that closed (no
+    character on record: anyone passes) left its account list cached under its address, and the next store
+    the OS gave the same port took it for its own."""
+    empty = fakes.FakeStores(logs=list(fakes.PREP + fakes.LOGS))
+    port = empty.httpd.server_address[1]
+    assert not inmem.call(tools.Ctx(store=Store(vl_url=empty.url, vm_url=empty.url)), "levels",
+                          {"char": "Nobody-Nowhere"}).is_error  # nothing on record: unknown and new look the same
+    empty.close()
+    arrived = [{"char": CHAR, "feed": "wow-level", "n": 3, "last": "2026-11-17T21:40:00Z"}]
+    fake = fakes.FakeStores(logs=[("feed:* | stats by (char, feed", arrived)] + fakes.PREP + fakes.LOGS, port=port)
+    try:
+        assert fake.url == empty.url
+        assert inmem.call(tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url)), "levels",
+                          {"char": "Nobody-Nowhere"}).is_error
+    finally:
+        fake.close()
+
+
 def test_a_known_character_with_no_data_yet_is_not_an_error(fake_ctx):
     ctx = tools.Ctx(store=fake_ctx.store, default_char="Newbie-Fixture")
     r = inmem.call(ctx, "character_summary", {"char": "Newbie-Fixture"})
