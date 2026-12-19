@@ -22,6 +22,7 @@ Known without data:
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -121,8 +122,22 @@ def skill_line(name: str) -> int | None:
 RACE_WORDS = {"undead": "Scourge", "forsaken": "Scourge", "nightelf": "NightElf"}
 
 
+def as_object(spec):
+    """The tools' `alt` argument as the object it describes. A client holding an older tool list (one where `alt`
+    had no object schema) sends the object JSON-encoded, as a string: decoded here, for every tool taking `alt`
+    (parse below, wowstats.prealt.parse). Anything else comes back as it was, for the caller's own refusal."""
+    if isinstance(spec, str) and spec.strip().startswith("{"):
+        try:
+            got = json.loads(spec)
+        except ValueError:
+            return spec
+        return got if isinstance(got, dict) else spec
+    return spec
+
+
 def parse(spec) -> Alt:
     """The alt from the tools' `alt` argument: {class, race, faction?, level, professions?, realm_type?, name?}."""
+    spec = as_object(spec)
     if not isinstance(spec, dict):
         raise AltError("alt is an object: {class, race, faction, level, professions, realm_type}")
     ref = route.reference()

@@ -20,7 +20,13 @@ prices what it is asked. The choice is yours to make and to argue.
    the gold to set aside (`gold.f`: training, riding at 40 and 60, BoE gear, profession materials, bags) at
    the account's house, a profession pair beside the main's, and the route by bracket. Answer in order: what
    to send and buy on the main now, the race and why (the racial that decides it), the spec and first
-   talents, then the route; say what it lists as unknown.
+   talents, then the route; say what it lists as unknown. Where `pick` is "craft" (bags.four_by_size, a
+   gear row), the main makes it cheaper than the house sells it: say the craft cost, the house price and
+   any recipe to buy first (its learn row). Riding for a Warlock or Paladin comes from the class mount quests
+   (class_quest, with its source); say the trainer price as the other way when the quest cost is unknown.
+   If the server refuses `alt` (for instance "alt is an object"), the connector's tool list is stale:
+   tell the player to reconnect it. Never answer a pre-alt question with `class=` instead: that is the
+   main's class guide for another class, with no race, send list, gold or professions beside the main.
 2. Pick the tool for the question:
    - "what now?", the next 30 to 45 minutes: `next_step`, answered in three lines (what to do, why with its
      number, the one thing to drop).
