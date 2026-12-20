@@ -46,6 +46,7 @@ every command on one page, with a sizing table.
 | [The knowledge base](kb.md) | Where the KB lives and how it refreshes |
 | [Coaching rules](design/coaching.md) | The numbered rules the coaching code follows |
 | [Gear upgrades](gear-reference.md) | Gear data sources and credits |
+| [Gear weights and imports](../site/pages/weights.md) | Each spec's weights for Forever Leveling BiS and Pawn |
 | [Levelling stat weights](level-weights.md) | Where the weights come from |
 | [Gear source review](gear-source-review.md) | Evidence per reviewed drop |
 | [Route times](route-reference.md) | Polestar's route clock |
