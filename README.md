@@ -19,7 +19,8 @@ over MCP.
 - **The dungeon worth running**: the whole trip, at your own pace, against your recent XP rate.
 - **A plan for tonight**: a few hours of guide steps with checkpoints.
 - **Your history**: every level, one journal entry per session, your gear at each level.
-- **Your AI, if you want it**: Claude, ChatGPT or any MCP client reads the same numbers.
+- **Your AI, if you want it**: Claude, ChatGPT or any MCP client reads the same numbers, and plans
+  an alt you haven't made yet from what your main holds.
 
 The demo character, Nibbet, is made up: [the full page](https://sam-dumont.github.io/wow-mcp/demo/friends/)
 and [the public one](https://sam-dumont.github.io/wow-mcp/demo/).

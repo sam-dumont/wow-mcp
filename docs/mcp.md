@@ -50,7 +50,7 @@ claude mcp add wow-stats -- docker compose -f /path/to/deploy/compose/compose.ya
 
 ## Battle.net data
 
-The `market` tool (WoW Token price, ruleset status) is off by default. Blizzard's terms keep API data 30 days at most, and a chat keeps a tool's answer for as long as the chat exists. On a shared install a person can turn on "Battle.net data to my AI" in Settings; then only their MCP lists `market`. A one-person install never serves it. `prices` reads your Auctionator scans either way.
+The `market` tool (WoW Token price, ruleset status) is off by default. Blizzard's terms keep API data 30 days at most, and a chat keeps a tool's answer for as long as the chat exists. On a shared install a person can turn on "Battle.net data to my AI" in Settings; then only their MCP lists `market`. A one-person install never serves it. `prices` reads your own auction house scans (Auctionator, ForeverDB, Forever Profiteer) either way.
 
 ## What the logs show
 
