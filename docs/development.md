@@ -91,6 +91,13 @@ release, never in CI. The no-model kit is `tools/answer_review/` (`stack.py`, `c
 `quotes.py`, `report.py`); questions in `questions.yaml`, prompts in `prompts/`. Run folders stay outside the
 repo and nothing from a run is committed.
 
+## Your own data, locally
+
+```sh
+make review-snapshot                          # shipper's sent files -> ~/.cache/wow-mcp-review
+make review-local CALLS=calls.yaml OUT=DIR    # [{tool, args}] -> DIR/*.json, index.json
+```
+
 ## The coaching exam
 
 13 end-of-levelling questions on a player's archive, each scored 0-2 on five points (`coach_exam.yaml`).

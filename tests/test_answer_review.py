@@ -108,6 +108,8 @@ def test_the_kit_refuses_an_output_folder_inside_the_repo(tmp_path):
     assert r.returncode != 0 and "inside the repo" in r.stderr
     r = _kit("demo_exam.py", "run", str(inside), "--only", "Sleetpin")
     assert r.returncode != 0 and "inside the repo" in r.stderr
+    r = _kit("local.py", "snapshot", "--snap", str(inside))
+    assert r.returncode != 0 and "inside the repo" in r.stderr
     assert not inside.exists()
 
 

@@ -3,7 +3,7 @@
 TEST_WORKERS ?= $(shell python3 -c "import os; print(max(1, (os.cpu_count() or 2) // 2))")
 BROWSER_WORKERS ?= 4
 
-.PHONY: test test-changed test-browser test-vl eval-analysis eval-mcp
+.PHONY: test test-changed test-browser test-vl eval-analysis eval-mcp review-snapshot review-local
 
 # What to run before pushing: only the tests your diff can break.
 test-changed:
@@ -43,3 +43,13 @@ eval-analysis:
 # a group: EVAL_ARGS="--group hedge"; the coverage matrix: EVAL_ARGS="--coverage"
 eval-mcp:
 	uv run --frozen --extra mcp python tools/eval_mcp/run.py $(EVAL_ARGS)
+
+# Your own data through this checkout's MCP tools, locally (docs/development.md, "Your own data, locally"):
+# review-snapshot rebuilds the SQLite copy of what your shipper sent (about 40 s for a million events);
+# review-local runs a YAML list of tool calls on it, one answer file per call plus index.json (timings, sizes).
+# make review-local CALLS=calls.yaml OUT=~/review/run1
+review-snapshot:
+	uv run --frozen --extra mcp python tools/answer_review/local.py snapshot $(REVIEW_ARGS)
+
+review-local:
+	uv run --frozen --extra mcp python tools/answer_review/local.py run $(CALLS) $(OUT) $(REVIEW_ARGS)
