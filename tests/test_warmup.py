@@ -125,6 +125,27 @@ def test_the_cap_keeps_the_copies_that_stay_open():
     assert built == ["C0-Realm", "C1-Realm"] and "left (budget)" not in rep["steps"][0]["warmed"]
 
 
+def test_the_copies_wait_for_the_rosters_first_build(monkeypatch):
+    # Started with the process, the warm-up met every roster mid first build (prebuilt.Rebuilding) and warmed no
+    # copy; it now looks again until the roster reads, within its budget.
+    from wowstats import prebuilt
+
+    class Building(App):
+        reads = 0
+
+        def chars(self):
+            Building.reads += 1
+            if Building.reads < 4:
+                raise prebuilt.Rebuilding({"line": "Building the page for the first time."}, 2)
+            return super().chars()
+
+    monkeypatch.setattr(warmup, "REBUILD_POLL_S", 0)
+    apps, built = [Building([{"char": "Main-Realm", "last_seen": ago(1)}])], []
+    rep = warmup.run([("copies", warmup.chars_step(lambda: apps, 7, lambda a, n: built.append(n)))],
+                     warmup.Budget(30, Clock()))
+    assert built == ["Main-Realm"] and rep["steps"][0]["warmed"]["each"]
+
+
 def test_a_failed_step_is_said_and_the_next_runs():
     rep = warmup.run([("kb", lambda b: 1 / 0), ("cards", lambda b: "off")], warmup.Budget(30, Clock()))
     assert "ZeroDivisionError" in rep["steps"][0]["error"] and rep["steps"][1]["warmed"] == "off"

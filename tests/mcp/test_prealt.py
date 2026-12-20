@@ -24,6 +24,7 @@ BACKPACK, RUNECLOTH_BAG, RUNECLOTH, LINEN, LIGHT_LEATHER = 4500, 14046, 14047, 2
 MAGEWEAVE_BAG, MAGEWEAVE_BOLT, RUGGED_LEATHER, RUNECLOTH_BAG_PATTERN = 10050, 4339, 8170, 14468
 BOTTOMLESS_REAGENT_BAG, ICHOR_OF_UNDEATH, SOUL_POUCH = 254139, 7972, 21340  # a 20-slot reagent-only bag
 IRONWEB_SILK, BOLT_OF_RUNECLOTH = 14227, 14048
+LESSER_MAGIC_WAND = 11287  # BoE, an enchanter's wand from level 5
 # The main's Tailoring knows Mageweave Bag and the bolts, not Runecloth Bag (its pattern is at the house).
 KNOWN = [{"profession": "Tailoring", "known": [12065, 3865, 18401]}, {"profession": "Enchanting", "known": []}]
 OVERSEERS_CLOAK, DEFIAS_RING = 1190, 1077  # BoE, worn by any class from 15 and 21
@@ -41,7 +42,7 @@ LEVEL = {"_time": T, "kind": "level", "level": 60}
 PRICES = {BACKPACK: 90_000, RUNECLOTH_BAG: 29_400, FIRECALLER_CLOAK: 5_000, SLUDGE_BAND: 7_000,
           SWAMP_BAND: 9_000, LINEN: 20, MAGEWEAVE_BAG: 7_500, MAGEWEAVE_BOLT: 1_250, RUGGED_LEATHER: 1_000,
           RUNECLOTH: 600, RUNECLOTH_BAG_PATTERN: 7_000, BOTTOMLESS_REAGENT_BAG: 20_000, ICHOR_OF_UNDEATH: 300,
-          IRONWEB_SILK: 800}
+          IRONWEB_SILK: 800, LESSER_MAGIC_WAND: 155}
 SCANS = [{"item_key": str(k), "scan_day": DAY, "realm": "Fixture", "faction": "Alliance", "lo": str(c), "hi": str(c),
           "av": "3", "t": (NOW - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")} for k, c in PRICES.items()]
 
@@ -98,9 +99,10 @@ def test_each_plan_has_every_section_under_the_cap(plans, cls):
     assert out["levelling"]["talent_order"][0].startswith("10")
     assert out["race"]["authority"] == "client data" and out["race"]["can_make"]
     assert out["speed"]["rank"].endswith("(1 = fastest)")
-    # The summary is built to fit: the size cut may take the oldest days of the rules in force, nothing else.
+    # The summary is built to fit: the size cut takes the rules in force first, then lists its sections hold in
+    # full (class quests, bag sizes); never the gear, gold, race or route.
     cut = (out.get("trimmed") or {}).get("cut", {})
-    assert not [k for k in cut if not k.startswith("rules_in_force")], cut
+    assert not [k for k in cut if not k.startswith(("rules_in_force", "class_quests.", "bags."))], cut
     assert out["sections"]["names"] == list(prealt.SECTIONS)
     race = out["race"]
     assert race["races_on_side"] == sorted(race["can_make"] + race["cannot_make"])
@@ -150,17 +152,42 @@ def test_gear_is_quests_and_dungeons_first_and_buys_fit_the_gold(full):
             for r in b["buy"]:
                 assert r["gain"] > 0 and r["gain_per_gold"] == round(r["gain"] / max(r["copper"], 1) * 10000, 2)
         buys = g["gear"]
-        assert buys["budget_copper"] == 12_345_678 - g["parts_copper"]["bags"] - g["parts_copper"]["profession_mats"]
-        assert g["parts_copper"]["boe_gear"] == buys["now_copper"] <= buys["budget_copper"]
-    # The pick itself: by gain per gold, while the running sum fits.
-    gear = {"by_bracket": [{"levels": [10, 19], "buy": [
-        {"item": "A", "item_id": 1, "slot": "Back", "copper": 50_000, "gain": 5.0, "gain_per_gold": 1.0},
-        {"item": "B", "item_id": 2, "slot": "Chest", "copper": 10_000, "gain": 4.0, "gain_per_gold": 4.0},
-        {"item": "C", "item_id": 3, "slot": "Head", "copper": 30_000, "gain": 6.0, "gain_per_gold": 2.0}]}]}
-    got = prealt.gear_buys(gear, 45_000)
-    assert [r["item"] for r in got["now"]] == ["B", "C"] and got["now_copper"] == 40_000
-    assert [r["item"] for r in got["later"]] == ["A"]
-    assert prealt.gear_buys(gear, None)["now"] == []
+        assert g["parts_copper"]["boe_gear"] == buys["now_copper"] == sum(r["copper"] for r in buys["now"])
+        assert g["when"][-1]["so_far_copper"] == g["total_copper"]
+        values = [r["value"] for r in buys["ranked"]]
+        assert values == sorted(values, reverse=True)
+        assert all(r["counted"] is (buys["bag_bar"] is None or r["value"] >= buys["bag_bar"])
+                   for r in buys["ranked"])
+
+
+def test_a_buy_is_worth_its_levels_kept_against_the_bag_upgrade():
+    # Owner, 2026-12-20: value = gain x levels kept / gold; "for 1 level, not good; for 10 levels at level 15,
+    # great". The bar: the plan's bag upgrade by the same rule (4 x 2 slots x 59 levels / 87g 51s = 5.39 a gold).
+    bags = {"set_aside": {"slots": 14, "item": "Runecloth Bag", "copper": 12_408},
+            "upgrade": {"slots": 16, "item": "Traveler's Backpack", "extra_copper": 875_192}}
+    bar, f = prealt.bag_bar(bags)
+    assert bar == round(8 * 59 / 87.5192, 2) and "8 slots x 59 levels" in f
+    one = {"item": "One-level gloves", "item_id": 1, "slot": "Hands", "wear_at": 9, "copper": 249_500, "gain": 1.0,
+           "score": 1, "gain_per_gold": 0.04, "from_level": 9, "levels_kept": 1}
+    ten = {"item": "Ten-level helm", "item_id": 2, "slot": "Head", "wear_at": 15, "copper": 10_000, "gain": 6.0,
+           "score": 20, "gain_per_gold": 6.0, "from_level": 15, "levels_kept": 10}
+    got = prealt.gear_buys({"by_bracket": [{"levels": [1, 9], "buy": [one]}, {"levels": [10, 19], "buy": [ten]}]},
+                           bar)
+    assert [r["item"] for r in got["ranked"]] == ["Ten-level helm", "One-level gloves"]
+    assert [r["item"] for r in got["now"]] == ["Ten-level helm"] and got["now_copper"] == 10_000
+    assert [r["running_copper"] for r in got["ranked"]] == [10_000, 259_500]
+    assert got["ranked"][0]["value"] == 60.0 and got["ranked"][1]["value"] == 0.04
+
+
+def test_materials_are_due_at_their_trainer_rank():
+    # A step from skill 1 is Apprentice (level 1), from 75 Journeyman (10), from 150 Expert (20), from 225 Artisan
+    # (35, the KB's profession.tiers); the total is split by each step's reagents x crafts x price, summing exactly.
+    spell = 2963  # Bolt of Linen Cloth: 2 Linen Cloth (data/craft-reference.json)
+    steps = [{"spell": spell, "from": 1, "crafts": 10}, {"spell": spell, "from": 80, "crafts": 10},
+             {"spell": spell, "from": 230, "crafts": 20}]
+    due = prealt.mats_due(steps, {LINEN: 20}, 1001)
+    assert set(due) == {1, 10, 35} and sum(due.values()) == 1001 and due[35] > due[1]
+    assert prealt.mats_due([], {}, 500) == {1: 500} and prealt.mats_due([], {}, 0) == {}
 
 
 def test_what_the_main_holds_is_in_send(plans):
@@ -466,7 +493,9 @@ def test_the_summary_keeps_the_whole_plan_in_short(plans, full, cls):
     assert pro["planned"] == whole["professions"]["planned"] and pro["class_meta_pair"] == whole["professions"][
         "class_meta_pair"]
     assert pro["chosen"]["runner_up"] == whole["professions"]["chosen"]["runner_up"]
-    assert [b["free"] for b in out["gear"]["by_bracket"]] == [b["free"] for b in whole["gear"]["by_bracket"]]
+    # Every free row, the summary's without the kills counted and with the reliable piece by its kind only.
+    assert [b["free"] for b in out["gear"]["by_bracket"]] == [[prealt._short_row(x) for x in b["free"]]
+                                                               for b in whole["gear"]["by_bracket"]]
     assert sum(len(b["free"]) for b in out["gear"]["by_bracket"]) >= 60  # real-sized: ~80 a class
     assert [t["level"] for t in out["gold"]["riding"]] == [40, 60] and out["gold"]["f"] == whole["gold"]["f"]
     assert out["levelling"]["talent_order"] == whole["levelling"]["talent_order"]
@@ -590,13 +619,33 @@ def test_free_gear_is_levelling_gear_the_side_can_reach(full):
     assert prealt._free_source(u([{**quest, "quest_id": 1740}]), {"quality": 5}, "Alliance") is None
     assert prealt._free_source(u([{**quest, "quest_id": 1740}]), {"quality": 4, "rep": [910, 3]}, "Alliance") is None
     assert prealt._free_source(u([rfc]), blue, "Alliance") is None
-    assert prealt._free_source(u([rfc]), blue, "Horde") == "Ragefire Chasm: Jergosh the Invoker"
+    assert prealt._free_source(u([rfc]), blue, "Horde") == \
+        "Ragefire Chasm: Jergosh the Invoker; rare drop: chance unknown"
     assert prealt._free_source(u([{**rfc, "dungeon": False, "zone": "Molten Core"}]), blue, "Horde") is None
     names = {x.split(": ", 1)[1].split(" (")[0] for out in full.values() for b in out["gear"]["by_bracket"]
              for x in b["free"]}
     assert not names & {"Thunderfury, Blessed Blade of the Windseeker", "Atiesh, Greatstaff of the Guardian",
                         "Onyxia Tooth Pendant", "Signet Ring of the Bronze Dragonflight"}
     assert not [x for out in full.values() for b in out["gear"]["by_bracket"] for x in b["free"] if "Ragefire" in x]
+
+
+def test_a_caster_starts_with_a_wand_and_rare_drops_say_their_odds(plans, full):
+    # A Gnome Warlock's Dun Morogh quests give staves and daggers with melee DPS only, which a caster's levelling
+    # weights count 0: the wand is its weapon, bought now for 1s 55c (Artisan materials no longer hold it back).
+    b = plans["Warlock"]["gear"]["by_bracket"][0]
+    assert b["levels"] == [1, 9] and "melee DPS 0" in b["weapons"]
+    assert any(x.startswith("1-9 Ranged: Lesser Magic Wand 1s 55c") for x in plans["Warlock"]["gold"]["gear_now"])
+    # Every drop says its chance; a rare one (under 8%, or no chance in the data) its runs and the slot's surest
+    # piece.
+    rows = [x for out in full.values() for g in out["gear"]["by_bracket"] for x in g["free"] if " (quest " not in x
+            and "(made: " not in x]
+    assert rows and all("drop " in x or "drop: chance unknown" in x for x in rows)
+    assert all("expect " in x.split("; reliable")[0] for x in rows if "rare drop " in x)
+    assert all("; reliable: " in x for x in rows if "rare drop" in x)
+    destiny = next(x for x in full["Warrior"]["gear"]["by_bracket"][5]["free"] if x.startswith("Main hand: Destiny"))
+    assert "rare drop: chance unknown" in destiny and "reliable: Warblade of Caer Darrow (quest " in destiny
+    assert prealt._odds({"chance_pct": 1}) == "rare drop 1%: expect 100 runs"
+    assert prealt._odds({"chance_pct": 14.2857, "kills": 14}) == "drop 14% (14 kills)"
 
 
 def test_the_last_bracket_is_scored_with_the_levelling_weights(full):

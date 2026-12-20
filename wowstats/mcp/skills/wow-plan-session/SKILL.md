@@ -28,7 +28,9 @@ prices what it is asked. The choice is yours to make and to argue.
    gear row), the main makes it cheaper than the house sells it: say the craft cost, the house price and
    any recipe to buy first (its learn row); a reagent made on a cooldown (Mooncloth) says the cooldown, the
    days it takes and buying the reagent as the other way; a pick with a condition says the pattern's source is
-   unknown. Riding for a Warlock or Paladin comes from the class mount quests
+   unknown. A house buy counts when its gain x levels kept per gold beats the bag upgrade's (`gold.gear_f`):
+   say the gain, the levels kept and the price. A rare drop row names the slot's reliable piece: give both,
+   with the runs the drop takes. Riding for a Warlock or Paladin comes from the class mount quests
    (class_quest, with its source); say the trainer price as the other way when the quest cost is unknown.
    If the server refuses `alt` (for instance "alt is an object"), the connector's tool list is stale:
    tell the player to reconnect it. Never answer a pre-alt question with `class=` instead: that is the

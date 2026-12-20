@@ -54,6 +54,7 @@ from datetime import UTC, datetime, timedelta
 BUDGET_S = 30.0  # WOW_WARMUP_S; 0: no warm-up
 ACTIVE_DAYS = 7  # WOW_WARMUP_DAYS
 LOCK_FILE = "warm-copy.lock"
+REBUILD_POLL_S = 0.5  # how often the copies step looks again at a roster whose first build is under way
 
 _START_LOCK = threading.Lock()
 _STARTED: dict = {}  # "thread", "report": this process' one warm-up
@@ -131,6 +132,32 @@ def line(report: dict) -> str:
 # ------------------------------------------------------------ the steps
 
 
+def _roster(app) -> list[dict]:
+    """A person's characters. In a process whose builder makes the answers (prebuilt's `watched`: mcp-stdio, a
+    single process) App.chars only reads the set, and an MCP-only set holds no roster until a page asks
+    (NotBuilt: the warm-up warmed no copy, 2026-12-20): read it as a page does, worked out when the set is lazy."""
+    from wowstats import prebuilt
+
+    if getattr(getattr(app, "prebuilt", None), "watched", False):
+        return prebuilt.Shelf(app.prebuilt).read("chars", ("chars", ()), wait=None)["chars"]
+    return app.chars()["chars"]
+
+
+def _rebuilding(apps: list) -> bool:
+    """Whether a person's roster can't be read yet because its first page build is under way
+    (prebuilt.Rebuilding): started with the process, as the warm-up is."""
+    from wowstats import prebuilt
+
+    for app in apps:
+        try:
+            _roster(app)
+        except prebuilt.Rebuilding:
+            return True
+        except Exception:  # noqa: BLE001, S112 - a list that doesn't read for another reason: active() skips it
+            continue
+    return False
+
+
 def active(apps: list, days: float, now: datetime | None = None) -> list[tuple[object, str]]:
     """(app, character) of the characters with an event in the last `days`:
     each person's newest first (the default character ahead), the people in
@@ -142,7 +169,7 @@ def active(apps: list, days: float, now: datetime | None = None) -> list[tuple[o
     per = []
     for app in apps:
         try:
-            rows = app.chars()["chars"]
+            rows = _roster(app)
         except Exception:  # noqa: BLE001 - a person whose list doesn't read: warmed by their first call
             continue
         first = getattr(getattr(app, "settings", None), "default_char", None)
@@ -204,7 +231,14 @@ def chars_step(apps: Callable[[], list], days: float, work: Callable[[object, st
     def step(budget: Budget):
         from wowstats import calltrace, priority
 
-        todo = active(apps(), days)
+        # The page set's first build starts with the process: its roster reads once that build is out
+        # (2026-12-20: right after a start every roster was Rebuilding, the copies step warmed none).
+        while True:
+            building = _rebuilding(apps())
+            todo = active(apps(), days)
+            if todo or not building or budget.left() <= 0:
+                break
+            time.sleep(REBUILD_POLL_S)
         if cap is not None:
             todo = todo[:cap()]
         each: dict[str, float] = {}

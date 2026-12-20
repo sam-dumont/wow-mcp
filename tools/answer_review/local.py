@@ -104,7 +104,7 @@ async def calls(server, steps: list[dict], out: Path) -> list[dict]:
     return index
 
 
-def run(calls_file: Path, out: Path, snap: Path, now: str | None, char: str | None) -> int:
+def run(calls_file: Path, out: Path, snap: Path, now: str | None, char: str | None, warm: str = "start") -> int:
     import yaml
 
     if not (snap / "events").is_dir():
@@ -133,6 +133,12 @@ def run(calls_file: Path, out: Path, snap: Path, now: str | None, char: str | No
         ctx.title, ctx.prepared = app.title, app.read_mcp
         app.mcp_context = lambda: ctx
         prebuilt.start(lambda: [app])
+        if warm != "off":  # as mcp-stdio: the startup warm-up in the background (wowstats.warmup)
+            from wowstats import warmup
+
+            t = warmup.start(dict(os.environ), lambda: [app], "single", out=sys.stdout)
+            if warm == "wait" and t is not None:
+                t.join()  # its `warm-up:` line printed: the first call after a finished warm-up
         server = build_server(Who(base=ctx), auth=None)
         print(json.dumps({"ready_s": round(time.monotonic() - t0, 2)}), flush=True)
         return asyncio.run(calls(server, steps, out))
@@ -163,12 +169,15 @@ def main(argv: list[str]) -> int:
     r.add_argument("--snap", default=str(SNAP))
     r.add_argument("--now")
     r.add_argument("--char")
+    r.add_argument("--warm", choices=("start", "wait", "off"), default="start",
+                   help="the startup warm-up: start it as mcp-stdio does (default), wait for it before the first "
+                        "call, or none")
     a = ap.parse_args(argv)
     snap = outside_repo(Path(a.snap), "the snapshot folder")
     snap.mkdir(parents=True, exist_ok=True)
     if a.cmd == "snapshot":
         return snapshot(Path(a.sent).expanduser(), snap)
-    return run(Path(a.calls), outside_repo(Path(a.out), "the answers folder"), snap, a.now, a.char)
+    return run(Path(a.calls), outside_repo(Path(a.out), "the answers folder"), snap, a.now, a.char, a.warm)
 
 
 if __name__ == "__main__":
