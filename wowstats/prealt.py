@@ -115,12 +115,17 @@ def _makers_of(item_id: int) -> list[tuple[int, dict]]:
     return got[1].get(int(item_id), [])
 
 
-def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False) -> dict | None:
+def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False,
+              unknown_source: bool = False) -> dict | None:
     """The cheapest way the main makes `count` of an item: a recipe of a profession it has at the rank the recipe
     asks, the materials from its bags and bank first (a bolt or leather it can make from what it holds, made),
     the rest at the house (`day`) or a vendor, and the recipe's price when the main isn't known to have it (its
     pattern at the house or a vendor, or the trainer). None when the main can't make it. `codex`: a pattern sold by
-    a vendor only Polestar's Codex knows counts too (crafting.recipe_state: a soul bag's pattern in Tanaris)."""
+    a vendor only Polestar's Codex knows counts too (crafting.recipe_state: a soul bag's pattern in Tanaris).
+    `unknown_source`: a recipe whose pattern no source in the data teaches is priced too, its `learn` saying the
+    source unknown and `copper` None (`mats_copper` the materials alone). The materials are booked by
+    crafting.book_reagents, the professions tool's costing: a reagent made on a cooldown (Mooncloth) is said in
+    `reagent_cooldowns`, with buying it as the other way."""
     best = None
     for spell, r in _makers_of(item_id):
         line, rank = r.get("p"), who.ranks.get(r.get("p")) or 0
@@ -129,13 +134,14 @@ def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False)
         rs = crafting.recipe_state(line, spell, who, codex=codex)
         sel = rs.get("selected") or {}
         own = rs["state"] in ("known", "in_bags")
-        if rs["known"] is False and not sel:
+        if rs["known"] is False and not sel and not (unknown_source and rs.get("pattern")):
             continue  # not known and nothing in the data teaches it
         if rank < (sel.get("skill") or rs.get("trainer_skill") or r.get("y") or 0):
             continue
         crafts = -(-count // (r.get("n") or 1))
         led = crafting.Ledger(who)
-        between = _book(r, crafts, led, {i: sp[0] for i, sp in crafting._makers(line, who).items() if i != item_id})
+        between, cds = crafting.book_reagents(r, crafts, led, {i: sp[0] for i, sp in crafting._makers(line, who).items()
+                                                              if i != item_id})
         rows = led.rows()
         # Every unit to buy at the house's price, past the units its newest scan listed too (`house_listed` says
         # how many it had: the rest may cost more).
@@ -147,6 +153,10 @@ def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False)
                                      if sel.get("pattern") else {}),
                                   **({"day": sel["seen_day"]} if sel.get("seen_day") else {}),
                                   "if": "the main doesn't know it" if rs["known"] is None else "not known"}
+        if learn and not sel:  # a pattern no source in the data teaches (Pattern: Felcloth Bag)
+            learn = {"kind": None, "copper": None, "pattern": rs.get("pattern"),
+                     "source": "unknown: no trainer, vendor, drop or auction house listing for the pattern in the "
+                               "data", "if": learn["if"]}
         learn_c = 0 if own else sel.get("copper")
         total = None if mats is None or learn_c is None else mats + learn_c
         way = {"recipe": r.get("name"), "spell": spell, "profession": craftdata.NAMES.get(line), "crafts": crafts,
@@ -159,6 +169,7 @@ def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False)
                          **({"house_listed": x["ah_listed"]} if x.get("beyond_listed") else {})} for x in rows],
                **({"made_on_the_way": [{"recipe": (craftdata.recipe(b["spell"]) or {}).get("name"),
                                         "crafts": b["count"]} for b in between]} if between else {}),
+               **({"reagent_cooldowns": cds} if cds else {}),
                "mats_copper": mats, **({"learn": learn} if learn else {}), "copper": total,
                **({"unit_copper": total // count} if total is not None else {}),
                **({"unpriced": [x["name"] for x, c in zip(rows, costs, strict=True) if c is None]}
@@ -166,33 +177,6 @@ def craft_way(item_id: int, count: int, who: craftdata.Who, codex: bool = False)
         if best is None or (total is not None and (best["copper"] is None or total < best["copper"])):
             best = way
     return best
-
-
-def _book(r: dict, crafts: int, led: crafting.Ledger, makers: dict[int, int]) -> list[dict]:
-    """Books a recipe's reagents for `crafts` crafts: each from the main's bags and bank first, then made from
-    what it holds (bolts from its cloth), then bought; a reagent the house doesn't price is made from bought
-    materials when those are priced. Returns the in-between crafts [{spell, count}]."""
-    between = []
-    for item, n in r["r"]:
-        need = n * crafts
-        take = min(led.held_left(item), need)
-        led.add(item, take)
-        need -= take
-        sub = craftdata.recipe(makers[item]) if need and item in makers else None
-        if sub:
-            per = sub.get("n") or 1
-            can = min((led.held_left(x) // q for x, q in sub["r"]), default=0)
-            k = max(0, min(-(-need // per), can))
-            if k < -(-need // per) and craftdata.unit_price(item, led.who) is None and all(
-                    craftdata.unit_price(x, led.who) for x, _q in sub["r"]):
-                k = -(-need // per)  # the rest isn't at the house: made from bought materials
-            if k > 0:
-                for x, q in sub["r"]:
-                    led.add(x, q * k)
-                between.append({"spell": makers[item], "count": k})
-                need = max(0, need - k * per)
-        led.add(item, need)
-    return between
 
 
 def buy_or_craft(buy_copper: int | None, way: dict | None) -> str | None:
@@ -305,15 +289,33 @@ def tree_first(cls: str) -> list[dict]:
     each other tree in the order the path first enters it, each tree's own points in the path's order. The path's
     per-point median levels hop between trees (an Enhancement Shaman's Tidal Focus at 32, Concussion at 50 between
     Enhancement points), a mix no guide plays; a tree's row gates count that tree's points only, so keeping each
-    tree's order keeps every pick legal (classguide.check_path)."""
+    tree's order keeps every pick legal (classguide.check_path).
+
+    One point a level from 10: a talent of one rank (an ability or a key passive: Mortal Strike) goes at the first
+    level its row allows given the points spent (talentgen.legal_space: 5 points a row in its tree, its arrow's
+    source maxed), ahead of the multi-rank points of the same tree the path put before it. The path's own order
+    had the Warrior's Mortal Strike at 42 though its 30th Arms point came at 39 (owner's review, 2026-12-20)."""
+    from wowstats import talentgen
+
     p = classguide.path(cls)
     got = classguide.picks(cls)
     trees = list(dict.fromkeys([p.get("tree"), *(x["tree"] for x in got)]))
-    order = [x for t in trees for x in got if x["tree"] == t]
-    out, seen = [], {}
-    for lv, x in zip(range(10, 10 + len(order)), order, strict=False):
-        seen[x["talent"]] = seen.get(x["talent"], 0) + 1
-        out.append({**x, "level": lv, "rank": seen[x["talent"]]})
+    left = [x for t in trees for x in got if x["tree"] == t]
+    out, ranks = [], {}
+    lv = 10
+    while left:
+        take = 0
+        for i, x in enumerate(left[1:], 1):
+            if x["tree"] != left[0]["tree"]:
+                break
+            if x.get("max") == 1 and not ranks.get(x["talent"]) and not talentgen.legal_space(
+                    cls, lv, ranks)["talents"].get(x["talent"], {}).get("why_not", [None]):
+                take = i
+                break
+        x = left.pop(take)
+        ranks[x["talent"]] = ranks.get(x["talent"], 0) + 1
+        out.append({**x, "level": lv, "rank": ranks[x["talent"]]})
+        lv += 1
     return out
 
 
@@ -358,47 +360,98 @@ def speed_section(cls: str, faction: str) -> dict:
 SIDE_BIT = {"Alliance": 1, "Horde": 2}
 SRC_QUEST_GATES = ("forever-db's quest table (data/forever-reference.json gear_quests and quest_gates: side, race "
                    "and class masks)")
+SRC_QUEST_PLACES = ("data/quest-places.json.gz (forever-db's quest sides and spawns, Polestar's guides placing the "
+                    "givers)")
+
+
+def _class_quest_ids(cls_bit: int) -> set[int]:
+    """The class's own quests below level 60: those whose class mask is this class alone (forever-db gates them
+    only when they reward gear), and every quest of the same name the gates don't give to another class (the
+    chain's other steps carry no gate: Call of Water has twelve ids, two gated)."""
+    from wowstats import forever
+
+    d = forever.data()
+    quests = d.get("quests") or {}
+    gated = {int(q) for q in set(d.get("gear_quests") or {}) | set(d.get("quest_gates") or {})
+             if forever.quest_gates(q)[2] == cls_bit}
+    names = {(quests.get(str(q)) or [None])[0] for q in gated} - {None}
+    out = set()
+    for q, info in quests.items():
+        if info and info[0] in names and forever.quest_gates(q)[2] in (0, cls_bit):
+            req = (info + [None, None, None])[2]
+            if (req or 0) < classguide.MAX_LEVEL:
+                out.add(int(q))
+    return out
+
+
+def _quest_side(q: int, faction: str) -> tuple[bool, str]:
+    """(this side can take it, from which data): quest-places' side (forever-db, `s`: 0 both, 1 Alliance,
+    2 Horde), else forever-db's gates (side and race masks)."""
+    from wowstats import forever, questplaces
+
+    mine = SIDE_BIT.get(faction, 0)
+    row = (questplaces.data().get("quests") or {}).get(str(q))
+    if row and row.get("s") is not None:
+        return (row["s"] == 0 or row["s"] == mine), "quest-places"
+    side, rmask, _c = forever.quest_gates(q)
+    races = sum({classguide.RACE_BIT[race_key(r["race"])] for r in races_of(faction)
+                 if race_key(r["race"]) in classguide.RACE_BIT}) | classguide.SKYBORNE_BITS.get(faction.lower(), 0)
+    return (side in (0, 3) or bool(side & mine)) and (not rmask or bool(rmask & races)), "gates"
+
+
+def _giver(q: int) -> dict | None:
+    """The quest's first giver: its name and zone (quest-places, Polestar's guides placing it, else forever-db's
+    spawns)."""
+    from wowstats import forever, questplaces
+
+    row = (questplaces.data().get("quests") or {}).get(str(q)) or {}
+    for kind, gid, place in row.get("g") or []:
+        name = forever.npc_name(gid) if kind == "n" else (questplaces.data().get("objects") or {}).get(str(gid))
+        zone = next((forever.ui_map(u) for u, _x, _y in (place or {}).get("p") or []), None)
+        return {"giver": name or f"{'npc' if kind == 'n' else 'object'} {gid}", **({"zone": zone} if zone else {}),
+                "authority": "guide" if (place or {}).get("via") == "guide" else "datamined"}
+    return None
 
 
 def class_quests(cls: str, faction: str) -> dict:
-    """The class's own quests (class mask with the class's bit, not every class) to level 59 that only the other
-    side gets (side and race masks), no quest of the same name for this side: a Dwarf Shaman has no Da Voodoo. The
-    masks are forever-db's (datamined from the server); the client's tables don't carry a quest's races."""
+    """The class's own quests to level 59, per side: the chains this side takes (`this_side`, each with its quest
+    ids, levels and first giver) and the ones only the other side gets (`other_side_only`: no quest of the same
+    name for this side; a Dwarf Shaman has no Da Voodoo). A quest's side is forever-db's (quest-places' `s`, else
+    the gates' side and race masks): datamined; the client's tables hold no quest races. A Dwarf Shaman's Call of
+    Fire, Water and Air are their own Alliance quests (94466...), not the Horde's 1525 or 1531."""
     from wowstats import forever
 
     bit = next((b for b, c in talents.CLASS_BITS.items() if c == cls), None)
     if bit is None:
         return {"unknown": f"no class bit for {cls.title()}"}
-    d = forever.data()
-    mine = SIDE_BIT.get(faction, 0)
-    races = sum({classguide.RACE_BIT[race_key(r["race"])] for r in races_of(faction)
-                 if race_key(r["race"]) in classguide.RACE_BIT}) | classguide.SKYBORNE_BITS.get(faction.lower(), 0)
-    ids = set(d.get("gear_quests") or {}) | set(d.get("quest_gates") or {})
-    rows, own = [], set()
-    for q in ids:
-        side, rmask, classes = forever.quest_gates(q)
-        if classes != bit:
-            continue  # a class quest is this class's alone
-        info = (d.get("quests") or {}).get(str(q)) or []
-        name, level, req = (info + [None, None, None])[:3]
-        if not name or (req or 0) >= classguide.MAX_LEVEL:
-            continue
-        if (side in (0, 3) or side & mine) and (not rmask or rmask & races):
-            own.add(name)
-        else:
-            rows.append({"quest": name, "quest_id": int(q), "level": level, "from_level": req})
-    by_name: dict[str, dict] = {}
-    for r in sorted(rows, key=lambda r: r["quest_id"]):
-        if r["quest"] not in own:
-            by_name.setdefault(r["quest"], r)
-    other = [f"{r['quest']} (quest {r['quest_id']}, level {r['level']}, from {r['from_level']})"
-             for r in sorted(by_name.values(), key=lambda r: (r["from_level"] or 0, r["quest"]))]
-    return {"other_side_only": other, "authority": "datamined", "src": SRC_QUEST_GATES,
-            "how": f"the class's own quests (class mask: this class alone) below level 60 that the {faction} "
-                   "side's races can't take (side and race masks), none of the same name open to them",
-            "note": "side and race masks are forever-db's (datamined from the server); the client's tables hold no "
-                    "quest races, so no client-data check exists; a guide saying the same is a second source, not "
-                    "a stronger one"}
+    quests = forever.data().get("quests") or {}
+    mine: dict[str, list] = {}
+    theirs: dict[str, list] = {}
+    for q in sorted(_class_quest_ids(bit)):
+        name, level, req = ((quests.get(str(q)) or []) + [None, None, None])[:3]
+        ok, _how = _quest_side(q, faction)
+        (mine if ok else theirs).setdefault(name, []).append((q, level, req))
+
+    def chain(name: str, qs: list) -> str:
+        lv = sorted({x[1] for x in qs if x[1]})
+        first = min(qs, key=lambda x: (x[2] or 0, x[0]))
+        g = _giver(first[0])
+        return (f"{name} (level {lv[0] if lv else '?'}{f'-{lv[-1]}' if len(lv) > 1 else ''}, from {first[2] or 1}"
+                + (f"; giver {g['giver']}" + (f" ({g['zone']})" if g.get("zone") else "") if g else "")
+                + f"; quest{'s' if len(qs) > 1 else ''} {', '.join(str(x[0]) for x in qs)})")
+
+    def order(d: dict) -> list[str]:
+        return [chain(n, qs) for n, qs in sorted(d.items(), key=lambda kv: (min(x[2] or 0 for x in kv[1]), kv[0]))]
+
+    other = {n: qs for n, qs in theirs.items() if n not in mine}
+    return {"this_side": order(mine), "other_side_only": order(other), "side": faction,
+            "authority": "datamined", "src": f"{SRC_QUEST_PLACES}; {SRC_QUEST_GATES}",
+            "givers_authority": "guide (Polestar's guides place the giver), else datamined (forever-db spawns)",
+            "how": f"the class's own quests below level 60 (forever-db's class mask, and the quests of the same name "
+                   f"no other class's mask claims), split by side: this_side the {faction} side takes, "
+                   "other_side_only none of the same name open to it",
+            "note": "sides are forever-db's (datamined from the server); the client's tables hold no quest races, so "
+                    "no client-data check exists; a guide saying the same is a second source, not a stronger one"}
 
 
 # ---------------------------------------------------------------- gold to set aside
@@ -551,6 +604,19 @@ def bag_for(kind: str, cls: str, professions: list[str]) -> str | None:
     return f"{hit}: {u['holds']}" if hit else None
 
 
+def _special_pick(house: int | None, way: dict) -> dict:
+    """A class or profession bag (a Warlock's Felcloth Bag): buy_or_craft, and when the only unknown of the craft
+    is where the pattern comes from, the materials against the house's price with that condition said."""
+    learn = way.get("learn") or {}
+    if way.get("copper") is None and way.get("mats_copper") is not None and learn.get("source"):
+        cheaper = house is None or way["mats_copper"] < house
+        return {"pick": "craft" if cheaper else "buy",
+                "pick_if": (f"the main learns {learn.get('pattern') or 'the pattern'} (its source: unknown in the "
+                            f"data): materials {price_text(way['mats_copper'])}"
+                            + (f" against {price_text(house)} at the house" if house is not None else ""))}
+    return {"pick": buy_or_craft(house, way)}
+
+
 def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = None, cls: str = "",
                  professions: list[str] | None = None) -> dict:
     allbags = reference().get("bags") or {}
@@ -590,7 +656,9 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
         by_size.append({"slots": slots, "pick": how, "item": pick["item"], "item_id": pick["item_id"],
                         "copper": c["craft"]["copper"] if how == "craft" else buy,
                         **({"buy": {"item": b["item"], "copper": buy, "day": b["price"]["day"]}} if b else {}),
-                        **({"craft": {"item": c["item"], "copper": c["craft"]["copper"]}} if c else {})})
+                        **({"craft": {"item": c["item"], "copper": c["craft"]["copper"],
+                                      **({"cooldowns": [x["say"] for x in c["craft"]["reagent_cooldowns"]]}
+                                         if c["craft"].get("reagent_cooldowns") else {})}} if c else {})})
     # The size the gold sets aside: the biggest whose four the main's gold covers now (else the smallest priced),
     # the biggest when its gold isn't read.
     gold = main.gold_copper
@@ -605,7 +673,7 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
             if b["kind"] != kind:
                 continue
             p = _price(prices, int(i))
-            way = craft_way(int(i), 1, who, codex=True) if who and who.ranks else None
+            way = craft_way(int(i), 1, who, codex=True, unknown_source=True) if who and who.ranks else None
             rows.append((i, b, p, way))
         # The biggest with a price (the house's or a priced craft), else the biggest the main can get at all.
         rows.sort(key=lambda x: (not (x[2] or (x[3] and x[3]["copper"] is not None)), not (x[2] or x[3]),
@@ -615,7 +683,7 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
             if top is None and (p or way):
                 top = {"item": b["name"], "item_id": int(i), "slots": b["slots"],
                        **({"house_copper": p["copper"], "house_day": p["day"]} if p else {}),
-                       **({"craft": way, "pick": buy_or_craft(p["copper"] if p else None, way)} if way else {})}
+                       **({"craft": way, **_special_pick(p["copper"] if p else None, way)} if way else {})}
             else:
                 why = "the main can make it" if way else "listed at the house" if p else (
                     "no recipe the main can learn in the data" if _makers_of(int(i)) else "nobody makes it")
@@ -627,7 +695,8 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
     for x in extra:  # the full way stays in craft_on_main: the special row keeps its sum
         if isinstance(x["best"], dict) and isinstance(x["best"].get("craft"), dict):
             c = x["best"]["craft"]
-            x["best"] = {**x["best"], "craft": {k: c[k] for k in ("recipe", "profession", "copper", "learn",
+            x["best"] = {**x["best"], "craft": {k: c[k] for k in ("recipe", "profession", "known", "copper",
+                                                                  "mats_copper", "learn", "reagent_cooldowns",
                                                                   "unpriced") if k in c}}
     out = {"main_holds": held if main.held else "unknown: no bags read for the main",
            "house_cheapest_by_size": list(best.values()) if prices else "unknown: no auction house scan",
@@ -635,6 +704,8 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
            else "unknown: no profession read for the main",
            "four_by_size": by_size,
            **({"set_aside": {"slots": chosen["slots"], "item": chosen["item"], "copper": chosen["copper"],
+                             **({"cooldowns": chosen["craft"]["cooldowns"]} if chosen["pick"] == "craft"
+                                and (chosen.get("craft") or {}).get("cooldowns") else {}),
                              "f": "the biggest size in four_by_size whose four cost <= the main's gold "
                                   f"({price_text(gold) if gold is not None else 'not read: the biggest'})"}}
               if chosen else {}),
@@ -667,6 +738,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
     from wowstats.gear import advice as gearadvice
     from wowstats.gear import refdata as gearrefdata
     from wowstats.gear import sheets as gearsheets
+    from wowstats.gear import sources as gearsources
     from wowstats.gear import tables as geartables
 
     ref = gearrefdata.reference()
@@ -676,12 +748,17 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
             for i, p in (prices or {}).items()}
     sheet = gearsheets.sheet({"class": cls, "race": race, "faction": faction}, {})
     brackets, send, scoring = [], {}, None
-    for lo, hi in BRACKETS:
-        try:
-            a = gearadvice.advise(ref, sheet, level=hi, limit=40, every=True, held=main.held,
-                                  market={"items": sale, "latest": prices or {}, "money_copper": main.gold_copper})
-        except geartables.GearError as e:
-            return {"unknown": str(e)}, []
+    market = {"items": sale, "latest": prices or {}, "money_copper": main.gold_copper}
+    try:
+        # One memo of the items' sources for the six brackets, and each bracket's rows from its own floor: the
+        # brackets below were written out again by every higher one and dropped here (the Warrior's cold call took
+        # ~53 s in production on 2026-12-20, nearly all of it in these six calls).
+        with gearsources.source_memo():
+            advised = [gearadvice.advise(ref, sheet, level=hi, limit=40, every=True, held=main.held, rows_from=lo,
+                                         market=market) for lo, hi in BRACKETS]
+    except geartables.GearError as e:
+        return {"unknown": str(e)}, []
+    for (lo, hi), a in zip(BRACKETS, advised, strict=True):
         scoring = scoring or {"label": (a.get("scoring") or {}).get("label"),
                               "spec": (a.get("spec") or {}).get("label"), "src": (a.get("scoring") or {}).get("source")}
         per: dict = {}
@@ -798,26 +875,49 @@ def _meta_pair(cls: str) -> tuple[list[str], list[dict]]:
 
 
 def route_formula(steps: list[dict]) -> tuple[list[str], dict[int, list[str]]]:
-    """The route as lines ("219-231 Runecloth Belt x13: 3 Bolt of Runecloth, 1 Rune Thread a craft") and, per
-    material, the terms its count adds up from ("13 x 3 Runecloth Belt", "39 x 5 made Bolt of Runecloth"): each
-    step's crafts times its recipe's reagents (data/craft-reference.json, the client's), a reagent made on the way
-    (a bolt from cloth) counted as its own reagents."""
+    """The route as lines ("214-255 Runecloth Belt x150 (expected 130.8): 3 Bolt of Runecloth, 1 Rune Thread a
+    craft; takes 13 Bolt of Runecloth made at 205-214; makes 437 Bolt of Runecloth on the way (5 Runecloth
+    each)") and, per material, the terms its count adds up from: each step's crafts times its recipe's reagents
+    (data/craft-reference.json, the client's), less what an earlier step made ("- 13 made at 205-214"), a reagent
+    made on the way (a bolt from cloth) counted as its own reagents ("437 x 5 made Bolt of Runecloth for 214-255").
+    The units an earlier step made are taken first, as crafting.cheapest_route's ledger does. A step that is
+    Polestar's own says its guide step."""
     lines, terms = [], {}
+    pool: dict[int, list[list]] = {}  # item -> [[units left, "a-b"]] made by earlier steps
     for st in steps:
         r = craftdata.recipe(st["spell"]) or {}
+        span = f"{st['from']}-{st['to']}"
         made = {x["item"]: x for x in st.get("also") or []}
         regs = ", ".join(f"{n} {craftdata.name(i)}" for i, n in r.get("r") or [])
-        lines.append(f"{st['from']}-{st['to']} {st['name']} x{st['crafts']} (expected {st.get('crafts_expected')}): "
-                     f"{regs} a craft")
+        extra = []
         for i, n in r.get("r") or []:
+            need = n * st["crafts"]
+            used = []
+            for lot in pool.get(int(i), []):
+                k = min(lot[0], need - sum(u for u, _s in used))
+                if k > 0:
+                    lot[0] -= k
+                    used.append((k, lot[1]))
             m = made.get(i)
-            left = n * st["crafts"] - (m["count"] * ((craftdata.recipe(m["spell"]) or {}).get("n") or 1) if m else 0)
+            per = ((craftdata.recipe(m["spell"]) or {}).get("n") or 1) if m else 1
+            on_way = m["count"] * per if m else 0
+            left = need - sum(u for u, _s in used) - on_way
+            minus = "".join(f" - {u} made at {sp}" for u, sp in used) + (f" - {on_way} made on the way" if m else "")
             if left > 0:
-                terms.setdefault(int(i), []).append(f"{st['crafts']} x {n} {st['name']}"
-                                                    + (f" - {n * st['crafts'] - left} made" if m else ""))
+                terms.setdefault(int(i), []).append(f"{st['crafts']} x {n} {st['name']} ({span}){minus}")
+            for u, sp in used:
+                extra.append(f"takes {u} {craftdata.name(i)} made at {sp}")
             if m:
-                for j, q in (craftdata.recipe(m["spell"]) or {}).get("r") or []:
-                    terms.setdefault(int(j), []).append(f"{m['count']} x {q} made {m['name']}")
+                sub = craftdata.recipe(m["spell"]) or {}
+                extra.append(f"makes {m['count']} {m['name']} on the way ("
+                             + ", ".join(f"{q} {craftdata.name(j)}" for j, q in sub.get("r") or []) + " each)")
+                for j, q in sub.get("r") or []:
+                    terms.setdefault(int(j), []).append(f"{m['count']} x {q} made {m['name']} for {span}")
+        if r.get("i"):
+            pool.setdefault(int(r["i"]), []).append([st["crafts"] * (r.get("n") or 1), span])
+        lines.append(f"{span} {st['name']} x{st['crafts']} (expected {st.get('crafts_expected')}): {regs} a craft"
+                     + "".join(f"; {x}" for x in extra)
+                     + (f"; Polestar's guide step {st['step']}" if st.get("step") else ""))
     return lines, terms
 
 
@@ -1173,3 +1273,126 @@ def parse(spec, main_faction: str | None) -> tuple[str, str | None, str, list[st
             raise AskError(f"alt.professions: {p!r} isn't a profession")
         profs.append(name)
     return cls, race, fac, profs
+
+
+# ---------------------------------------------------------------- what one call returns: the summary or a section
+
+# class_guide's `section` with `alt`: one part of the plan in full, paged by `offset` (alttools.prealt_answer).
+SECTIONS = ("race", "levelling", "speed", "class_quests", "send", "gold", "bags", "gear", "professions", "route",
+            "rules_in_force")
+SECTION_HOW = ("The plan's summary. A part in full (its sources, ids, every row): class_guide with the same `alt` "
+               "and `section`, paged by `offset` (next_offset).")
+
+
+def _pick_keys(d: dict, keys: tuple[str, ...]) -> dict:
+    return {k: d[k] for k in keys if k in d}
+
+
+def _route_short(r) -> dict | str:
+    if not isinstance(r, dict):
+        return r
+    return {**_pick_keys(r, ("to", "complete", "why_incomplete", "mats_copper", "recipes_copper", "craft_hours")),
+            "steps": len(r.get("steps") or []), "materials": len(r.get("mats") or []),
+            **({"unpriced": len(r["unpriced"])} if r.get("unpriced") else {})}
+
+
+def summary(out: dict) -> dict:
+    """The plan in one answer that always fits (alttools caps it at the knowledge base's size): what to do first
+    and every number it rests on, each part's long lists left to `section`. Lists are copied, so cutting the
+    summary never touches the kept plan."""
+    s = json.loads(json.dumps(out))  # a copy: the kept plan is shared between calls
+    race, lev, speed, gold, bags = (s.get(k) or {} for k in ("race", "levelling", "speed", "gold", "bags"))
+    gear, prof = s.get("gear") or {}, s.get("professions") or {}
+    if isinstance(race.get("by_race"), list):
+        race["by_race"] = [{**_pick_keys(r, ("race", "route_h_1_60", "asked")),
+                            "racials": [_pick_keys(x, ("name", "spell", "text")) for x in r.get("racials") or []]}
+                           for r in race["by_race"]]
+        race.pop("kb_new_combinations", None)
+    if lev.get("talent_order"):
+        lev = {**_pick_keys(lev, ("spec", "build", "talent_order", "talent_order_how", "path_source",
+                                  "guides_disagree")),
+               "statements": len(lev.get("spec_statements") or []) + len(lev.get("respec") or [])}
+    if isinstance(speed.get("solo"), list):
+        speed["solo"] = f"{len(speed['solo'])} statements: section speed"
+    if gold.get("riding"):
+        g = gold
+        gold = {**_pick_keys(g, ("total", "total_copper", "total_complete", "f", "parts_copper", "when",
+                                 "main_gold", "main_gold_copper", "main_covers", "main_short_copper")),
+                "riding": [_pick_keys(t, ("level", "name", "copper", "gold", "trainer_copper", "quest_cost"))
+                           | ({"class_quest": t["class_quest"]["quest"]} if t.get("class_quest") else {})
+                           for t in (g.get("riding") or {}).get("tiers") or []],
+                "training": _pick_keys(g.get("training") or {}, ("copper", "gold", "unpriced_ranks", "f")),
+                **({"gear_now": [_pick_keys(r, ("item", "slot", "levels", "copper"))
+                                 for r in (g.get("gear") or {}).get("now") or []],
+                    "gear_budget_f": (g.get("gear") or {}).get("budget_f")} if g.get("gear") else {})}
+    if bags.get("four_by_size"):
+        bags = {**_pick_keys(bags, ("set_aside", "four_by_size")),
+                "special": [{"kind": x["kind"], "for": x.get("for"),
+                             **({"best": _pick_keys(x["best"], ("item", "slots", "house_copper", "pick", "pick_if"))
+                                 | ({"craft_copper": x["best"]["craft"].get("copper"),
+                                     "learn": (x["best"]["craft"].get("learn") or {}).get("source")
+                                     or (x["best"]["craft"].get("learn") or {}).get("kind")}
+                                    if isinstance(x["best"].get("craft"), dict) else {})}
+                                if isinstance(x.get("best"), dict) else {"best": x.get("best")})}
+                            for x in bags.get("special") or []]}
+    if isinstance(gear.get("by_bracket"), list):
+        gear = {**_pick_keys(gear, ("weights", "unknown")),
+                "by_bracket": [{"levels": b["levels"], "free_slots": b.get("free_slots"), "free": b.get("free"),
+                                "buys": len(b.get("buy") or [])} for b in gear["by_bracket"]],
+                "how": "free: per slot the best quest reward or dungeon drop (\"slot: item (source) score\"); buys: "
+                       "the house's BoE items that score above it, in section gear; gold.gear_now: those bought now"}
+    if prof.get("routes"):
+        ch = prof.get("chosen") or {}
+        prof = {**_pick_keys(prof, ("main_has", "class_meta_pair", "planned")),
+                "chosen": {**_pick_keys(ch, ("pick", "why", "runner_up", "runner_up_why",
+                                             "meta_pair_duplicates_main")),
+                           **({"kept_for_bound_gear": {p: [x["item"] for x in v]
+                                                       for p, v in ch["kept_for_bound_gear"].items()}}
+                              if ch.get("kept_for_bound_gear") else {})},
+                "routes": {k: _route_short(v) for k, v in prof["routes"].items()}}
+    cq = s.get("class_quests") or {}
+    if isinstance(cq.get("this_side"), list):
+        # The quest ids stay in section class_quests: "Call of Water (level 20-23, from 20; giver ...)".
+        cq = {**{k: [x.split("; quest")[0] + ")" for x in cq[k]] for k in ("this_side", "other_side_only")},
+              **_pick_keys(cq, ("side", "authority"))}
+    if race.get("src"):
+        race = {k: v for k, v in race.items() if k not in ("src", "route_h_note")}
+    s.update(race=race, levelling=lev, speed=speed, gold=gold, bags=bags, gear=gear, professions=prof,
+             class_quests=cq)
+    s["sections"] = {"names": list(SECTIONS), "how": SECTION_HOW}
+    return s
+
+
+def _tag(rows: list, **tag) -> list[dict]:
+    return [{**tag, **(r if isinstance(r, dict) else {"row": r})} for r in rows or []]
+
+
+def section_rows(name: str, body) -> tuple[dict, list[dict]]:
+    """A section as (its head, its rows): the rows are what pages (each self-describing: which bracket, which
+    profession, which list), the head rides on every page."""
+    if not isinstance(body, dict):
+        return {"value": body}, []
+    b = json.loads(json.dumps(body))
+    if name == "gear" and isinstance(b.get("by_bracket"), list):
+        rows = [r for x in b["by_bracket"] for r in _tag(x.get("free") or [], levels=x["levels"], kind="free")
+                + _tag(x.get("buy") or [], levels=x["levels"], kind="buy")]
+        b["by_bracket"] = [{"levels": x["levels"], "free_slots": x.get("free_slots"), "free": len(x.get("free") or []),
+                            "buy": len(x.get("buy") or [])} for x in b["by_bracket"]]
+        return b, rows
+    if name == "professions" and isinstance(b.get("routes"), dict):
+        rows = []
+        for p, r in b["routes"].items():
+            if isinstance(r, dict):
+                rows += _tag(r.get("steps") or [], profession=p, kind="step")
+                rows += _tag(r.get("mats") or [], profession=p, kind="material")
+        b["routes"] = {k: _route_short(v) for k, v in b["routes"].items()}
+        return b, rows
+    lists = {"send": ("bags", "gear", "mats"), "race": ("by_race",), "bags": ("craft_on_main", "special",
+                                                                              "main_holds", "house_cheapest_by_size"),
+             "rules_in_force": ("rules",), "class_quests": ("this_side", "other_side_only"),
+             "levelling": ("spec_statements", "respec"), "speed": ("solo",)}.get(name, ())
+    rows = []
+    for k in lists:
+        if isinstance(b.get(k), list):
+            rows += _tag(b.pop(k), list=k)
+    return b, rows

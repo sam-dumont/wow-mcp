@@ -434,6 +434,60 @@ def craft_quote(r: dict, who: craftdata.Who, target: int) -> dict:
     return quote
 
 
+def book_reagents(r: dict, crafts: int, led: Ledger, makers: dict[int, int]) -> tuple[list[dict], list[dict]]:
+    """Books a recipe's reagents for `crafts` crafts, the one costing of a crafted item for every tool (the
+    professions tool's item plan, the pre-alt's bags and gear): each reagent from the bags and bank first, then
+    made from what they hold (bolts from cloth), then bought; a reagent the house doesn't price is made from bought
+    materials when those are priced. `makers`: reagent item -> the recipe that makes it (_makers).
+
+    A maker with its own cooldown (Mooncloth from Felcloth: one per 95 hours, the client's SpellCooldowns) makes a
+    reagent only when nobody sells it, as the levelling route does (_reagent_unit): the house's units are bought.
+    Either way it is said (`cooldowns`): the cooldown, the crafts and the days they take at least, how many the
+    held materials make, and buying the reagent as the other way with its price.
+
+    Returns (the in-between crafts [{spell, item, count}], the cooldown notes)."""
+    between, cooldowns = [], []
+    for item, n in r["r"]:
+        need = n * crafts
+        take = min(led.held_left(item), need)
+        led.add(item, take)
+        need -= take
+        sub = craftdata.recipe(makers[item]) if need and item in makers else None
+        if sub:
+            per = sub.get("n") or 1
+            cd = cooldown(makers[item])
+            buy = craftdata.unit_price(item, led.who)
+            can = min((led.held_left(x) // q for x, q in sub["r"]), default=0)
+            k = max(0, min(-(-need // per), can))
+            if k < -(-need // per) and buy is None and all(
+                    craftdata.unit_price(x, led.who) for x, _q in sub["r"]):
+                k = -(-need // per)  # the rest isn't at the house: made from bought materials
+            if cd:
+                h = cd["cooldown_h"]
+                made_k = 0 if buy is not None else k
+                cooldowns.append({
+                    "item": craftdata.name(item), "item_id": item, "need": need, "made_by": sub.get("name"),
+                    "spell": makers[item], "cooldown_h": h, "held_make": can * per,
+                    "crafts": made_k, "days_at_least": round(max(0, made_k - 1) * h / 24, 1),
+                    "buy_instead": ({"unit_copper": buy["copper"], "copper": buy["copper"] * need,
+                                     "from": buy["from"], **({"day": buy["seen_day"]} if buy.get("seen_day") else {})}
+                                    if buy else "not listed at the house"),
+                    "say": (f"{sub.get('name')} has a {h}-hour cooldown (client SpellCooldowns): "
+                            + (f"{need} bought at the house; making them instead takes {-(-need // per)} crafts, "
+                               f"{round(max(0, -(-need // per) - 1) * h / 24, 1)} days at least"
+                               if buy is not None else
+                               f"none listed at the house, so {k} crafts, one per cooldown: "
+                               f"{round(max(0, k - 1) * h / 24, 1)} days at least"))})
+                k = made_k
+            if k > 0:
+                for x, q in sub["r"]:
+                    led.add(x, q * k)
+                between.append({"spell": makers[item], "item": item, "count": k})
+                need = max(0, need - k * per)
+        led.add(item, need)
+    return between, cooldowns
+
+
 def _book_recipe(spell: int, crafts: int, led: Ledger, made_here: dict[int, int] | None = None) -> list[dict]:
     """Books a recipe's reagents for `crafts` crafts; a reagent made by an
     in-between craft (bolts) is made from what the holdings don't cover.
@@ -1332,6 +1386,9 @@ def _build(assign: list[_Cand], line: int, rank: int, target: int, who: craftdat
         could = resale(item, who, n * per, made_items.get(item, 0))
         if item:
             made_items[item] = made_items.get(item, 0) + n * per
+            # What the step makes feeds the later steps that take it (the 13 Bolts of Runecloth of a 205-214 bolt
+            # step go into the Runecloth Belts after it), as route() does: they were bought or made again.
+            led.produce(item, n * per)
         out["steps"].append({"step": guide_steps.get(c.spell), "title": None, "spell": c.spell, "item_id": item,
                              "name": c.r.get("name") or craftdata.name(item), "from": a, "to": b, "crafts": n,
                              "crafts_expected": round(crafts_between(a, b, y, g), 1), "yellow": y, "grey": g,
@@ -1764,7 +1821,13 @@ def plan(source: dict, item_id: int | None, who: craftdata.Who) -> dict | None:
     route_rows = led.rows()
     route_mats = mats_summary(route_rows, who)
     r = craftdata.recipe(spell) or {}
-    item_rows = [led.row(i, n, reserved=led.need.get(i, 0)) for i, n in r.get("r") or []]
+    # The item's own materials on the route's ledger (what the route takes is reserved): book_reagents, the costing
+    # the pre-alt's bags and gear use too.
+    before = dict(led.need)
+    made, cds = book_reagents(r, 1, led, {i: sp[0] for i, sp in _makers(line, who).items() if i != item_id}) \
+        if r.get("r") else ([], [])
+    item_rows = [led.row(i, led.need[i] - before.get(i, 0), reserved=before.get(i, 0)) for i in led.order
+                 if led.need[i] > before.get(i, 0)]
     item_mats = mats_summary(item_rows, who)
     pattern_cost = selected.get("copper") if rs["state"] != "known" else 0
     craft_total = (route_mats["cost_copper"] + item_mats["cost_copper"] + learn_cost + train_cost
@@ -1786,7 +1849,10 @@ def plan(source: dict, item_id: int | None, who: craftdata.Who) -> dict | None:
            "item_mats": item_rows, "item_mats_summary": item_mats,
            "learn_copper": learn_cost, "train_copper": train_cost, "pattern_copper": pattern_cost,
            "craft_copper": craft_total, "bind_on_pickup": bop, "buy": buy, "estimate": quote, "can_make": can_make,
-           "money_copper": who.money, "goal": who.goal, **cooldown(spell)}
+           "money_copper": who.money, "goal": who.goal, **cooldown(spell),
+           **({"made_on_the_way": [{"recipe": (craftdata.recipe(b["spell"]) or {}).get("name"), "crafts": b["count"]}
+                                   for b in made]} if made else {}),
+           **({"reagent_cooldowns": cds} if cds else {})}
     unpriced = [*learn_unknown, *route_mats["unpriced"], *item_mats["unpriced"]]
     unpriced += [f"rank {t['rank']}" for t in (rt or {}).get("train", []) if t.get("copper") is None]
     if pattern_cost is None and rs["state"] not in ("known", "in_bags") and selected.get("kind") != "currency_vendor":

@@ -6,8 +6,6 @@ character's does (tools.call), and says what stays unknown."""
 
 from __future__ import annotations
 
-import re
-
 import wowstats.mcp.common as C
 from wowstats import alt as A
 from wowstats import balance, classguide, craftdata, crafting, farm, options, prealt, profcaps, route
@@ -355,8 +353,23 @@ def _main(ctx: C.Ctx, args: dict) -> prealt.Main | None:
 
 
 def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
-    """class_guide with `alt`: the pre-alt plan (wowstats.prealt) for a class not made yet, next to the main.
-    Built on the first ask and kept until the account's data changes (reads._cached: an upload drops it)."""
+    """class_guide with `alt`: the pre-alt plan (wowstats.prealt) for a class not made yet, next to the main: its
+    summary, or with `section` one part in full, paged by `offset`. The whole plan is built on the first ask and
+    kept until the account's data changes (plan_of); each call only slices it."""
+    from . import tools as T
+
+    if args.get("section") and args["section"] not in prealt.SECTIONS:
+        raise C.ToolError("section is one of " + ", ".join(prealt.SECTIONS))
+    plan = plan_of(ctx, args)
+    cap = T.KB_CHARS - T._size({T.KB_TEXT_FIELD: T.KB_TEXT_NOTE})
+    if args.get("section"):
+        return section_page(plan, str(args["section"]), C.offset_arg(args), cap)
+    return fit_summary(prealt.summary(plan), cap)
+
+
+def plan_of(ctx: C.Ctx, args: dict) -> dict:
+    """The whole pre-alt plan, uncut: built on the first ask and kept until the account's data changes
+    (reads._cached: an upload drops it). Shared between calls: read it, never change it."""
     from wowstats.analysis.drive import lane_rules
 
     from . import reads as R
@@ -390,68 +403,68 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
                                       "meets on the way"}} if rules else {}),
                "unknown": {k: A.UNKNOWN[k] for k in ("pace_own", "hours_per_day", "deaths", "reputations")},
                "say": prealt.SAY}
-        note = T._size({T.KB_TEXT_FIELD: T.KB_TEXT_NOTE})
-        made = (body.get("bags") or {}).get("craft_on_main")
-        made = made if isinstance(made, list) else []
-        whole = KEEP_WHOLE + tuple(f"race.by_race[{i}].racials" for i in range(len(
-            (body.get("race") or {}).get("by_race") or []))) + tuple(
-            f"bags.craft_on_main[{i}].craft.mats" for i in range(len(made)))
-        cap = T.KB_CHARS - note
-        gear_cut = _cut_gear_first(out, cap)
-        races = len((body.get("race") or {}).get("by_race") or [])
-        never = NEVER_CUT + tuple(f"race.by_race[{i}].racials" for i in range(races))
-        out = T.fit(out, cap, before_last=whole, never=never)
-        if gear_cut:  # one line per kind of gear row: what went from every bracket
-            t = out.setdefault("trimmed", {"cut": {}, "max_chars": cap, "note": GEAR_CUT_NOTE})
-            sums: dict[str, int] = {}
-            for k, n in gear_cut.items():
-                sums[re.sub(r"\[\d+\]", "[]", k)] = sums.get(re.sub(r"\[\d+\]", "[]", k), 0) + n
-            t["cut"] = {**sums, **t.get("cut", {})}
         return out
 
     return R._cached(ctx, key, build, ttl=PREALT_TTL)
 
 
-GEAR_CUT_NOTE = ("The answer was cut to stay small: ask for a narrower slice (a class, spec, level, lane, week or "
-                 "query, a lower limit) for what was left out.")
+# What the summary never loses to the size cut (tools.fit's `never`, every list inside them too), the owner's
+# review of 2026-12-20: the races and racials, every class's hours, the profession pair and runner-up, the talents,
+# the route, the riding, the gold with its formula, the whole send list and the best quest or dungeon item per slot
+# and bracket. The cut cut the send list's materials, the planned professions, the runner-up, the meta pair and
+# every gear row before the plan became a summary with sections. The rules in force go first (their oldest days;
+# the rules_in_force tool and section rules_in_force have them all), then the other short lists, each a section.
+NEVER_CUT = ("alt", "main", "race", "levelling.talent_order", "speed.route_hours_by_class", "send", "gold.riding",
+             "gold.when", "gold.parts_copper", "gear.by_bracket", "professions.main_has", "professions.planned",
+             "professions.class_meta_pair", "professions.chosen", "route", "sections")
 
 
-def _cut_gear_first(out: dict, cap: int) -> dict[str, int]:
-    """The gear rows go first when the plan is over the cap: each bracket's free rows (the quest rewards and dungeon
-    drops), then its buy rows, lose their last quarter, the biggest list first, until the plan fits or none is
-    left (gold.gear keeps the buys that fit the main's gold). Returns what went, by path."""
+def fit_summary(out: dict, cap: int) -> dict:
+    """The summary under `cap`: the rules in force lose their oldest days first (tools.fit cuts them last, after
+    the answer's own lists), then tools.fit cuts what NEVER_CUT leaves, each cut said in `trimmed`."""
     from . import tools as T
 
-    cut: dict[str, int] = {}
-    brackets = (out.get("gear") or {}).get("by_bracket") or []
-    while T._size(out) > cap:
-        lists = [(f"gear.by_bracket[{i}].{k}", b[k]) for k in ("free", "buy") for i, b in enumerate(brackets)
-                 if b.get(k)]
-        lists = [x for x in lists if x[0].endswith(".free")] or lists
-        if not lists:
+    rules = (out.get("rules_in_force") or {}).get("rules")
+    gone = 0
+    while isinstance(rules, list) and len(rules) > 1 and T._size(out) > cap:
+        rules.pop()
+        gone += 1
+    got = T.fit(out, cap, never=NEVER_CUT)
+    if gone:
+        t = got.setdefault("trimmed", {"cut": {}, "max_chars": cap, "note": SUMMARY_CUT_NOTE})
+        t["cut"] = {"rules_in_force.rules": gone + t["cut"].get("rules_in_force.rules", 0),
+                    **{k: v for k, v in t["cut"].items() if k != "rules_in_force.rules"}}
+        t["note"] = SUMMARY_CUT_NOTE
+    elif "trimmed" in got:
+        got["trimmed"]["note"] = SUMMARY_CUT_NOTE
+    return got
+
+
+SUMMARY_CUT_NOTE = ("The summary was cut to stay small: what went is in its section in full (class_guide with the "
+                    "same `alt` and `section`); the rules in force all come with the rules_in_force tool.")
+
+
+def section_page(plan: dict, name: str, offset: int, cap: int) -> dict:
+    """One section of the plan in full: its head and as many of its rows from `offset` as fit under `cap`, with
+    the paging (next_offset) for the rest. Every row comes back on some page; none is cut."""
+    from . import tools as T
+
+    head, rows = prealt.section_rows(name, plan.get(name))
+    base = {T.KB_TEXT_FIELD: plan.get(T.KB_TEXT_FIELD), "alt": plan.get("alt"), "section": name, name: head}
+    if offset > len(rows):
+        raise C.ToolError(f"offset {offset} is past the section's {len(rows)} rows")
+    page: list = []
+    for r in rows[offset:]:
+        trial = {**base, "rows": [*page, r], **C.page_info(offset, len(page) + 1, len(rows))}
+        if page and T._size(trial) > cap:
             break
-        path, big = max(lists, key=lambda px: T._size(px[1]))
-        keep = len(big) - max(1, len(big) // 4)
-        cut[path] = cut.get(path, 0) + len(big) - keep
-        del big[keep:]
-    return cut
+        page.append(r)
+    out = {**base, "rows": page, **C.page_info(offset, len(page), len(rows)),
+           "rows_how": "the section's lists as rows, each saying which list (or bracket, profession) it belongs to"}
+    # A head alone over the cap (none measured) is cut like any answer, its paths said in `trimmed`.
+    return T.fit(out, cap, never=("rows",)) if T._size(out) > cap else out
 
 
-# What the cut to the knowledge base's size takes last (tools.fit's before_last): the talent order, the route, what
-# to send and the training gold are the plan itself; the rules' oldest days go before them.
-# Never cut (the owner's review, 20 Dec 2026): the side's races with their racials, every class's route hours,
-# the main's professions. A cut list of races said "Dwarf" beside four the client lets be Warriors.
-NEVER_CUT = ("race.by_race", "race.races_on_side", "race.can_make", "race.cannot_make",
-             "speed.route_hours_by_class", "professions.main_has", "levelling.talent_order", "route.by_bracket",
-             "gold.riding.tiers", "gold.training.by_bracket", "gold.when", "bags.craft_on_main", "bags.four_by_size",
-             "send.bags", "send.gear", "gear.by_bracket")
-KEEP_WHOLE = ("levelling.talent_order", "route.by_bracket", "send.gear", "send.mats", "send.bags",
-              "gold.training.by_bracket", "gold.riding.tiers", "gold.when", "gear.by_bracket", "race.by_race",
-              "race.can_make", "race.races_on_side", "race.cannot_make", "speed.route_hours_by_class",
-              "professions.main_has", "professions.planned", "professions.class_meta_pair",
-              "professions.chosen.pick", "professions.chosen.runner_up",
-              "professions.chosen.meta_pair_duplicates_main", "bags.four_by_size", "bags.craft_on_main",
-              "class_quests.other_side_only", "rules_in_force.rules")
 # Kept until an upload (reads._cached drops it on the store's next write generation) or this long: the house's
 # prices and the KB move on their own.
 PREALT_TTL = 3600

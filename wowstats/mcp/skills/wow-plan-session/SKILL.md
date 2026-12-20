@@ -15,14 +15,20 @@ prices what it is asked. The choice is yours to make and to argue.
    (own pace, hours a day, deaths, gold) and that its pace is Polestar's route model, with its n.
    A class not made yet ("how should I level a <class> alt", "what should I prepare for a shaman"):
    `class_guide` with `alt: {class}` (race, faction, professions if the player said them) and `char` the main.
-   One call answers it: the side's races for the class with their racials, the spec and talent order, the
-   class's route hours against the others, what the main sends (send: bags, BoE gear, materials it holds),
-   the gold to set aside (`gold.f`: training, riding at 40 and 60, BoE gear, profession materials, bags) at
-   the account's house, a profession pair beside the main's, and the route by bracket. Answer in order: what
+   The first call gives the plan's summary: the side's races for the class with their racials, the spec and
+   talent order, the class's route hours against the others, what the main sends (send: bags, BoE gear,
+   materials it holds, always whole), the gold to set aside (`gold.f`: training, riding at 40 and 60, BoE
+   gear, profession materials, bags) at the account's house, a profession pair and runner-up beside the
+   main's, the best quest or dungeon item per slot and bracket, and the route by bracket. A part in full
+   (the house's gear buys, each profession's route steps and materials, the bags the main crafts with their
+   materials and cooldowns, the class quests' ids, the racials' KB rows): call again with the same `alt` and
+   `section` (one of `sections.names`), and follow `next_offset` until it is null. Answer in order: what
    to send and buy on the main now, the race and why (the racial that decides it), the spec and first
    talents, then the route; say what it lists as unknown. Where `pick` is "craft" (bags.four_by_size, a
    gear row), the main makes it cheaper than the house sells it: say the craft cost, the house price and
-   any recipe to buy first (its learn row). Riding for a Warlock or Paladin comes from the class mount quests
+   any recipe to buy first (its learn row); a reagent made on a cooldown (Mooncloth) says the cooldown, the
+   days it takes and buying the reagent as the other way; a pick with a condition says the pattern's source is
+   unknown. Riding for a Warlock or Paladin comes from the class mount quests
    (class_quest, with its source); say the trainer price as the other way when the quest cost is unknown.
    If the server refuses `alt` (for instance "alt is an object"), the connector's tool list is stale:
    tell the player to reconnect it. Never answer a pre-alt question with `class=` instead: that is the
