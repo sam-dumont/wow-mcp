@@ -667,7 +667,8 @@ def bag_pick(by_size: list[dict], gold: int | None) -> tuple[dict | None, dict |
     pick = frontier[k]
     nxt = frontier[k + 1] if k + 1 < len(frontier) else None
     up = ({"slots": nxt["slots"], "item": nxt["item"], "copper": nxt["copper"],
-           "extra_copper": nxt["copper"] - pick["copper"],
+           "four": price_text(nxt["copper"]), "extra_copper": nxt["copper"] - pick["copper"],
+           "extra": price_text(nxt["copper"] - pick["copper"]),
            "copper_per_added_slot": round(steps[k + 1]),
            **({"fits_gold": nxt["copper"] <= gold} if gold is not None else {})} if nxt else None)
     return pick, up
@@ -757,6 +758,7 @@ def bags_section(main: Main, prices: dict | None, who: craftdata.Who | None = No
            else "unknown: no profession read for the main",
            "four_by_size": by_size,
            **({"set_aside": {"slots": chosen["slots"], "item": chosen["item"], "copper": chosen["copper"],
+                             "four": price_text(chosen["copper"]),
                              "copper_per_slot": chosen["per_slot"],
                              **({"cooldowns": chosen["craft"]["cooldowns"]} if chosen["pick"] == "craft"
                                 and (chosen.get("craft") or {}).get("cooldowns") else {}),
@@ -814,24 +816,116 @@ def _enemy_dungeon(zone: str | None, side: str) -> str | None:
     return D.enemy_city(route.places(), a, side) if a else None
 
 
-def _free_source(u: dict, info: dict, side: str) -> str | None:
+@functools.lru_cache(maxsize=4096)
+def _brings(qid: int) -> bool:
+    """A turn-in of items no creature or object gives (forever-db quest_work `bring`: a full Darkmoon deck,
+    Cenarion badges from other quests, Arcanite Bars) or a summoned foe's quest (_summoned). Gear a fresh alt
+    doesn't get by levelling."""
+    from wowstats import forever
+
+    row = (forever.data().get("quest_work") or {}).get(str(qid))
+    # ... or one whose foe a summon brings out (The Darkreaver Menace: the Divination Scryer).
+    return bool(row and (row[2] or (row[1] and int(row[1]) in _summoned())))
+
+
+@functools.lru_cache(maxsize=1)
+def _summoned() -> frozenset[int]:
+    """The creatures a summon brings out: forever-reference's reviewed `summons` (an item to bring), and those a
+    quest kills beside an item objective no creature or object gives (quest-places: the amulet carried to
+    Lord Valthalak's brazier)."""
+    from wowstats import forever, questplaces
+
+    out = {int(n) for n in forever.data().get("summons") or {}}
+    for row in (questplaces.data().get("quests") or {}).values():
+        obj = row.get("o") or []
+        if any(o[0] == "item" and not (o[3] if len(o) > 3 else None) for o in obj):
+            out |= {int(o[1]) for o in obj if o[0] == "kill"}
+    return frozenset(out)
+
+
+def race_quests(faction: str, race: str | None) -> tuple[frozenset[int], frozenset[int]]:
+    """(the quests only other races' start guides hand in, the quests the race's own start guides hand in):
+    Polestar's levelling guides of the side (data/route-reference.json turnins), its races' start guides under
+    the side's race folders and the shared ones (the side's numbered guides, the level-range folders); reputation,
+    class and collection guides don't count. `race` is the client's race key (Skyborne, NightElf). Empty sets
+    without one."""
+    if not race:
+        return frozenset(), frozenset()
+    ref, side = route.reference(), faction.lower()
+    starts = {r["start"].split("/")[2] for r in ref.routes
+              if r.get("faction") == faction and race_key(r["race"]) == race_key(race) and r.get("start")}
+    own, start, other = set(), set(), set()
+    for g, rows in (ref.turnins or {}).items():
+        parts, ids = g.split("/"), {int(x[0]) for x in rows}
+        if len(parts) > 2 and parts[1] == side and not parts[2][0].isdigit():
+            (start if parts[2] in starts else other).update(ids)  # a race's start guide
+        elif (len(parts) > 2 and parts[1] == side) or (len(parts) > 1 and parts[1][:1].isdigit()):
+            own.update(ids)  # the side's shared levelling guides
+    return frozenset(other - own - start), frozenset(start)
+
+
+def race_field(name: str | None, faction: str) -> str | None:
+    """The client's race key (ChrRaces, data/alt-reference.json `race`) for a race as named or keyed: High Order
+    Skyborne -> Skyborne, Night Elf -> NightElf."""
+    if not name:
+        return None
+    return next((r["race"] for r in races_of(faction) if race_key(name) in (race_key(r["race"]),
+                                                                              race_key(r["name"]))), name)
+
+
+def _free_source(u: dict, info: dict, side: str, off_race: frozenset = frozenset(),
+                 only: frozenset | None = None, top: int | None = None) -> str | None:
     """A levelling quest reward's or a 5-man dungeon drop's short label ("quest Whirlwind Weapon", "Uldaman:
     Ironaya"), else None. Not free levelling gear: a legendary (client quality 5), an item that needs a reputation
     (client ItemSparse: the Bronze Dragonflight's signet asks the Brood of Nozdormu, met in a raid), a quest that
-    takes a raid (_raid_gated), a raid's drop (the instance's type) and a dungeon whose way in stands in the other
-    side's capital (Ragefire Chasm for the Alliance)."""
+    takes a raid (_raid_gated), a turn-in of items nobody drops (_brings), another race's start-zone quest
+    (`off_race`), in levels 1-9 a quest off the race's own start guides (`only`), a raid's drop (the
+    instance's type), a dungeon whose floor is over the bracket's `top`, a summoned boss's (_summoned) and a
+    dungeon whose way in stands in the other side's capital (Ragefire Chasm for the Alliance)."""
     if (info.get("quality") or 0) >= 5 or info.get("rep"):
         return None
     for x in u.get("sources") or []:
-        if x.get("kind") == "quest" and not (x.get("quest_id") and _raid_gated(int(x["quest_id"]))):
+        q = int(x["quest_id"]) if x.get("kind") == "quest" and x.get("quest_id") else None
+        if x.get("kind") == "quest" and not (q and (_raid_gated(q) or _brings(q) or q in off_race
+                                                    or (only is not None and q not in only))):
             return f"quest {x.get('name') or x.get('quest_id')}" + (f" ({x['zone']})" if x.get("zone") else "")
-        if x.get("kind") == "drop" and x.get("dungeon") and not _enemy_dungeon(x.get("zone"), side):
+        # A dungeon the bracket reaches: its floor (the Group Finder's levels) at most the bracket's top.
+        if x.get("kind") == "drop" and x.get("dungeon") and not _enemy_dungeon(x.get("zone"), side) \
+                and not (x.get("npc_id") and int(x["npc_id"]) in _summoned()) \
+                and not (top is not None and (x.get("levels") or [0])[0] > top):
             return f"{x.get('zone') or 'dungeon'}: {x.get('boss') or 'drop'}"
     return None
 
 
+INV_TWO_HAND, TWO_HAND = 17, "Two-hand"  # the client's InventoryType 17: both hands
+
+
+def _weapon_set(free: dict, per: dict) -> str | None:
+    """The bracket's weapons as one set: the best free two-hander against the best free main hand plus off hand
+    (a shield, a held item or a second weapon when the spec dual wields: the advice scores what the class can
+    use), by their summed scores; the losing slots go, from the free rows and the house's. Says the pick."""
+    two = free.pop(TWO_HAND, None)
+    two_buy = per.pop(TWO_HAND, None)
+    pair = sum(free[k][1] for k in ("Main hand", "Off hand") if k in free)
+    if two and two[1] >= pair:
+        for k in ("Main hand", "Off hand"):
+            free.pop(k, None)
+            per.pop(k, None)
+        free["Main hand"] = two
+        if two_buy:
+            per["Main hand"] = two_buy
+        return f"two-hander {two[2]} {round(two[1])} >= main hand + off hand {round(pair)}"
+    if two:
+        return f"main hand + off hand {round(pair)} > two-hander {two[2]} {round(two[1])}"
+    if two_buy and two_buy[1] > pair:  # no free two-hander: the house's competes with the free pair
+        per["Main hand"] = two_buy
+        per.pop("Off hand", None)
+    return None
+
+
 def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: dict | None,
-                 scan: dict | None, who: craftdata.Who | None = None) -> tuple[dict, list[dict]]:
+                 scan: dict | None, who: craftdata.Who | None = None,
+                 bound: dict[int, dict] | None = None) -> tuple[dict, list[dict]]:
     """(per bracket and slot: the best quest reward or dungeon drop for the class's levelling weights, and the
     house's BoE items that score above it, each with its gain over it and that gain per gold; the BoE items the
     main holds that the alt can wear): gear.advice with the main's bags and bank as held. A slot quests or dungeons
@@ -848,6 +942,8 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
     sale = {i: {"price_copper": p["price_copper"], "seen_day": p.get("seen_day"), "seen_days_ago": p.get("days_ago")}
             for i, p in (prices or {}).items()}
     sheet = gearsheets.sheet({"class": cls, "race": race, "faction": faction}, {})
+    bound = bound or {}
+    off_race, on_route = race_quests(faction, race)
     brackets, send, scoring = [], {}, None
     market = {"items": sale, "latest": prices or {}, "money_copper": main.gold_copper}
     try:
@@ -876,17 +972,23 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                     (slot not in mine or score > mine[slot][1]):
                 mine[slot] = ({"item": u["name"], "item_id": u["item_id"], "wear_at": at, "slot": slot,
                                "where": _where(main.held, u["item_id"])}, score)
-            got = _free_source(u, info, faction)
-            if got and (slot not in free or score > free[slot][1]):
-                free[slot] = (f"{slot}: {u['name']} ({got}) {round(score)}", score, u["name"])
+            # A two-hander competes as its own set against the best one-hand main hand and off hand (below).
+            key = TWO_HAND if slot == "Main hand" and info.get("inv") == INV_TWO_HAND else slot
+            made = bound.get(u["item_id"])
+            got = (f"made: {made['profession']} {made['skill']}, binds on pickup" if made
+                   else _free_source(u, info, faction, off_race, on_route if hi < 10 and race else None, hi))
+            # The alt's own bound craft takes the slot unless a free piece is strictly better.
+            if got and (key not in free or (score, bool(made)) > (free[key][1], free[key][3])):
+                free[key] = (f"{slot}: {u['name']} ({got}) {round(score)}", score, u["name"], bool(made))
             ah = next((s for s in u.get("sources") or [] if s.get("kind") == "ah" and s.get("price_copper")), None)
             if not ah or info.get("bind") == "pickup":
                 continue
-            if slot not in per or score > per[slot][1]:
-                per[slot] = ({"slot": slot, "item": u["name"], "item_id": u["item_id"], "wear_at": at,
+            if key not in per or score > per[key][1]:
+                per[key] = ({"slot": slot, "item": u["name"], "item_id": u["item_id"], "wear_at": at,
                               "copper": ah["price_copper"], "score": round(score),
                               **({"day": ah["seen_day"]} if ah.get("seen_day") != (scan or {}).get("day") else {})},
                              score)
+        weapons = _weapon_set(free, per)
         for r, _s in mine.values():  # the main's best held piece per slot and bracket
             send.setdefault(r["item_id"], r)
         buys = []
@@ -901,18 +1003,24 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                 r["pick"] = how
                 if how == "craft":
                     r["house_copper"], r["copper"] = r["copper"], way["copper"]
-            gain = score - (base[1] if base else 0)
-            r.update(over=base[2] if base else None, gain=round(gain, 1),
+            gain = round(score - (base[1] if base else 0), 1)  # gain_per_gold from the gain as shown
+            r.update(over=base[2] if base else None, gain=gain,
                      gain_per_gold=round(gain / max(r["copper"], 1) * 10000, 2))
             buys.append(r)
-        brackets.append({"levels": [lo, hi], "free_slots": len(free), "buy": buys,
+        brackets.append({"levels": [lo, hi], "free_slots": len(free), "buy": buys, **({"weapons": weapons} if weapons
+                                                                                      else {}),
                          "free": sorted(r for r, *_x in free.values())})
     out = {"weights": scoring, "by_bracket": brackets,
            "how": "per bracket and slot (free_slots: how many quests and dungeons fill): free = the best quest "
                   "reward or 5-man dungeon drop the side can reach (\"slot: item (source) score\", the repo's gear "
                   "score for the class's levelling weights, the last bracket at 59: the levelling weights' top); "
                   "never free: raid drops and quests that take a raid (forever-db quest type Raid on the chain), "
-                  "legendaries, items that need a reputation, dungeons entered in the other side's capital; buy = the "
+                  "legendaries, items that need a reputation, turn-ins of items nobody drops (a deck, badges), "
+                  "summoned bosses, dungeons entered in the other side's capital, another race's start-zone quests "
+                  "(race.levelling_as: the race asked, else the fastest route_h_1_60; 1-9: its start guides "
+                  "only); the alt's own bound craft (made: profession skill) takes its slot unless a "
+                  "free piece scores higher; weapons: a two-hander against main hand + off hand, the losing slots "
+                  "dropped; buy = the "
                   "house's BoE item "
                   "only when it scores above it, gain = its score - the free one's, gain_per_gold = gain / gold, "
                   "copper the lowest buyout on the scan day or the main's cheaper craft; gold.gear takes what fits",
@@ -1255,8 +1363,16 @@ def route_section(cls: str, faction: str) -> dict:
 def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, professions: list[str]) -> dict:
     prices, scan = house.get("prices"), house.get("scan")
     who = crafter(main, prices, scan, faction) if main.name else None
-    gear, gear_send = gear_section(cls, race, faction, main, prices, scan, who)
+    races = race_section(cls, faction, race)
+    # The race the levelling follows (its start zones' quests): the one asked, else the fastest Polestar route's.
+    asked_ok = race and any(x.get("asked") for x in races.get("by_race") or [])
+    start = race if asked_ok else next(iter(races.get("can_make") or []), None)
+    if start:
+        races["levelling_as"] = {"race": start, "why": "asked" if asked_ok else "not asked: the fastest route"}
     prof = profession_section(cls, faction, main, professions, prices, scan)
+    bound = {g["item_id"]: {"profession": p, "skill": g["skill"]} for p in prof["planned"] if p in CRAFTS
+             for g in bound_gear(p, cls)}
+    gear, gear_send = gear_section(cls, race_field(start, faction), faction, main, prices, scan, who, bound)
     bags = bags_section(main, prices, who, cls, prof["planned"])
     train = training_gold(cls, race, faction)
     ride = riding_gold(cls, race, faction)
@@ -1324,7 +1440,7 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
                    "bind on pickup (an item the main wore is bound: check before mailing)"}
     if not main.held:
         send["unknown"] = "no bags or bank read for the main: what it can send isn't known"
-    return {"race": race_section(cls, faction, race), "levelling": levelling_section(cls),
+    return {"race": races, "levelling": levelling_section(cls),
             "speed": speed_section(cls, faction), "class_quests": class_quests(cls, faction), "send": send,
             "gold": gold, "bags": bags, "gear": gear, "professions": prof, "route": route_section(cls, faction)}
 
@@ -1456,7 +1572,8 @@ def summary(out: dict) -> dict:
     if isinstance(gear.get("by_bracket"), list):
         gear = {**_pick_keys(gear, ("weights", "unknown")),
                 "by_bracket": [{"levels": b["levels"], "free_slots": b.get("free_slots"), "free": b.get("free"),
-                                "buys": len(b.get("buy") or [])} for b in gear["by_bracket"]],
+                                "buys": len(b.get("buy") or []), **_pick_keys(b, ("weapons",))}
+                               for b in gear["by_bracket"]],
                 "how": "free: per slot the best quest reward or dungeon drop (\"slot: item (source) score\"); buys: "
                        "the house's BoE items that score above it, in section gear; gold.gear_now: those bought now"}
     if prof.get("routes"):
@@ -1495,7 +1612,7 @@ def section_rows(name: str, body) -> tuple[dict, list[dict]]:
         rows = [r for x in b["by_bracket"] for r in _tag(x.get("free") or [], levels=x["levels"], kind="free")
                 + _tag(x.get("buy") or [], levels=x["levels"], kind="buy")]
         b["by_bracket"] = [{"levels": x["levels"], "free_slots": x.get("free_slots"), "free": len(x.get("free") or []),
-                            "buy": len(x.get("buy") or [])} for x in b["by_bracket"]]
+                            "buy": len(x.get("buy") or []), **_pick_keys(x, ("weapons",))} for x in b["by_bracket"]]
         return b, rows
     if name == "professions" and isinstance(b.get("routes"), dict):
         rows = []

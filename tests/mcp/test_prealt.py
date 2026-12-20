@@ -266,8 +266,9 @@ def test_bags_by_gold_per_slot_on_the_real_prices():
                {"slots": 6, "item": "Linen Bag", "copper": 800}]
     pick, up = prealt.bag_pick([dict(x) for x in by_size], 1_599_000)
     assert pick["item"] == "Runecloth Bag" and pick["per_slot"] == round(12_408 / 56)
-    assert up == {"slots": 16, "item": "Traveler's Backpack", "copper": 887_600, "extra_copper": 875_192,
-                  "copper_per_added_slot": 109_399, "fits_gold": True}
+    # 875192 copper is 87g 51s 92c, said in gold beside the copper.
+    assert up == {"slots": 16, "item": "Traveler's Backpack", "copper": 887_600, "four": "88g 76s",
+                  "extra_copper": 875_192, "extra": "87g 51s", "copper_per_added_slot": 109_399, "fits_gold": True}
     # A main that can't pay for four Runecloth Bags gets the biggest it can; no gold read: the same rule, no cap.
     assert prealt.bag_pick([dict(x) for x in by_size], 10_000)[0]["item"] == "Murloc Skin Bag"
     assert prealt.bag_pick([dict(x) for x in by_size], None)[0]["item"] == "Runecloth Bag"
@@ -647,3 +648,55 @@ def test_warlock_quests_in_the_barrens_are_both_sides():
     assert barrens and all("; both sides; quest" in x for x in barrens)
     assert any(x.startswith("The Orb of Soran'ruk") for x in barrens)
     assert not any("both sides" in x for x in q["other_side_only"])
+
+
+def test_weapons_are_one_set_per_bracket(full):
+    # A two-hander against the best main hand plus off hand, by summed score: never a two-hander beside a shield.
+    from wowstats.gear import refdata
+
+    ref = refdata.reference()
+    ids = {v: int(k) for k, v in (ref.data.get("names") or {}).items()}
+    for out in full.values():
+        for b in out["gear"]["by_bracket"]:
+            slots = {x.split(": ", 1)[0]: x.split(": ", 1)[1].split(" (")[0] for x in b["free"]}
+            if "Main hand" in slots and ref.item(ids[slots["Main hand"]])["inv"] == prealt.INV_TWO_HAND:
+                assert "Off hand" not in slots, (b["levels"], slots)
+                assert not [r for r in b["buy"] if r["slot"] == "Off hand"]
+    free = {prealt.TWO_HAND: ("Main hand: Big (x) 10", 10, "Big", False),
+            "Main hand": ("Main hand: Small (x) 6", 6, "Small", False), "Off hand": ("Off hand: S (x) 3", 3, "S", False)}
+    assert prealt._weapon_set(dict(free), {}).startswith("two-hander Big 10 >= main hand + off hand 9")
+    pair = dict(free, **{"Off hand": ("Off hand: S (x) 5", 5, "S", False)})
+    got = dict(pair)
+    assert prealt._weapon_set(got, {}).startswith("main hand + off hand 11 >") and got["Main hand"][2] == "Small"
+
+
+def test_gear_a_fresh_alt_cant_get_by_levelling_isnt_free():
+    # A turn-in of items nobody drops (a full Darkmoon deck, Cenarion badges), a summoned foe's quest (The
+    # Darkreaver Menace) and a summoned boss's drop (Lord Valthalak: a quest carries the amulet to him).
+    assert prealt._brings(7929) and prealt._brings(8573) and prealt._brings(8258)
+    assert not prealt._brings(92880) and not prealt._brings(4974)  # Rend: no summon item
+    assert 16042 in prealt._summoned() and 10429 not in prealt._summoned()
+    drop = {"kind": "drop", "dungeon": True, "zone": "Blackrock Spire", "boss": "Lord Valthalak", "npc_id": 16042}
+    assert prealt._free_source({"sources": [drop]}, {"quality": 3}, "Alliance") is None
+    assert prealt._free_source({"sources": [{**drop, "npc_id": 10429}]}, {"quality": 3}, "Alliance")
+    # A dungeon over the bracket: Blackrock Spire isn't a 1-9 drop.
+    assert prealt._free_source({"sources": [{**drop, "npc_id": 10429, "levels": [55, 60]}]}, {"quality": 3},
+                               "Alliance", top=9) is None
+
+
+def test_the_start_zone_follows_the_race(full):
+    # No race asked: the fastest Polestar route's race, said; its 1-9 quests come from its own start guides only
+    # (a Gnome Warlock: Dun Morogh, no Zephras Isle, Teldrassil or Elwynn), and other races' start quests never.
+    lv = full["Warlock"]["race"]["levelling_as"]
+    assert lv["race"] == full["Warlock"]["race"]["can_make"][0] and lv["why"].startswith("not asked")
+    off, start = prealt.race_quests("Alliance", prealt.race_field(lv["race"], "Alliance"))
+    assert 92880 in off and 92880 not in start  # Return to Valanaar: Zephras Isle, the Skyborne's
+    first = full["Warlock"]["gear"]["by_bracket"][0]["free"]
+    assert first and not [x for x in first if any(z in x for z in ("Zephras Isle", "Teldrassil", "Elwynn"))]
+    assert prealt.race_field("High Order Skyborne", "Alliance") == "Skyborne"
+
+
+def test_the_alts_own_bound_craft_takes_its_slot(full):
+    # The Warlock keeps Tailoring for Robe of the Void (binds on pickup, Warlock only): its 50-60 chest.
+    chest = next(x for x in full["Warlock"]["gear"]["by_bracket"][5]["free"] if x.startswith("Chest: "))
+    assert chest.startswith("Chest: Robe of the Void (made: Tailoring 295, binds on pickup)")
