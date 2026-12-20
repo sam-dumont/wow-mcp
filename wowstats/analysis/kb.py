@@ -993,7 +993,7 @@ def build(env: dict | None = None, game: GameTables | None = None, tables_now: b
             cache = None
         game = GameTables(allow(env.get("MODEL3D_WAGO_URL", WAGO_URL)), env.get("MODEL3D_PRODUCT", PRODUCT), cache,
                           on=game_cache(env) is not None)
-    gdocs, build_id = game.docs(now=tables_now)
+    gdocs, build_id = game.docs(now=True) if tables_now else game.docs()
     meta["game_build"] = build_id
     levels = zone_levels(docs)
     gdocs = [{**d, "body": d["body"] + levels[d["id"][5:]]} if d.get("kind") == "zone" and d["id"][5:] in levels
