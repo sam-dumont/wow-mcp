@@ -805,6 +805,13 @@ def _dungeons_by_name() -> dict[str, dict]:
     return {a["name"]: a for a in D.areas().values()}
 
 
+def _dungeon_floor(zone: str | None) -> int:
+    """The Group Finder's lowest level for a dungeon named `zone` (or its wing's dungeon), else 0: a quest set
+    inside Blackrock Depths (Abandoned Hope) isn't a 40-49 reward when the dungeon opens at 52."""
+    a = _dungeons_by_name().get(zone or "") or _dungeons_by_name().get((zone or "").split(": ")[0])
+    return int(((a or {}).get("levels") or [0])[0] or 0)
+
+
 def _enemy_dungeon(zone: str | None, side: str) -> str | None:
     """The other side's capital a dungeon's way in stands in (dungeonview.enemy_city on the entrances), by the
     dungeon's name or, for a wing ("Blackrock Spire: Upper"), the name before the colon."""
@@ -879,7 +886,8 @@ def _free_source(u: dict, info: dict, side: str, off_race: frozenset = frozenset
     Ironaya"), else None. Not free levelling gear: a legendary (client quality 5), an item that needs a reputation
     (client ItemSparse: the Bronze Dragonflight's signet asks the Brood of Nozdormu, met in a raid), a quest that
     takes a raid (_raid_gated), a turn-in of items nobody drops (_brings), another race's start-zone quest
-    (`off_race`), in levels 1-9 a quest off the race's own start guides (`only`), a raid's drop (the
+    (`off_race`), in levels 1-9 a quest off the race's own start guides (`only`), a quest set inside a dungeon
+    whose floor is over the bracket's `top`, a raid's drop (the
     instance's type), a dungeon whose floor is over the bracket's `top`, a summoned boss's (_summoned) and a
     dungeon whose way in stands in the other side's capital (Ragefire Chasm for the Alliance)."""
     if (info.get("quality") or 0) >= 5 or info.get("rep"):
@@ -887,7 +895,8 @@ def _free_source(u: dict, info: dict, side: str, off_race: frozenset = frozenset
     for x in u.get("sources") or []:
         q = int(x["quest_id"]) if x.get("kind") == "quest" and x.get("quest_id") else None
         if x.get("kind") == "quest" and not (q and (_raid_gated(q) or _brings(q) or q in off_race
-                                                    or (only is not None and q not in only))):
+                                                    or (only is not None and q not in only))) \
+                and not (top is not None and _dungeon_floor(x.get("zone")) > top):
             return f"quest {x.get('name') or x.get('quest_id')}" + (f" ({x['zone']})" if x.get("zone") else "")
         # A dungeon the bracket reaches: its floor (the Group Finder's levels) at most the bracket's top.
         if x.get("kind") == "drop" and x.get("dungeon") and not _enemy_dungeon(x.get("zone"), side) \

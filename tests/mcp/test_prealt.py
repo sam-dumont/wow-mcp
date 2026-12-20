@@ -697,6 +697,16 @@ def test_gear_a_fresh_alt_cant_get_by_levelling_isnt_free():
                                "Alliance", top=9) is None
 
 
+def test_a_free_source_is_a_place_the_bracket_reaches(full):
+    # A quest set inside a dungeon that opens over the bracket (Abandoned Hope: Blackrock Depths, 52) isn't a
+    # 40-49 reward; a drop names its boss even when no database names the creature (Polestar's recorded kills).
+    quest = {"kind": "quest", "quest_id": 4134, "name": "Abandoned Hope", "zone": "Blackrock Depths"}
+    assert prealt._free_source({"sources": [quest]}, {"quality": 2}, "Alliance", top=49) is None
+    assert prealt._free_source({"sources": [quest]}, {"quality": 2}, "Alliance", top=60)
+    rows = [x for out in full.values() for b in out["gear"]["by_bracket"] for x in b["free"]]
+    assert not [x for x in rows if ": drop)" in x], rows
+
+
 def test_the_start_zone_follows_the_race(full):
     # No race asked: the fastest Polestar route's race, said; its 1-9 quests come from its own start guides only
     # (a Gnome Warlock: Dun Morogh, no Zephras Isle, Teldrassil or Elwynn), and other races' start quests never.

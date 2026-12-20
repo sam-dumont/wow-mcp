@@ -179,6 +179,11 @@ def _drop_source(s: dict, who: Who) -> dict | None:
         out.update(world=True, levels_drop=[s["level_min"], s["level_max"]] if s.get("level_max") else None)
     elif s.get("npc") and not a.get("instance"):
         _open_world_foe(out, s["npc"])
+    if not out["boss"] and (seen := [o for o in s.get("observed") or [] if o.get("boss")]):
+        # A creature id no database names (forever-db has no row for it): the boss Polestar's recordings saw drop
+        # it most, said as theirs.
+        top = max(seen, key=lambda o: o.get("kills") or 0)
+        out.update(boss=top["boss"], boss_from="Polestar's recorded kills")
     if summon:
         out["basis"] = ", ".join(filter(None, (out.get("basis"), summon["note"])))
     if s.get("rare"):
