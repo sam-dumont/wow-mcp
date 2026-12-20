@@ -70,7 +70,7 @@ irm https://wow.example.org/install/<your code> | iex
 <details>
 <summary>What it installs</summary>
 
-Only under your user folder and WoW's AddOns folder: `%LOCALAPPDATA%\wow-stats` and a scheduled task "wow-stats" (every 5 minutes, as you, no admin). Log: `%LOCALAPPDATA%\wow-stats\wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_\Interface\AddOns`.
+Only under your user folder and WoW's AddOns folder: `%LOCALAPPDATA%\wow-stats`, `%APPDATA%\wow-stats\config.toml`, uv (it runs Python for the program) in `%USERPROFILE%\.local\bin` when you have none, and a scheduled task "wow-stats" (every 5 minutes, as you, no admin). Log: `%LOCALAPPDATA%\wow-stats\wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_\Interface\AddOns`.
 
 </details>
 
@@ -89,7 +89,7 @@ curl --proto '=https' --proto-redir '=https' -fsSL https://wow.example.org/insta
 <details>
 <summary>What it installs</summary>
 
-Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-stats`, `~/.config/wow-stats/config.toml` and a launchd agent local.wow-stats (every 5 minutes). Log: `~/Library/Logs/wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_/Interface/AddOns`.
+Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-stats`, `~/.config/wow-stats/config.toml`, uv (it runs Python for the program) in `~/.local/bin` when you have none, and a launchd agent local.wow-stats (every 5 minutes). Log: `~/Library/Logs/wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_/Interface/AddOns`.
 
 </details>
 
