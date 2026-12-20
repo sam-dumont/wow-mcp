@@ -20,7 +20,7 @@ Time, XP and gold per level, against the route.
 
 ## Sessions and zones
 
-Each session, and time, XP and deaths per zone.
+Each session, and per zone the time, XP, deaths and kill-only grind rate.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Time per step, skipped steps.
 
 ## Quests
 
-Where a quest starts, ends and is done, with map coordinates: near you, in your log, by zone.
+Where a quest starts, ends and is done, with map coordinates, and the reputation it may need: near you, in your log, by zone.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Where, at what level, what killed you.
 
 ## Dungeons
 
-Your runs, and which ones are worth it now.
+Your runs, which ones are worth it now, and any dungeon by name, boss by boss.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
@@ -78,7 +78,7 @@ How your talents changed and when, from each source that saw it.
 
 ## Gold
 
-Your auction prices, and the next riding tier.
+Your auction prices and their day-by-day history, and the next riding tier.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Players your game showed you.
 
 ## Game rules
 
-Game facts: quests, items, NPCs, zones, rules, how to level your class and its meta.
+Game facts: quests, items, NPCs, zones, rules, how to level your class or a new alt, and its meta.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|

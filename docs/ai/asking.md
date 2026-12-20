@@ -17,8 +17,19 @@ right tools.
 <!-- /generated:ai-asks -->
 
 More: "Why was level 24 so slow?", "How much gold do I need for riding?", "How did my last plan
-go?", "Analyse how I play." claude.ai has ready-made prompts in the `+` menu; Claude Code has
-them as slash commands. The full list: [MCP tools and prompts](../reference/mcp-tools.md).
+go?", "Analyse how I play." Also:
+
+- **A new alt**: "I want to level a Hunter next: what should my main send it?" Race, talents,
+  what your main sends, the gold to set aside.
+- **Any dungeon, any level**: "What drops from Arcanist Doan in Scarlet Monastery?"
+- **Grinding**: "Where do I grind fastest?" (kill-only rates, from the combat log)
+- **Prices over time**: "How has the Wool Cloth price moved this week?"
+
+A character unplayed for 7 days or more is marked stale. claude.ai has ready-made prompts in
+the `+` menu, Claude Code slash commands. The full list: [MCP tools and prompts](../reference/mcp-tools.md).
+
+A tool option refused after a server update ("alt is an object"): your client kept the old tool
+list. Reconnect it ([how](connect.md#logged-out-after-a-server-update)).
 
 ## What the assistant can see
 
@@ -29,19 +40,19 @@ them as slash commands. The full list: [MCP tools and prompts](../reference/mcp-
 <!-- From wowstats/mcp/helppage.py (GROUPS): edit it there, then run tools/manual/generate.py. -->
 
 - **Levels and pace**: time, XP and gold per level, against the route.
-- **Sessions and zones**: each session, and time, XP and deaths per zone.
+- **Sessions and zones**: each session, and per zone the time, XP, deaths and kill-only grind rate.
 - **Guide steps**: time per step, skipped steps.
-- **Quests**: where a quest starts, ends and is done, with map coordinates: near you, in your log, by zone.
+- **Quests**: where a quest starts, ends and is done, with map coordinates, and the reputation it may need: near you, in your log, by zone.
 - **Deaths**: where, at what level, what killed you.
-- **Dungeons**: your runs, and which ones are worth it now.
+- **Dungeons**: your runs, which ones are worth it now, and any dungeon by name, boss by boss.
 - **Gear**: what you wear, what your bags and bank hold, and every way to an upgrade.
 - **Talents**: how your talents changed and when, from each source that saw it.
-- **Gold**: your auction prices, and the next riding tier.
+- **Gold**: your auction prices and their day-by-day history, and the next riding tier.
 - **Professions**: what levelling a profession costs on Polestar's route, and what you can craft or buy.
 - **Plans**: session plans at your pace, and how they went.
 - **Analysis**: findings about how you play, their numbers re-run before they're kept.
 - **People**: players your game showed you.
-- **Game rules**: game facts: quests, items, NPCs, zones, rules, how to level your class and its meta.
+- **Game rules**: game facts: quests, items, NPCs, zones, rules, how to level your class or a new alt, and its meta.
 - **News**: what's new on Forever this week, and what is coming.
 - **How-tos**: how to answer the common questions with these tools, for an AI client that has no skills.
 

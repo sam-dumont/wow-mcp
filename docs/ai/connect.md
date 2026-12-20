@@ -282,9 +282,9 @@ Added is not enabled: most clients connect a server but leave it off for a chat,
 <details>
 <summary>Why, and the fix</summary>
 
-An update can change the server's signing key or its tool list, and a login unused for 30 days expires. Calls then fail with 401 or "invalid token", and new tools stay hidden: clients keep the tool list for the session.
+An update can change the server's signing key or its tool list, and a login unused for 30 days expires. Calls then fail with 401 or "invalid token". New tools stay hidden and a new option is refused (for instance "alt is an object"): clients keep the tool list they read when they connected.
 
-**Fix:** Log in again. claude.ai: Settings, Connectors, wow, Disconnect, then Connect. Claude Code: `/mcp`, wow, Re-authenticate. Then start a new chat to get the new tools.
+**Fix:** Log in again. claude.ai: Settings, Connectors, wow, Disconnect, then Connect. Claude Code: `/mcp`, wow, Re-authenticate. Then start a new chat to get the new tools and options.
 
 </details>
 

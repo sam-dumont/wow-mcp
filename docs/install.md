@@ -51,8 +51,10 @@ powershell -ExecutionPolicy Bypass -File .\shipper\install-windows.ps1
 Then its config (`~/.config/wow-stats/config.toml`, `%APPDATA%\wow-stats\config.toml`):
 
 ```toml
+# Only when WoW isn't in /Applications or C:\Program Files (x86):
+# wow_dir = 'D:\Games\World of Warcraft\_forever_'
 [ship]
-url = "http://127.0.0.1:8080/ingest"
+url = "http://127.0.0.1:8080/ingest"  # another computer: the server's address
 user = "wow"
 password = "the INGEST_PASSWORD from .env"
 ```
@@ -270,7 +272,13 @@ docker compose run --rm publish zogzog-key rotate
 
 ## Battle.net data
 
-Optional: the WoW Token, your 3D look. Make a client at [develop.battle.net](https://develop.battle.net/access/clients).
+Optional: the WoW Token, your 3D look. Make a client at [develop.battle.net](https://develop.battle.net/access/clients), then in `.env`:
+
+```sh
+VM_URL=http://victoriametrics:8428
+BNET_REGION=eu
+PROFILE_CHARACTERS=Nibbet-Gearholt
+```
 
 ```sh
 printf '%s' 'your client id' > secrets/bnet_client_id
@@ -280,7 +288,7 @@ chmod 644 secrets/*
 docker compose --profile exporter up -d
 ```
 
-First set `VM_URL`, `BNET_REGION` and `PROFILE_CHARACTERS` in `.env`. It keeps 23 days: Blizzard's terms allow 30.
+It keeps 23 days: Blizzard's terms allow 30.
 
 ## Server-side analysis
 
@@ -289,10 +297,16 @@ The server writes "How you play" after {{analysis_hours}} hours of play, under
 your provider.
 
 ```sh
-printf '%s' 'sk-ant-...' > secrets/analysis-key && chmod 600 secrets/analysis-key
+printf '%s' 'sk-ant-...' > secrets/analysis-key && chmod 644 secrets/analysis-key
 ```
 
-Then `ANALYSIS_API_KEY_FILE: /run/wow-secrets/analysis-key` on `ui` in `compose.yaml`.
+```yaml
+# compose.analysis.yaml: COMPOSE_FILE=compose.yaml:compose.analysis.yaml
+services:
+  ui:
+    environment:
+      ANALYSIS_API_KEY_FILE: /run/wow-secrets/analysis-key
+```
 
 ## Back up, upgrade, uninstall
 
