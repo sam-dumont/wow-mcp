@@ -1089,6 +1089,12 @@ def _evaluate(assign: list[_Cand], rank: int, who: craftdata.Who) -> float:
     return total + sum(c.fee for c in {c.spell: c for c in assign}.values()) + sum(tools.values())
 
 
+def _unsure(assign: list[_Cand]) -> int:
+    """The points made with a last-resort recipe (a reagent or its learn price unpriced): _evaluate counts what
+    isn't priced as 0, so two routes compare on these first."""
+    return sum(1 for c in assign if c.last_resort)
+
+
 def _greedy(cands: list[_Cand], rank: int, target: int, who: craftdata.Who, banned: set) -> list[_Cand] | None:
     made: dict[int, float] = {}
     out = []
@@ -1126,7 +1132,8 @@ def _smooth(assign: list[_Cand], rank: int, who: craftdata.Who) -> list[_Cand]:
                 if nb is None:
                     continue
                 trial = assign[:a] + [assign[nb[0]]] * (b - a) + assign[b:]
-                if _evaluate(trial, rank, who) - base <= max(SMOOTH_TOLERANCE, SMOOTH_PCT * mats):
+                if _unsure(trial) <= _unsure(assign) and \
+                        _evaluate(trial, rank, who) - base <= max(SMOOTH_TOLERANCE, SMOOTH_PCT * mats):
                     assign, changed = trial, True
                     break
             if changed:
@@ -1153,31 +1160,43 @@ def cheapest_route(line: int, rank: int, target: int, who: craftdata.Who, led: L
     # each from the guide's step on, at its price; one with a reagent or learn price unpriced only where no
     # other recipe gives a point, what is unpriced said in the materials.
     have = {c.spell for c in cands}
+    makers = _makers(line, who)
     for st in base["steps"]:
         r = craftdata.recipe(st["spell"]) or {}
         if st["spell"] in have or not r.get("r"):
             continue
-        prices = [(craftdata.unit_price(i, who) or {}).get("copper") for i, _n in r["r"]]
+        # Each reagent at the cheaper of buying and making it (a bolt from its cloth), as _candidates does: bought
+        # bolts nobody prices made Runecloth Cuffs a last resort and bought what the cloth makes.
+        ways = [_reagent_unit(i, who, makers) for i, _n in r["r"]]
+        prices = [w[0] for w in ways]
+        makes = {i: w[1] for (i, _n), w in zip(r["r"], ways, strict=True) if w[1]}
         unit = sum((c or 0) * n for c, (_i, n) in zip(prices, r["r"], strict=True))
         pat = next((_pattern_entry(p, who) for p in craftdata.reference()["_teaches"].get(st["spell"], [])), None)
         fee = 0 if who.knows(line, st["spell"]) else int((pat or _trainer_recipe(st["spell"])).get("copper") or 0)
         learn = None if who.knows(line, st["spell"]) else (pat or {**_trainer_recipe(st["spell"]), "kind": "trainer"})
-        cands.append(_Cand(st["spell"], r, 0, fee, unit, {}, learn, vendor=vendor_sell(r.get("i") or 0),
+        cands.append(_Cand(st["spell"], r, 0, fee, unit, makes, learn, vendor=vendor_sell(r.get("i") or 0),
                            guide_from=st["from"], tc=time_copper(st["spell"], who),
-                           last_resort=None in prices or (learn is not None and learn.get("copper") is None)))
+                           # An unpriced reagent makes it a last resort; an unknown pattern price doesn't: Polestar's
+                           # route takes it from this step, and the price is said unknown (_learn_cost). Kept back,
+                           # the route crafted the recipe before it to grey instead (Runecloth Cuffs to 295 at
+                           # 30 crafts a point, beside Runecloth Shoulders from 280).
+                           last_resort=None in prices))
         have.add(st["spell"])
     banned: set[int] = set()
     assign = _greedy(cands, rank, target, who, banned)
     if assign is None:
         return {**route(line, rank, target, who, led), "chosen_by": "guide",
                 "why_guide": "no priced recipe for every point"}
-    # Drop a paid recipe that doesn't pay for itself, one at a time.
+    # Drop a paid recipe that doesn't pay for itself, one at a time. A trial that leans on more points of a
+    # recipe with an unpriced reagent isn't cheaper, only less counted (its unpriced reagents count 0): banning
+    # Runecloth Gloves for the Ironweb Spider Silk cuffs left the belt crafted to grey, 145 crafts for 36 points.
     for _ in range(FEE_PASSES):
-        total = _evaluate(assign, rank, who)
+        total = (_unsure(assign), _evaluate(assign, rank, who))
         best = None
         for sp in {c.spell for c in assign if c.fee or c.tool_costs}:
             trial = _greedy(cands, rank, target, who, banned | {sp})
-            if trial is not None and (t := _evaluate(trial, rank, who)) < total and (best is None or t < best[1]):
+            if trial is not None and (t := (_unsure(trial), _evaluate(trial, rank, who))) < total and (
+                    best is None or t < best[1]):
                 best = (sp, t, trial)
         if best is None:
             break

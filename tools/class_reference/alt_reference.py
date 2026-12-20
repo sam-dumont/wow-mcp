@@ -2,8 +2,10 @@
 each race can make (CharBaseInfo), its side (ChrRaces.Alliance), its racial
 abilities (SkillLineAbility on the race's racial skill line, the text from
 Spell with its numbers filled from SpellEffect and SpellDuration), and the
-plain bags a main can send it (ItemSparse: InventoryType 18, BagFamily 0,
-not bound on pickup). Read by wowstats.prealt (class_guide's `alt` answer).
+bags a main can send it (ItemSparse: InventoryType 18, not bound on pickup),
+each with its kind from Item's class and subclass (a plain bag, or a soul,
+herb, enchanting, mining, skinning, engineering or reagent bag, a quiver or
+an ammo pouch: those hold one kind of item). Read by wowstats.prealt (class_guide's `alt` answer).
 
 The tables come from wago.tools (product wowf) at the build
 data/class-reference.json was read at, so a client build that moves the class
@@ -37,6 +39,12 @@ CRAFT = ROOT / "data" / "craft-reference.json"
 TRADE_GOODS = "7"
 YIELD = {"7": "Mining", "9": "Herbalism", "6": "Skinning", "12": "Enchanting"}
 BAG_INV = "18"
+# Item (ClassID, SubclassID) of a container -> its kind: what it holds. Only "bag" holds anything; the rest hold one
+# family of items (a soul bag soul shards, a reagent bag crafting reagents, a quiver arrows), so they are for the
+# class or profession that carries those (wowstats.prealt.BAG_USERS).
+BAG_KINDS = {("1", "0"): "bag", ("1", "1"): "soul", ("1", "2"): "herb", ("1", "3"): "enchanting",
+             ("1", "4"): "engineering", ("1", "6"): "mining", ("1", "7"): "skinning", ("1", "11"): "reagent",
+             ("11", "2"): "quiver", ("11", "3"): "ammo"}
 RACIAL_CATEGORY = "9"  # SkillLine.CategoryID of the racial lines (with First Aid, Riding...): named by "Racial"
 TOKEN = re.compile(r"\$(\d*)([sdoth])(\d?)")
 
@@ -132,11 +140,13 @@ def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None, reagent
                           "classes": sorted(set(combos[rid])),
                           "racials": sorted(racials.get(rid, []), key=lambda x: (x["name"], x["spell"]))}
     bags = {}
+    kind_of = {r["ID"]: BAG_KINDS.get((r.get("ClassID"), r.get("SubclassID"))) for r in rows["Item"]}
     for r in rows["ItemSparse"]:
         name = r.get("Display_lang") or ""
-        if r.get("InventoryType") == BAG_INV and r.get("BagFamily") == "0" and r.get("Bonding") != "1" \
+        if r.get("InventoryType") == BAG_INV and kind_of.get(r["ID"]) and r.get("Bonding") != "1" \
                 and int(r.get("ContainerSlots") or 0) > 0 and name and not name.startswith(("Deprecated", "Test ")):
-            bags[r["ID"]] = {"name": name, "slots": int(r["ContainerSlots"]), "req": int(r.get("RequiredLevel") or 0)}
+            bags[r["ID"]] = {"name": name, "slots": int(r["ContainerSlots"]), "req": int(r.get("RequiredLevel") or 0),
+                             "kind": kind_of[r["ID"]]}
     bags = dict(sorted(bags.items(), key=lambda kv: int(kv[0])))
     made_of = yields(rows["Item"], set(reagents))
     same = old and old.get("races") == out_races and old.get("bags") == bags and old.get("yields") == made_of
@@ -146,7 +156,10 @@ def build_doc(rows: dict[str, list[dict]], build: str, old: dict | None, reagent
                                "ChrRaces.Alliance; racials: the race's racial skill line (SkillLineAbility), "
                                "`classes` when the row is for some classes only; text: Spell's tooltip with its "
                                "numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: "
-                               "ItemSparse's plain bags (any bag, not bound on pickup, slots = ContainerSlots), "
+                               "ItemSparse's bags not bound on pickup (slots = ContainerSlots), kind from Item.ClassID "
+                               "and SubclassID (1/0 bag: holds anything; 1/1 soul, 1/2 herb, 1/3 enchanting, 1/4 "
+                               "engineering, 1/6 mining, 1/7 skinning, 1/11 reagent, 11/2 quiver, 11/3 ammo: one "
+                               "family of items), "
                                "the rows Forever's client holds; yields: the craft reagents "
                                "(data/craft-reference.json) each gathering profession yields, by Item.SubclassID "
                                "(Trade Goods: 7 Metal & Stone = "
