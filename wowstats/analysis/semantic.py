@@ -30,7 +30,7 @@ import secrets
 from datetime import date, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, classguide, riding, timebounds
+from wowstats import answerdeps, calltrace, classguide, riding, timebounds
 from wowstats.analysis import duck, prep
 from wowstats.analysis.readable import TABLES
 from wowstats.fightmix import CHANGE_MIN_KILLS
@@ -822,7 +822,8 @@ def _view_sql(sig: tuple) -> tuple:
             return tuple((str(a), str(b)) for a, b in json.loads(text))
         except (OSError, ValueError, TypeError):
             pass
-    return _compile_views(sig)
+    with calltrace.stage("sql_compile"):
+        return _compile_views(sig)
 
 
 def store_views() -> int:

@@ -93,18 +93,10 @@ repo and nothing from a run is committed.
 
 ## Your own data, locally
 
-To read what this checkout's tools answer on your real data, without a release and a deploy:
-
 ```sh
-make review-snapshot                                  # ~/WoWArchive/sent -> ~/.cache/wow-mcp-review (REVIEW_ARGS="--sent DIR --snap DIR")
-make review-local CALLS=calls.yaml OUT=~/review/run1  # REVIEW_ARGS="--now 2026-12-18T15:00:00+00:00" pins the clock
+make review-snapshot                          # shipper's sent files -> ~/.cache/wow-mcp-review
+make review-local CALLS=calls.yaml OUT=DIR    # [{tool, args}] -> DIR/*.json, index.json
 ```
-
-The snapshot replays the shipper's sent files (`<archive_dir>/sent`) through the server's own ingest screen into
-a SQLite event store (`EVENTS_STORE=sqlite:...`). `calls.yaml` is a list of `{tool, args, name}`; each answer
-lands in `OUT/NN-name.json`, with `OUT/index.json` listing seconds, bytes and errors per call. The tools run in
-process, as `wow-stats mcp-stdio` builds them, on the wall clock. What the snapshot lacks: Battle.net (an
-exporter's metrics) and the friends' shared store. Both folders are refused inside the repo: it is your data.
 
 ## The coaching exam
 
