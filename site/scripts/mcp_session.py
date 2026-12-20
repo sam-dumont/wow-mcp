@@ -11,7 +11,10 @@ written here; the answers are whatever the server says, with long lists cut
 to their first items so the page stays readable. No model is involved: the
 page shows what an assistant gets, not what it would write back.
 
-Rerun it after a change to a tool's answer, read the diff, commit both.
+The docs site's build records it again on every demo build (pages.yml's
+demo job runs build-demo.sh --mcp-session and the site uses that page), so
+the published page always names the version it ran. The committed copy is
+the fallback for a build without the demo.
 """
 
 from __future__ import annotations
@@ -125,7 +128,7 @@ shows the tool call and the reply an assistant gets. Long lists stop after {LIST
 
 [Connect your own assistant](../../docs/mcp.md).
 
-<!-- Written by site/scripts/mcp_session.py: rerun it, don't edit by hand. -->
+<!-- Written by site/scripts/mcp_session.py, re-recorded by every docs site build with the demo: don't edit by hand. -->
 
 {chr(10).join(parts)}"""
 

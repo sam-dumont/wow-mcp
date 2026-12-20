@@ -43,7 +43,7 @@ docker compose --env-file .env.demo run --rm demo
 
 </details>
 
-Open <http://127.0.0.1:8080/>. Nibbet climbs from 22 to 46 over four weeks of evenings, under a
+Open <http://127.0.0.1:8080/>. Nibbet climbs from 22 to 46 over a month of evenings, under a
 DEMO DATA banner, with eight more characters from level 10 to 60. Pick **Hesta** or **Brakka**
 and open **View in 3D**. The tabs: [Your page at a glance](players/your-page.md). Port 8080
 taken? Add `UI_PUBLISH=127.0.0.1:18080` to `.env.demo` and rerun the `up` line.

@@ -49,8 +49,11 @@ SETUP_FEED = "wow-setup"
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
-ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box, obs_since) count() as n, max(_time) as last, "
-             "max(item_level) as ilvl, max(obs_numbered) as obs_numbered, max(obs_read) as obs_read")
+# `house_from`: whose scan a price is (Forever Profiteer's tick; Auctionator,
+# ForeverDB and Profiteer all write wow-prices).
+ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, house_from, obs_box, obs_since) count() as n, "
+             "max(_time) as last, max(item_level) as ilvl, max(obs_numbered) as obs_numbered, "
+             "max(obs_read) as obs_read")
 GEAR_ITEMS = "wow-gear:items"
 # ForeverDB's own records (shipper extract_foreverdb_own, the quest-kill
 # pace): never the feed alone, which also carries the PvP rank that
@@ -87,6 +90,8 @@ def signals_of(r: dict) -> list[str]:
         out.append(FOREVERDB_ARMORY)
     elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
         out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
+    elif feed == "wow-prices" and r.get("house_from"):
+        out.append(f"prices:{r['house_from']}")  # whose scan: Forever Profiteer's own tick on the start page
     return out
 SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, polestar_lite, saved_chars, off, combatlog, '
            'shipper | sort by (_time desc) | limit 1')

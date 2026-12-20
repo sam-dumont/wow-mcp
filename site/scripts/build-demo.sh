@@ -9,7 +9,8 @@
 #
 # YYYY-MM-DD: the character's last evening (default: yesterday, UTC).
 # --mcp-session: also record site/pages/mcp-session.md against the same
-# store (site/scripts/mcp_session.py); commit the result.
+# store (site/scripts/mcp_session.py). pages.yml's demo job passes it, so the
+# published page is re-recorded with every demo build.
 #
 # VictoriaLogs: VL_BIN (a victoria-logs-prod binary) if set, else Docker with
 # the image the compose kit pins (deploy/compose/compose.yaml), so the demo

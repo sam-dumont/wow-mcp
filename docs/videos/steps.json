@@ -251,6 +251,19 @@
       "feeds": ["wow-prices"]
     },
     {
+      "id": "profiteer",
+      "name": "Forever Profiteer",
+      "required": false,
+      "url": "https://www.curseforge.com/wow/addons/forever-profiteer",
+      "what": "prices from the auction house scans you make with it",
+      "step": "Install it, then scan the auction house once.",
+      "then": "Scan the auction house once.",
+      "source": "curseforge",
+      "note": null,
+      "dir": "ForeverProfiteer",
+      "feeds": ["prices:profiteer"]
+    },
+    {
       "id": "altoholic",
       "name": "Altoholic",
       "required": false,

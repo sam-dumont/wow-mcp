@@ -39,6 +39,9 @@ ADDONS = [
      "url": "https://github.com/fitzforge/polestar/releases/latest", "what": "your play sessions, zone by zone"},
     {"id": "auctionator", "name": "Auctionator", "dir": "Auctionator", "required": False,
      "url": "https://www.curseforge.com/wow/addons/auctionator", "what": "prices from your own auction house scans"},
+    {"id": "profiteer", "name": "Forever Profiteer", "dir": "ForeverProfiteer", "required": False,
+     "url": "https://www.curseforge.com/wow/addons/forever-profiteer",
+     "what": "prices from the auction house scans you make with it"},
     {"id": "altoholic", "name": "Altoholic", "dir": "Altoholic", "required": False,
      "url": "https://www.curseforge.com/wow/addons/altoholic",
      "what": "your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, "

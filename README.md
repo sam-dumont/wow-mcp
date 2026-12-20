@@ -43,7 +43,7 @@ The MCP tools work out every answer in code from your data: no model in the loop
 same answer. The ones you'll call most: `character_summary`, `levels`, `sessions`, `dungeons`,
 `gear`, `next_step`, `plan_session`, `query_metric`. All of them:
 [MCP tools and prompts](docs/reference/mcp-tools.md). A real session on the demo:
-[A session, recorded](site/pages/mcp-session.md).
+[A session, recorded](https://sam-dumont.github.io/wow-mcp/ai/session/).
 
 Two optional layers on top: your own assistant writing the reply
 ([Ask about your character](docs/ai/asking.md)), and the server running the play analysis itself

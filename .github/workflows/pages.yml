@@ -209,15 +209,24 @@ jobs:
       # VictoriaLogs and VictoriaMetrics in Docker, the item tables from
       # wago.tools, and the nine characters' client files for the 3D view
       # and pictures. The archive must match site/demo3d-roster.sha256.
+      # --mcp-session: the recorded MCP session (site/pages/mcp-session.md)
+      # against the same store, so the site's page is this build's server
+      # and tools, never a recording from an old release.
       - name: Build the demo
         timeout-minutes: 20
-        run: site/scripts/build-demo.sh
+        run: site/scripts/build-demo.sh --mcp-session
         env:
           MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: demo
           path: site/public/demo
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-session
+          path: site/pages/mcp-session.md
           if-no-files-found: error
           retention-days: 1
 
@@ -416,6 +425,12 @@ jobs:
         with:
           name: demo
           path: site/public/demo
+      # The session the demo job just recorded replaces the committed copy.
+      - if: needs.demo.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mcp-session
+          path: site/pages
       # The project site's address: https://<owner>.github.io/<repo>/.
       - name: Site address
         run: |
