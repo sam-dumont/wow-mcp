@@ -400,5 +400,11 @@ def main() -> int:
     chore = ui.build_hooks(env, work.app, work.tenancy)
     prebuilt.start(work.apps, chore=chore if shard == 0 else None)
     log(f"builder {shard} of {of} running, pid {os.getpid()}")
+    if work.app.mcp is not None:
+        # Its people's shared setup (wowstats.warmup): the KB, the item cards,
+        # the active characters' copies, before their first call needs them.
+        from wowstats import warmup
+
+        warmup.start(env, work.apps, "builder")
     threading.Event().wait()
     return 0

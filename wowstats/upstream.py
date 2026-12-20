@@ -272,6 +272,25 @@ def fetch_later(owner, work, table: Path | None = None) -> bool:
     return True
 
 
+def fetch_now(owner, work) -> bool:
+    """`work()` here and now, in fetch_later's slot for `owner`: a reader
+    meanwhile goes on without waiting, as with fetch_later, and never starts
+    a second download (wowstats.warmup's item cards). False: one is under
+    way already."""
+    with _LATER_LOCK:
+        if id(owner) in _LATER:
+            return False
+        _LATER.add(id(owner))
+    try:
+        work()
+    except Exception as e:  # noqa: BLE001 - a table that didn't come: tried again at its next ask
+        print(f"wago.tools tables: {e!r}", file=sys.stderr, flush=True)
+    finally:
+        with _LATER_LOCK:
+            _LATER.discard(id(owner))
+    return True
+
+
 def note_table(table: Path | None) -> None:
     """The answer being worked out read `table` as it is now (missing, or
     a day old): an input of it (wowstats.answerdeps), like a state file."""

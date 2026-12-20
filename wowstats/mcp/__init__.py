@@ -169,5 +169,8 @@ def stdio(env=os.environ) -> int:
     ctx.title, ctx.prepared = app.title, app.read_mcp
     app.mcp_context = lambda: ctx
     prebuilt.start(lambda: [app])
+    from wowstats import warmup
+
+    warmup.start(env, lambda: [app], "single", out=sys.stderr)  # stdout is the protocol's
     build_server(Who(base=ctx), auth=None).run(transport="stdio", show_banner=False)
     return 0
