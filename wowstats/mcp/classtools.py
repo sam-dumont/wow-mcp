@@ -460,7 +460,8 @@ CLASS_TOOLS = (
            "talent path from the level to it instead, one pick a point (talent_path). `alt`: a class not made yet, "
            "levelled next to the main (`char`): race and racials, spec and talent order, what makes it fast or "
            "slow, what the main sends and the gold to set aside at the account's house, professions, route by "
-           "bracket and hours to 60.",
+           "bracket and hours to 60: a summary that names its sections; `section` gives one in full, paged by "
+           "`offset`.",
            C.schema({"char": CHAR, "alt": prealt.SCHEMA,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},
@@ -468,7 +469,14 @@ CLASS_TOOLS = (
                                "description": "The level to ask about. Default: the character's."},
                      "to_level": {"type": "integer", "minimum": 1, "maximum": 60,
                                   "description": "A target level: the talent path from the level to it in one "
-                                                 "answer, e.g. 60."}}),
+                                                 "answer, e.g. 60."},
+                     "section": {"type": "string", "enum": list(prealt.SECTIONS),
+                                 "description": "With `alt`: one part of the pre-alt plan in full (gear: every "
+                                                "bracket's quest, dungeon and house rows; professions: every "
+                                                "route step and material; send, race, bags...). Without it, "
+                                                "the summary, which names the sections."},
+                     "offset": {"type": "integer", "minimum": 0,
+                                "description": "With `section`: the row to start from (next_offset)."}}),
            t_class_guide),
     C.Tool("class_meta", "State of the meta",
            "How close am I to the meta? The Forever meta for the character's class and spec (specs, build, "

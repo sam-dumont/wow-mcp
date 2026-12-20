@@ -14,7 +14,7 @@ import pytest
 from tests.mcp import fakes
 from wowstats import alt, classguide, craftdata, crafting, prealt
 from wowstats.gear import sheets as gearsheets
-from wowstats.mcp import tools
+from wowstats.mcp import alttools, tools
 from wowstats.mcp.store import Store
 
 NOW = datetime.now(UTC)
@@ -59,13 +59,30 @@ def ctx():
 
 @pytest.fixture(scope="module")
 def plans(ctx):
+    """What one call answers: the plan's summary."""
     return {c: tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": {"class": c}})
             for c in ("Warrior", "Shaman", "Warlock")}
 
 
+@pytest.fixture(scope="module")
+def full(ctx, plans):
+    """The whole plan the summary and the sections are sliced from (built once, kept)."""
+    return {c: alttools.plan_of(ctx, {"char": fakes.CHAR, "alt": {"class": c}}) for c in plans}
+
+
+def section(ctx, cls: str, name: str) -> tuple[dict, list[dict], list[dict]]:
+    """A section read page by page: (its head, every row, the pages)."""
+    pages, offset = [], 0
+    while offset is not None:
+        page = tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": {"class": cls}, "section": name,
+                                               "offset": offset})
+        pages.append(page)
+        offset = page["next_offset"]
+    return pages[0][name], [r for p in pages for r in p["rows"]], pages
+
+
 SECTIONS = ("alt", "main", "auction_house", "race", "levelling", "speed", "class_quests", "send", "gold", "bags",
-            "gear",
-            "professions", "route", "rules_in_force", "unknown", "say")
+            "gear", "professions", "route", "rules_in_force", "unknown", "say", "sections")
 
 
 @pytest.mark.parametrize("cls", ["Warrior", "Shaman", "Warlock"])
@@ -81,13 +98,10 @@ def test_each_plan_has_every_section_under_the_cap(plans, cls):
     assert out["levelling"]["talent_order"][0].startswith("10")
     assert out["race"]["authority"] == "client data" and out["race"]["can_make"]
     assert out["speed"]["rank"].endswith("(1 = fastest)")
-    # The size cut takes the gear rows first and never the races, every class's hours, the main's professions,
-    # the talent order, the route or the riding tiers.
+    # The summary is built to fit: the size cut may take the oldest days of the rules in force, nothing else.
     cut = (out.get("trimmed") or {}).get("cut", {})
-    never = ("race.by_race", "race.races_on_side", "race.can_make", "speed.route_hours_by_class",
-             "professions.main_has", "levelling.talent_order", "route.by_bracket", "gold.riding.tiers")
-    assert not [k for k in cut if k in never or k.startswith("race.")]
-    assert next(iter(cut), "gear").startswith("gear")
+    assert not [k for k in cut if not k.startswith("rules_in_force")], cut
+    assert out["sections"]["names"] == list(prealt.SECTIONS)
     race = out["race"]
     assert race["races_on_side"] == sorted(race["can_make"] + race["cannot_make"])
     assert [x["race"] for x in race["by_race"]] == race["can_make"] and all(x["racials"] for x in race["by_race"])
@@ -105,8 +119,8 @@ def test_races_are_the_clients_pairs_for_the_side(plans):
     assert "Expansive Mind" in racials  # the Gnome's, its Warlock row
 
 
-def test_prices_come_from_the_accounts_house(plans):
-    for out in plans.values():
+def test_prices_come_from_the_accounts_house(full):
+    for out in full.values():
         assert out["auction_house"]["house"] == "Fixture Alliance" and out["auction_house"]["scan_day"] == DAY
         sizes = {x["item_id"]: x["price"]["copper"] for x in out["bags"]["house_cheapest_by_size"]}
         assert sizes[BACKPACK] == PRICES[BACKPACK]
@@ -123,12 +137,12 @@ def test_prices_come_from_the_accounts_house(plans):
         assert g["main_gold_copper"] == 12_345_678 and g["main_covers"] is (g["total_copper"] <= 12_345_678)
 
 
-def test_gear_is_quests_and_dungeons_first_and_buys_fit_the_gold(plans):
+def test_gear_is_quests_and_dungeons_first_and_buys_fit_the_gold(full):
     # Each slot's quest reward or dungeon drop first; the house's BoE only where it scores above it, and the gold
     # takes the buys that fit the main's gold after the level-1 costs, never "every slot bought".
-    for out in plans.values():
+    for out in full.values():
         g, gear = out["gold"], out["gear"]
-        assert gear["by_bracket"][1]["free"] or "gear.by_bracket[].free" in out["trimmed"]["cut"]
+        assert gear["by_bracket"][1]["free"]
         assert len(gear["by_bracket"]) == 6 and gear["by_bracket"][3]["free_slots"] >= 10
         assert all(" (quest " in x or ": " in x.split(" (", 1)[1] for b in gear["by_bracket"] for x in b["free"])
         for b in gear["by_bracket"]:
@@ -158,12 +172,12 @@ def test_what_the_main_holds_is_in_send(plans):
     assert plans["Shaman"]["professions"]["chosen"]["why"].startswith("the class meta's pair")
 
 
-def test_a_meta_profession_making_bound_class_gear_stays(plans):
+def test_a_meta_profession_making_bound_class_gear_stays(full):
     # The Warlock's meta pair is the main's own (Tailoring and Enchanting). Tailoring makes Robe of the Void, bound
     # on pickup and Warlock only (client ItemSparse), which the main can't make for the alt: it stays. Enchanting
     # makes no such gear: its place goes to the gatherer the account's crafts take most, Skinning (Rugged Leather
     # for Runecloth Bags), Mining the runner-up.
-    pro = plans["Warlock"]["professions"]
+    pro = full["Warlock"]["professions"]
     assert pro["class_meta_pair"] == ["Tailoring", "Enchanting"]
     assert pro["planned"] == ["Tailoring", "Skinning"]
     ch = pro["chosen"]
@@ -175,29 +189,29 @@ def test_a_meta_profession_making_bound_class_gear_stays(plans):
     assert set(pro["routes"]) == {"Tailoring", "Skinning"}
 
 
-def test_only_plain_bags_fill_the_four_slots(plans):
+def test_only_plain_bags_fill_the_four_slots(full):
     # The house lists a Bottomless Reagent Bag (20 slots, 2g): a reagent-only bag (the client's container subclass
     # 11), never the bag pick; a Warlock's soul bag is its own row, made on the main (Pattern: Soul Pouch from a
     # vendor), and no other class gets one.
     kinds = {int(i): b["kind"] for i, b in prealt.reference()["bags"].items()}
     assert kinds[BOTTOMLESS_REAGENT_BAG] == "reagent" and kinds[SOUL_POUCH] == "soul" and kinds[BACKPACK] == "bag"
-    for out in plans.values():
+    for out in full.values():
         bags = out["bags"]
         picked = [x["item_id"] for x in bags["four_by_size"]] + [bags["set_aside"]["item"]] + [
             x["item_id"] for x in bags["house_cheapest_by_size"]]
         assert BOTTOMLESS_REAGENT_BAG not in picked and "Bottomless Reagent Bag" not in picked
         assert bags["set_aside"]["slots"] == 16
-    soul = [x for x in plans["Warlock"]["bags"]["craft_on_main"] if x.get("kind") == "soul"]
+    soul = [x for x in full["Warlock"]["bags"]["craft_on_main"] if x.get("kind") == "soul"]
     assert soul and soul[0]["item"] == "Soul Pouch" and soul[0]["craft"]["learn"]["pattern"] == "Pattern: Soul Pouch"
     assert soul[0]["for"] == "Warlock: soul shards"
     for c in ("Warrior", "Shaman"):
-        assert not [x for x in plans[c]["bags"]["craft_on_main"] if x.get("kind") == "soul"]
-        assert all(x["kind"] != "soul" for x in plans[c]["bags"].get("special") or [])
+        assert not [x for x in full[c]["bags"]["craft_on_main"] if x.get("kind") == "soul"]
+        assert all(x["kind"] != "soul" for x in full[c]["bags"].get("special") or [])
     assert prealt.bag_for("reagent", "WARLOCK", ["Tailoring"]) and not prealt.bag_for("reagent", "WARRIOR", ["Mining"])
 
 
-def test_bags_the_main_crafts_beside_the_house(plans):
-    bags = plans["Warlock"]["bags"]
+def test_bags_the_main_crafts_beside_the_house(full):
+    bags = full["Warlock"]["bags"]
     made = {b["item_id"]: b for b in bags["craft_on_main"]}
     # Mageweave Bag, known: four from 16 bolts at the house and 8 Silken Thread at the vendor, cheaper than four
     # bought.
@@ -225,29 +239,29 @@ def test_bags_the_main_crafts_beside_the_house(plans):
     assert rc["copper"] == 40 * PRICES[RUNECLOTH] + 8 * PRICES[RUGGED_LEATHER] + 4 * 5_000 + PRICES[
         RUNECLOTH_BAG_PATTERN] < 4 * PRICES[RUNECLOTH_BAG]
     # The gold to set aside takes the biggest size the main's gold covers, its cheaper way.
-    assert sizes[16]["pick"] == "buy" and plans["Warlock"]["gold"]["parts_copper"]["bags"] == sizes[16]["copper"]
+    assert sizes[16]["pick"] == "buy" and full["Warlock"]["gold"]["parts_copper"]["bags"] == sizes[16]["copper"]
     assert prealt.bags_section(prealt.Main("x", gold_copper=100_000), {k: {"price_copper": c, "seen_day": DAY}
                                                                        for k, c in PRICES.items()})[
         "set_aside"]["slots"] == 12
 
 
-def test_class_mount_quests_teach_riding(plans):
+def test_class_mount_quests_teach_riding(full):
     # Blizzard's Forever hotfixes (9 and 25 Nov 2026, KB rule riding.class_quests): the Warlock's mount quests teach
     # Apprentice and Journeyman riding, no trainer fee; the epic chain's own cost isn't in the data, so the total
     # says it unknown with the trainer's price beside it, never 0.
-    tiers = {t["level"]: t for t in plans["Warlock"]["gold"]["riding"]["tiers"]}
+    tiers = {t["level"]: t for t in full["Warlock"]["gold"]["riding"]["tiers"]}
     assert tiers[40]["copper"] == 0 and tiers[40]["class_quest"]["quest"] == "Summon Felsteed"
     assert tiers[60]["class_quest"]["quest"] == "Dreadsteed of Xoroth"
     assert {tiers[40]["authority"], tiers[60]["authority"]} == {"official"}
     assert tiers[60]["copper"] is None and tiers[60]["quest_cost"].startswith("unknown")
     assert tiers[60]["trainer_copper"] == 10_000_000
-    g = plans["Warlock"]["gold"]
+    g = full["Warlock"]["gold"]
     assert g["total"].endswith("riding_60 unknown (Dreadsteed of Xoroth: class quest chain), trainer alternative "
                                "1000g") and g["total_complete"] is False
     assert g["parts_copper"]["riding_60"] is None and "riding_60" not in g["f"].split(" = ")[0]
-    warrior = {t["level"]: t for t in plans["Warrior"]["gold"]["riding"]["tiers"]}
+    warrior = {t["level"]: t for t in full["Warrior"]["gold"]["riding"]["tiers"]}
     assert warrior[40]["copper"] == tiers[40]["trainer_copper"] and "class_quest" not in warrior[40]
-    assert "total_complete" not in plans["Warrior"]["gold"]
+    assert "total_complete" not in full["Warrior"]["gold"]
 
 
 def test_warrior_takes_the_meta_pair_mining_and_blacksmithing(plans):
@@ -268,25 +282,62 @@ def test_a_route_counts_its_materials_from_the_recipes(ctx):
     crafts = math.ceil(exp + 0.5 * sd)
     assert (round(exp, 1), crafts) == (119.4, 135)
     main = prealt.Main("x", held={"bags": [], "bank": [], "counts": {"bags": {}, "bank": {}}})
-    r = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main,
-                                {k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}, None, to=50)
-    assert r["steps"] == [f"1-50 Bolt of Linen Cloth x{crafts} (expected 119.4): 2 Linen Cloth a craft"]
+    prices = {k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}
+    r = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, prices, None, to=50)
+    assert r["steps"] == [f"1-50 Bolt of Linen Cloth x{crafts} (expected 119.4): 2 Linen Cloth a craft; Polestar's "
+                          f"guide step 4"]
     linen = {m["item_id"]: m for m in r["mats"]}[LINEN]
-    assert linen["need"] == 2 * crafts and linen["f"] == f"{crafts} x 2 Bolt of Linen Cloth"
+    assert linen["need"] == 2 * crafts and linen["f"] == f"{crafts} x 2 Bolt of Linen Cloth (1-50)"
     assert r["mats_copper"] == 2 * crafts * PRICES[LINEN] and "ceil(E + 0.5 x SD)" in prealt.CRAFTS_F
-    # A full route: every material's count is the sum of its terms.
-    full = plans_route = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, {
-        k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}, None)
+    # A full route: every material's count is the sum of its terms, less what earlier steps made.
+    full = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, prices, None)
+
+    def term(t: str) -> int:
+        head, *minus = t.split(" - ")
+        return int(head.split(" x ")[0]) * int(head.split(" x ")[1].split()[0]) - sum(int(m.split()[0])
+                                                                                     for m in minus)
+
     for m in full["mats"]:
         if m.get("f"):
-            assert sum(int(t.split(" x ")[0]) * int(t.split(" x ")[1].split()[0]) - (
-                int(t.split(" - ")[1].split()[0]) if " - " in t else 0) for t in m["f"].split(" + ")) == m["need"], m
-    assert plans_route["complete"]
+            assert sum(term(t) for t in m["f"].split(" + ")) == m["need"], m
+    assert full["complete"]
     # Polestar's last recipe from its own step (Runecloth Shoulders from 280, its pattern's price unknown: said, not
     # a reason to grind Runecloth Cuffs to grey), and the bolts made from Runecloth, none bought.
     assert any(x.startswith("280-300 Runecloth Shoulders") for x in full["steps"])
     assert BOLT_OF_RUNECLOTH not in {m["item_id"] for m in full["mats"]}
-    assert all(int(x.split(" x")[1].split()[0]) < 60 for x in full["steps"] if "Runecloth" in x)
+    assert all(int(x.split(" x")[1].split()[0]) < 160 for x in full["steps"] if "Runecloth" in x)
+
+
+def test_the_runecloth_count_by_hand(ctx):
+    # The Runecloth of Tailoring's route, by hand from each step's skill-ups (crafting.crafts_to_buy), its recipe's
+    # reagents (client SkillLineAbility via craft-reference: a Belt 3 bolts, Cuffs 5, Shoulders 7) and 5 Runecloth a
+    # bolt. The 13 bolts of the 205-214 bolt step feed the Belts (they were bought or made again before), and each
+    # step that makes its bolts on the way says so in its line, so no count comes from a hidden step.
+    main = prealt.Main("x", held={"bags": [], "bank": [], "counts": {"bags": {}, "bank": {}}})
+    prices = {k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}
+    r = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, prices, None)
+    rune = [x for x in r["steps"] if "Runecloth" in x.split(":")[0]]
+    crafts = {}
+    for line in rune:
+        span, rest = line.split(" ", 1)
+        a, b = (int(v) for v in span.split("-"))
+        name = rest.split(" x")[0]
+        sp = next(int(k) for k, v in craftdata.reference()["recipes"].items() if v.get("name") == name
+                  and v.get("p") == craftdata.line_of("Tailoring"))
+        rec = craftdata.recipe(sp)
+        n = crafting.crafts_to_buy(a, b, rec["y"], rec["g"])
+        assert f" x{n} " in line
+        crafts[name] = (n, dict(rec["r"]))
+    bolts_made_by_step = crafts["Bolt of Runecloth"][0]
+    bolts_used = sum(n * r_.get(BOLT_OF_RUNECLOTH, 0) for n, r_ in crafts.values())
+    made_on_the_way = bolts_used - bolts_made_by_step
+    assert sum(int(x.split("makes ")[1].split()[0]) for x in rune if "makes " in x) == made_on_the_way
+    bolt_step = next(x for x in rune if x.split(" ", 1)[1].startswith("Bolt of Runecloth "))
+    after = rune[rune.index(bolt_step) + 1]
+    assert f"takes {bolts_made_by_step} Bolt of Runecloth made at {bolt_step.split()[0]}" in after
+    runecloth = {m["item_id"]: m for m in r["mats"]}[RUNECLOTH]
+    assert runecloth["need"] == 5 * bolts_used == 5 * (bolts_made_by_step + made_on_the_way)
+    assert f"made Bolt of Runecloth for {after.split()[0]}" in runecloth["f"]
 
 
 def test_talents_follow_one_build_tree_by_tree(plans):
@@ -305,10 +356,29 @@ def test_talents_follow_one_build_tree_by_tree(plans):
 def test_the_shaman_level_50_quest_is_horde_only_in_the_datamined_data(plans):
     # Da Voodoo (8413, from 50): forever-db's side and race masks say Horde only; the client's tables hold no
     # quest races, so it is labelled datamined, not client data.
-    cq = plans["Shaman"]["class_quests"]
-    assert any(x.startswith("Da Voodoo (quest 8413") for x in cq["other_side_only"])
+    cq = prealt.class_quests("SHAMAN", "Alliance")
+    assert any(x.startswith("Da Voodoo (level 52, from 50") and x.endswith("quest 8413)") for x in cq["other_side_only"])
     assert cq["authority"] == "datamined" and "forever-db" in cq["src"]
     assert not any(x.startswith("Da Voodoo") for x in prealt.class_quests("SHAMAN", "Horde")["other_side_only"])
+    assert any(x.startswith("Da Voodoo (level 52") for x in plans["Shaman"]["class_quests"]["other_side_only"])
+
+
+def test_a_dwarf_shaman_gets_the_alliance_totem_quests(plans):
+    # The Dwarf Shaman's own chain (quest-places' side 1, forever-db): Call of Fire, Water and Air from their
+    # Alliance givers, never the Horde's Call of Air (1531, 1532) or its Fire and Water Sapta.
+    cq = prealt.class_quests("SHAMAN", "Alliance")
+    mine = {x.split(" (")[0]: x for x in cq["this_side"]}
+    assert {"Call of Earth", "Call of Fire", "Call of Water", "Call of Air", "Earth Sapta", "Fire Sapta",
+            "Water Sapta"} <= set(mine)
+    assert "quest 94789)" in mine["Call of Air"] and "1531" not in mine["Call of Air"]
+    assert "94466" in mine["Call of Fire"] and "1525" not in mine["Call of Fire"]
+    assert "Teo Hammerstorm (Dun Morogh)" in mine["Call of Fire"]
+    assert "94616" in mine["Water Sapta"] and "972" not in mine["Water Sapta"]
+    assert not [x for x in cq["other_side_only"] if x.startswith(("Call of", "Fire Sapta", "Water Sapta"))]
+    horde = {x.split(" (")[0]: x for x in prealt.class_quests("SHAMAN", "Horde")["this_side"]}
+    assert "1531" in horde["Call of Air"] and "94789" not in horde["Call of Air"]
+    # The summary keeps the chains without their ids; the section has them.
+    assert any(x.startswith("Call of Air (level 30") for x in plans["Shaman"]["class_quests"]["this_side"])
 
 
 def test_an_alt_sent_as_a_json_string_is_read(ctx, plans):
@@ -321,8 +391,8 @@ def test_an_alt_sent_as_a_json_string_is_read(ctx, plans):
         tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": "a warlock"})
 
 
-def test_unknowns_are_said(plans):
-    out = plans["Warlock"]
+def test_unknowns_are_said(full):
+    out = full["Warlock"]
     assert "pace_own" in out["unknown"] and "isn't known" in out["unknown"]["deaths"]
     assert out["gold"]["riding"]["discount"].endswith("unknown until it is played)")
 
@@ -345,3 +415,130 @@ def test_the_race_table_covers_every_playable_race():
     assert all(r["classes"] and r["racials"] for r in races.values())
     assert prealt.reference()["bags"][str(BACKPACK)]["slots"] == 16
     assert {b["kind"] for b in prealt.reference()["bags"].values()} >= {"bag", "soul", "reagent", "herb"}
+
+
+# ---------------------------------------------------------------- the summary, its sections, the size cut
+
+MUST_KEEP = ("race.by_race", "race.can_make", "race.races_on_side", "speed.route_hours_by_class",
+             "levelling.talent_order", "send.bags", "send.gear", "send.mats", "gold.riding", "gold.when",
+             "gear.by_bracket", "professions.planned", "professions.class_meta_pair", "professions.chosen.pick",
+             "professions.chosen.runner_up", "professions.main_has", "route.by_bracket")
+
+
+@pytest.mark.parametrize("cls", ["Warrior", "Shaman", "Warlock"])
+def test_the_summary_keeps_the_whole_plan_in_short(plans, full, cls):
+    # The owner's review of 2026-12-20: the cut dropped send.mats, the planned professions, the runner-up, the
+    # meta pair and every gear row. The summary fits with every one of them whole, beside the full plan's.
+    out, whole = plans[cls], full[cls]
+    cut = (out.get("trimmed") or {}).get("cut", {})
+    assert not [k for k in cut if any(k == p or k.startswith((p + ".", p + "[")) for p in MUST_KEEP)], cut
+    assert out["send"] == whole["send"]
+    pro = out["professions"]
+    assert pro["planned"] == whole["professions"]["planned"] and pro["class_meta_pair"] == whole["professions"][
+        "class_meta_pair"]
+    assert pro["chosen"]["runner_up"] == whole["professions"]["chosen"]["runner_up"]
+    assert [b["free"] for b in out["gear"]["by_bracket"]] == [b["free"] for b in whole["gear"]["by_bracket"]]
+    assert sum(len(b["free"]) for b in out["gear"]["by_bracket"]) >= 60  # real-sized: ~80 a class
+    assert [t["level"] for t in out["gold"]["riding"]] == [40, 60] and out["gold"]["f"] == whole["gold"]["f"]
+    assert out["levelling"]["talent_order"] == whole["levelling"]["talent_order"]
+    assert out["route"] == whole["route"]
+
+
+@pytest.mark.parametrize("cls,name", [("Warrior", "gear"), ("Warlock", "professions"), ("Shaman", "send"),
+                                      ("Warrior", "race"), ("Warlock", "bags"), ("Shaman", "class_quests")])
+def test_a_section_pages_every_row(ctx, full, cls, name):
+    head, rows, pages = section(ctx, cls, name)
+    want_head, want_rows = prealt.section_rows(name, full[cls][name])
+    assert rows == want_rows and head == want_head
+    assert all(len(json.dumps(p, ensure_ascii=False)) <= tools.KB_CHARS and "trimmed" not in p for p in pages)
+    assert pages[-1]["next_offset"] is None and pages[0]["total"] == len(rows)
+    if name == "gear":  # every bracket's quest, dungeon and house rows; a smaller cap pages them all
+        assert sum(r["kind"] == "free" for r in rows) == sum(len(b["free"]) for b in full[cls]["gear"]["by_bracket"])
+        got, offset = [], 0
+        while offset is not None:
+            page = alttools.section_page(full[cls], "gear", offset, 4_000)
+            assert len(json.dumps(page, ensure_ascii=False)) <= 4_000
+            got += page["rows"]
+            offset = page["next_offset"]
+        assert got == want_rows
+    with pytest.raises(tools.ToolError, match="section is one of"):
+        tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": {"class": cls}, "section": "everything"})
+
+
+def test_never_keeps_the_lists_inside_a_path():
+    out = {"send": {"mats": list(range(50)), "gear": list(range(50))}, "other": list(range(400))}
+    got = tools.fit(out, 600, never=("send",))
+    assert got["send"] == out["send"] and len(got["other"]) < 400
+    assert not [k for k in got["trimmed"]["cut"] if k.startswith("send")]
+
+
+# ---------------------------------------------------------------- one costing for the bags
+
+MOONCLOTH_BAG, MOONCLOTH, FELCLOTH, RUNE_THREAD = 14155, 14342, 14256, 14341
+FELCLOTH_BAG, ENCHANTED_LEATHER, DARK_RUNE = 21341, 12810, 20520
+MOON_EXTRA = {249431: 10, 249430: 2, 249409: 4}  # Mooncloth Bag's Forever reagents, a bag
+
+
+def _tailor(prices: dict, held: dict, known: list[int]) -> craftdata.Who:
+    sheet = gearsheets.sheet({**SHEET, "recipes": json.dumps([{"profession": "Tailoring", "known": known}])})
+    return crafting.who_from(sheet, {"bags": list(held), "bank": [], "counts": {"bags": held, "bank": {}}},
+                             {"latest": {k: {"price_copper": c, "seen_day": DAY} for k, c in prices.items()}})
+
+
+def test_mooncloth_bags_cost_the_same_in_both_tools_and_say_the_cooldown():
+    # A Mooncloth Bag a craft: 4 Bolts of Runecloth, 1 Mooncloth, 1 Rune Thread and its Forever reagents. Mooncloth
+    # comes from 2 Felcloth on a 95-hour cooldown (client SpellCooldowns). The house lists Mooncloth: it is bought
+    # (the route's rule), in both the pre-alt's bag and the professions tool's item plan, and the cooldown way is
+    # said beside it. The main's 60 Runecloth make the bolts.
+    extra = {i: 1_000 * (k + 1) for k, i in enumerate(MOON_EXTRA)}
+    prices = {MOONCLOTH: 300_000, RUNECLOTH: 600, **extra}
+    who = _tailor(prices, {FELCLOTH: 19, RUNECLOTH: 60}, [18445, 18560, 18401])
+    per_bag = 5_000 + sum(n * extra[i] for i, n in MOON_EXTRA.items())
+    way = prealt.craft_way(MOONCLOTH_BAG, 1, who)
+    assert way["mats_copper"] == 300_000 + per_bag
+    plan = crafting.plan({"profession": "Tailoring", "spell_id": 18445}, MOONCLOTH_BAG, who)
+    assert plan["craft_copper"] == plan["item_mats_summary"]["cost_copper"] == way["mats_copper"]
+    cd = way["reagent_cooldowns"][0]
+    assert plan["reagent_cooldowns"] == way["reagent_cooldowns"]
+    assert (cd["item"], cd["cooldown_h"], cd["crafts"], cd["held_make"]) == ("Mooncloth", 95, 0, 9)
+    assert cd["buy_instead"]["copper"] == 300_000 and "95-hour cooldown" in cd["say"]
+    # Nobody lists Mooncloth: four bags make four from 8 of the 19 Felcloth, one per cooldown, (4 - 1) x 95 h
+    # = 11.9 days at least; the bolts past the main's 12 are made from bought Runecloth.
+    prices.pop(MOONCLOTH)
+    who = _tailor(prices, {FELCLOTH: 19, RUNECLOTH: 60}, [18445, 18560, 18401])
+    way = prealt.craft_way(MOONCLOTH_BAG, 4, who)
+    cd = way["reagent_cooldowns"][0]
+    assert (cd["crafts"], cd["days_at_least"], cd["buy_instead"]) == (4, 11.9, "not listed at the house")
+    assert {m["item_id"]: m["need"] for m in way["mats"]}[FELCLOTH] == 8
+    assert way["mats_copper"] == 20 * 600 + 4 * per_bag
+    plan = crafting.plan({"profession": "Tailoring", "spell_id": 18445}, MOONCLOTH_BAG, who)
+    assert plan["reagent_cooldowns"][0]["crafts"] == 1 and plan["craft_copper"] == prealt.craft_way(
+        MOONCLOTH_BAG, 1, who)["mats_copper"]
+
+
+def test_a_felcloth_bag_is_priced_on_the_main_against_the_house():
+    # Felcloth Bag (32-slot soul bag): 12 Felcloth, 6 Enchanted Leather, 2 Dark Rune, 4 Ironweb Spider Silk. The main
+    # holds 19 Felcloth and 13 Ironweb: 6 x 17,000 + 2 x 10,750 = 123,500 (12g 35s) against the house's 24g. No
+    # source in the data teaches Pattern: Felcloth Bag: said unknown, the pick conditional on it.
+    prices = {ENCHANTED_LEATHER: 17_000, DARK_RUNE: 10_750, FELCLOTH_BAG: 240_000}
+    who = _tailor(prices, {FELCLOTH: 19, IRONWEB_SILK: 13}, [18401])
+    way = prealt.craft_way(FELCLOTH_BAG, 1, who, codex=True, unknown_source=True)
+    assert way["mats_copper"] == 123_500 and way["copper"] is None
+    assert way["learn"]["pattern"] == "Pattern: Felcloth Bag" and way["learn"]["source"].startswith("unknown")
+    main = prealt.Main("x", gold_copper=10_000_000, held={"bags": [FELCLOTH, IRONWEB_SILK], "bank": [], "counts": {
+        "bags": {FELCLOTH: 19, IRONWEB_SILK: 13}, "bank": {}}})
+    bags = prealt.bags_section(main, {k: {"price_copper": c, "seen_day": DAY} for k, c in prices.items()}, who,
+                               "WARLOCK", ["Tailoring"])
+    soul = next(x for x in bags["special"] if x["kind"] == "soul")["best"]
+    assert (soul["item"], soul["house_copper"], soul["pick"]) == ("Felcloth Bag", 240_000, "craft")
+    assert "Pattern: Felcloth Bag" in soul["pick_if"] and "12g 35s" in soul["pick_if"] and "24g" in soul["pick_if"]
+
+
+def test_mortal_strike_comes_at_40():
+    # Mortal Strike (Arms row 7: 30 points in Arms first). The Arms points from 10 make 30 by level 39, so the
+    # one-rank talent goes at 40, ahead of the multi-rank points the path put before it.
+    picks = prealt.tree_first("WARRIOR")
+    ms = next(p for p in picks if p["talent"] == "Mortal Strike")
+    arms_before = sum(p["tree"] == "Arms" for p in picks if p["level"] < ms["level"])
+    assert ms["level"] == 40 and arms_before == 30
+    assert classguide.check_path("WARRIOR", {"picks": picks}) == []

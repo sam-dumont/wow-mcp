@@ -452,15 +452,21 @@ def _is_range(name: str, x: list) -> bool:
     return name == "levels" and all(isinstance(v, (int, float)) for v in x)
 
 
+def _under(path: str, roots: tuple[str, ...]) -> bool:
+    """The path is one of `roots` or inside one (a key or an index below it)."""
+    return any(path == r or path.startswith((r + ".", r + "[")) for r in roots)
+
+
 def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False, before_last: tuple[str, ...] = (),
         never: tuple[str, ...] = ()) -> dict:
     """The answer under `cap` characters: the list that weighs most loses
     its last quarter until it fits (never below one entry), side lists
     (what's coming, open questions...) first, citations and contradictions
     (TRIM_LAST) only once nothing else is left to cut, the lists at the
-    paths `before_last` just before them, the lists at `never` not at all;
-    then long strings are cut. `trimmed` says what went, and how to ask for
-    less."""
+    paths `before_last` just before them, the lists at `never` not at all,
+    nor any list inside them ("send" keeps send.mats, "gear.by_bracket"
+    each bracket's rows); then long strings are cut. `trimmed` says what
+    went, and how to ask for less."""
     if _size(out) <= cap:
         return out
     out = copy.deepcopy(out)
@@ -474,7 +480,7 @@ def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False, before_last: 
             return re.sub(r"\[\d+\]", "", p).rsplit(".", 1)[-1]
 
         lists = [(p, x) for p, x in _lists(out) if len(x) > 1 and not p.startswith("trimmed")
-                 and not _is_range(name(p), x) and p not in never]
+                 and not _is_range(name(p), x) and not _under(p, never)]
         if not lists:
             break
 

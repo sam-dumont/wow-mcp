@@ -187,7 +187,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
            spec: str | None = None, limit: int = 25, weights: str | None = None, every: bool = False,
            held: dict | None = None, market: dict | None = None, mode: str | None = None,
            pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None,
-           bank: bool = False, craft_until: int | None = None, writ_turnins: dict | None = None) -> dict:
+           bank: bool = False, craft_until: int | None = None, writ_turnins: dict | None = None,
+           rows_from: int | None = None) -> dict:
     """The gear advice for one character.
 
     sheet: the newest wow-gear event (items, class, race, faction, spec,
@@ -211,7 +212,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     professions view's target skill: such an item (`late`, its `level` the one
     to wear it) is only in `upgrades_all`, never a slot's pick or the capped
     list (Blackfury, Blacksmithing 300, left out at 53, 2026-12-08). writ_turnins: Views.writ_turnins, the
-    writs handed in since the one-time rule (crafting.crafter_of).
+    writs handed in since the one-time rule (crafting.crafter_of). rows_from: the upgrade rows are written out
+    only for items worn from this level on (a pre-alt's bracket, wowstats.prealt: the rows below it were each
+    written again by every higher bracket and thrown away, 2026-12-20); the ranking still sees every candidate.
 
     The steps, in order: the run's inputs (_start), every item the character
     can get (_candidates), each slot's options and picks (_slot_options,
@@ -242,7 +245,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     bis_rows = _bis_rows(run, rows, per_slot, picks, setups, hands_unknown)
     weapon_setups = _weapon_setups(run, setups)
     slots_out = _slot_rows(run, rows, per_slot, picks, weapon_rows, bis_rows, pvp_left, hands_unknown)
-    upgrades = _upgrades(run, rows, cands, setups)
+    upgrades = _upgrades(run, rows, cands, setups, rows_from)
     return _answer(run, sheet, upgrades, _capped(upgrades), limit=limit, every=every, gear_score=gear_score,
                    stand=rows.stand, weapon_setups=weapon_setups, slots_out=slots_out)
 
@@ -813,7 +816,8 @@ def _slot_rows(run: _Run, rows: _Rows, per_slot: dict[int, dict], picks: dict[tu
     return slots_out
 
 
-def _upgrades(run: _Run, rows: _Rows, cands: list[dict], setups: WeaponSetups) -> list[dict]:
+def _upgrades(run: _Run, rows: _Rows, cands: list[dict], setups: WeaponSetups,
+              rows_from: int | None = None) -> list[dict]:
     """Next upgrades: Polestar's compare per item, one pick per quest's
     reward choices (Rewards.lua RankChoices: an upgrade first, then the
     larger gain, the higher score, the lower item ID). Weapons come as
@@ -830,6 +834,8 @@ def _upgrades(run: _Run, rows: _Rows, cands: list[dict], setups: WeaponSetups) -
     upgrades = []
     shown_setups: set = set()
     for c, r in ups:
+        if rows_from and max(c["at"], (r.get("lead") or c)["at"]) < rows_from:
+            continue
         if (u := _upgrade_row(run, rows, setups, c, r, best_of_quest, shown_setups)) is not None:
             upgrades.append(u)
     # By the share of BiS (owner, 2026-11-21): the slot furthest from its
