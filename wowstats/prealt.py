@@ -900,12 +900,64 @@ def _free_source(u: dict, info: dict, side: str, off_race: frozenset = frozenset
 INV_TWO_HAND, TWO_HAND = 17, "Two-hand"  # the client's InventoryType 17: both hands
 
 
-def _weapon_set(free: dict, per: dict) -> str | None:
-    """The bracket's weapons as one set: the best free two-hander against the best free main hand plus off hand
-    (a shield, a held item or a second weapon when the spec dual wields: the advice scores what the class can
-    use), by their summed scores; the losing slots go, from the free rows and the house's. Says the pick."""
+TWO_HAND_TALENTS = ("Two-Handed Weapon Specialization", "Mortal Strike")
+INV_SHIELD, INV_HELD = 14, 23  # InventoryType: a shield, a held-in-off-hand item; 13 and 22 are weapons
+
+
+def weapon_style(cls: str) -> dict:
+    """What the plan's own build holds, from its talents and the class's spells and proficiencies: "2h" for a build
+    taking a two-hander talent (TWO_HAND_TALENTS), or a Windfury Weapon spec that can't dual wield (the client's
+    proficiency has no Dual Wield for it); "dw" for a build taking Dual Wield Specialization and a class that can
+    dual wield; else ForeverDB's spec style (levelweights.weapon_style: a shield tank "shield", casters "any")."""
+    from wowstats import levelweights
+    from wowstats.gear import refdata as gearrefdata
+
+    p = classguide.path(cls)
+    spec = str(p.get("spec") or "")
+    taken = {t["talent"] for t in tree_first(cls)}
+    prof = ((gearrefdata.reference().gear or {}).get("PROFICIENCY") or {}).get(cls) or {}
+    dual = prof.get("dualWield")
+    spells = {x["name"] for ss in (classguide.reference().get("classes", {}).get(cls, {}).get("spells") or {}).values()
+              for x in ss}
+    if hit := [t for t in TWO_HAND_TALENTS if t in taken]:
+        return {"style": "2h", "why": f"the build takes {' and '.join(hit)}"}
+    if "Dual Wield Specialization" in taken and dual:
+        return {"style": "dw", "why": f"the build takes Dual Wield Specialization; Dual Wield from {dual}"}
+    key = spec.lower().replace(" ", "")
+    if "Windfury Weapon" in spells and not dual and levelweights.weapon_style(cls, key) == "2h":
+        return {"style": "2h", "why": f"{spec}: Windfury Weapon procs on one slow weapon; the client gives the "
+                                      f"{cls.title()} no Dual Wield"}
+    style = levelweights.weapon_style(cls, key)
+    if style == "dw" and not dual:
+        style = "any"
+    return {"style": style, "why": f"{spec}: ForeverDB's spec style"}
+
+
+def off_hand_fits(info: dict, style: str) -> bool:
+    """The off hands the spec holds: a dual-wielder a weapon (scored at the off-hand rate by the advice), a shield
+    tank a shield, anyone else a held item; a two-hander spec none."""
+    inv = info.get("inv")
+    return {"dw": inv not in (INV_SHIELD, INV_HELD), "shield": inv == INV_SHIELD,
+            "any": inv == INV_HELD}.get(style, False)
+
+
+def _weapon_set(free: dict, per: dict, style: str) -> str | None:
+    """The bracket's weapons as the spec holds them (weapon_style): a two-hander spec the best two-hander in the
+    main hand and no off hand (a one-hander only when no two-hander is free or sold); a dual-wielder or a shield
+    tank main hand + off hand, no two-hander; anyone else a two-hander against main hand + held item by their
+    summed scores. The losing slots go, from the free rows and the house's. Says the pick."""
     two = free.pop(TWO_HAND, None)
     two_buy = per.pop(TWO_HAND, None)
+    if style == "2h":
+        free.pop("Off hand", None)
+        per.pop("Off hand", None)
+        if two:
+            free["Main hand"] = two
+        if two_buy and ("Main hand" not in per or two or two_buy[1] >= per["Main hand"][1]):
+            per["Main hand"] = two_buy
+        return f"two-hander only: {two[2]}" if two else None
+    if style in ("dw", "shield"):
+        return None
     pair = sum(free[k][1] for k in ("Main hand", "Off hand") if k in free)
     if two and two[1] >= pair:
         for k in ("Main hand", "Off hand"):
@@ -914,9 +966,9 @@ def _weapon_set(free: dict, per: dict) -> str | None:
         free["Main hand"] = two
         if two_buy:
             per["Main hand"] = two_buy
-        return f"two-hander {two[2]} {round(two[1])} >= main hand + off hand {round(pair)}"
+        return f"two-hander {two[2]} {round(two[1])} >= main hand + held item {round(pair)}"
     if two:
-        return f"main hand + off hand {round(pair)} > two-hander {two[2]} {round(two[1])}"
+        return f"main hand + held item {round(pair)} > two-hander {two[2]} {round(two[1])}"
     if two_buy and two_buy[1] > pair:  # no free two-hander: the house's competes with the free pair
         per["Main hand"] = two_buy
         per.pop("Off hand", None)
@@ -944,6 +996,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
     sheet = gearsheets.sheet({"class": cls, "race": race, "faction": faction}, {})
     bound = bound or {}
     off_race, on_route = race_quests(faction, race)
+    hands = weapon_style(cls)
     brackets, send, scoring = [], {}, None
     market = {"items": sale, "latest": prices or {}, "money_copper": main.gold_copper}
     try:
@@ -974,6 +1027,8 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                                "where": _where(main.held, u["item_id"])}, score)
             # A two-hander competes as its own set against the best one-hand main hand and off hand (below).
             key = TWO_HAND if slot == "Main hand" and info.get("inv") == INV_TWO_HAND else slot
+            if slot == "Off hand" and not off_hand_fits(info, hands["style"]):
+                continue  # an off hand the spec doesn't hold (weapon_style)
             made = bound.get(u["item_id"])
             got = (f"made: {made['profession']} {made['skill']}, binds on pickup" if made
                    else _free_source(u, info, faction, off_race, on_route if hi < 10 and race else None, hi))
@@ -988,7 +1043,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                               "copper": ah["price_copper"], "score": round(score),
                               **({"day": ah["seen_day"]} if ah.get("seen_day") != (scan or {}).get("day") else {})},
                              score)
-        weapons = _weapon_set(free, per)
+        weapons = _weapon_set(free, per, hands["style"])
         for r, _s in mine.values():  # the main's best held piece per slot and bracket
             send.setdefault(r["item_id"], r)
         buys = []
@@ -1010,7 +1065,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
         brackets.append({"levels": [lo, hi], "free_slots": len(free), "buy": buys, **({"weapons": weapons} if weapons
                                                                                       else {}),
                          "free": sorted(r for r, *_x in free.values())})
-    out = {"weights": scoring, "by_bracket": brackets,
+    out = {"weights": scoring, "hands": hands, "by_bracket": brackets,
            "how": "per bracket and slot (free_slots: how many quests and dungeons fill): free = the best quest "
                   "reward or 5-man dungeon drop the side can reach (\"slot: item (source) score\", the repo's gear "
                   "score for the class's levelling weights, the last bracket at 59: the levelling weights' top); "
@@ -1019,8 +1074,9 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                   "summoned bosses, dungeons entered in the other side's capital, another race's start-zone quests "
                   "(race.levelling_as: the race asked, else the fastest route_h_1_60; 1-9: its start guides "
                   "only); the alt's own bound craft (made: profession skill) takes its slot unless a "
-                  "free piece scores higher; weapons: a two-hander against main hand + off hand, the losing slots "
-                  "dropped; buy = the "
+                  "free piece scores higher; weapons as hands.style holds them (2h: a two-hander, no off hand; dw: "
+                  "two weapons, the off hand at the off-hand rate; shield: a shield; any: a two-hander against main "
+                  "hand + held item by summed score); buy = the "
                   "house's BoE item "
                   "only when it scores above it, gain = its score - the free one's, gain_per_gold = gain / gold, "
                   "copper the lowest buyout on the scan day or the main's cheaper craft; gold.gear takes what fits",
@@ -1360,6 +1416,16 @@ def route_section(cls: str, faction: str) -> dict:
 # ---------------------------------------------------------------- the plan
 
 
+def _fastest_why(rows: list[dict]) -> str:
+    """Why the race nobody asked for leads the levelling: its Polestar route's hours against the next race's."""
+    timed = [r for r in rows if r.get("route_h_1_60") is not None]
+    if not timed:
+        return "not asked, no race has a Polestar route: the first race the class can be"
+    a = timed[0]
+    nxt = f" vs {timed[1]['race']} {timed[1]['route_h_1_60']} h" if len(timed) > 1 else ", the only race with one"
+    return f"not asked: the fastest Polestar route, {a['route_h_1_60']} h{nxt}; levels 1-9 gear from its start zone"
+
+
 def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, professions: list[str]) -> dict:
     prices, scan = house.get("prices"), house.get("scan")
     who = crafter(main, prices, scan, faction) if main.name else None
@@ -1368,11 +1434,13 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
     asked_ok = race and any(x.get("asked") for x in races.get("by_race") or [])
     start = race if asked_ok else next(iter(races.get("can_make") or []), None)
     if start:
-        races["levelling_as"] = {"race": start, "why": "asked" if asked_ok else "not asked: the fastest route"}
+        races["levelling_as"] = {"race": start, "why": "asked" if asked_ok else _fastest_why(races["by_race"])}
     prof = profession_section(cls, faction, main, professions, prices, scan)
     bound = {g["item_id"]: {"profession": p, "skill": g["skill"]} for p in prof["planned"] if p in CRAFTS
              for g in bound_gear(p, cls)}
     gear, gear_send = gear_section(cls, race_field(start, faction), faction, main, prices, scan, who, bound)
+    if start and "by_bracket" in gear:
+        gear["levels_1_9_as"] = f"{start} ({races['levelling_as']['why'].split(':')[0]})"
     bags = bags_section(main, prices, who, cls, prof["planned"])
     train = training_gold(cls, race, faction)
     ride = riding_gold(cls, race, faction)
@@ -1570,7 +1638,7 @@ def summary(out: dict) -> dict:
                                 if isinstance(x.get("best"), dict) else {"best": x.get("best")})}
                             for x in bags.get("special") or []]}
     if isinstance(gear.get("by_bracket"), list):
-        gear = {**_pick_keys(gear, ("weights", "unknown")),
+        gear = {**_pick_keys(gear, ("weights", "hands", "levels_1_9_as", "unknown")),
                 "by_bracket": [{"levels": b["levels"], "free_slots": b.get("free_slots"), "free": b.get("free"),
                                 "buys": len(b.get("buy") or []), **_pick_keys(b, ("weapons",))}
                                for b in gear["by_bracket"]],

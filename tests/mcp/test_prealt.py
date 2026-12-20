@@ -650,24 +650,37 @@ def test_warlock_quests_in_the_barrens_are_both_sides():
     assert not any("both sides" in x for x in q["other_side_only"])
 
 
-def test_weapons_are_one_set_per_bracket(full):
-    # A two-hander against the best main hand plus off hand, by summed score: never a two-hander beside a shield.
+def test_weapons_follow_the_specs_style(full):
+    # The style comes from the plan's own build and the class's data: Mortal Strike and Two-Handed Weapon
+    # Specialization or a Windfury spec with no Dual Wield (the client's Shaman proficiency has none) hold a
+    # two-hander only; Dual Wield Specialization two weapons; casters a two-hander against main hand + held item.
     from wowstats.gear import refdata
 
+    assert prealt.weapon_style("WARRIOR")["style"] == "2h" and prealt.weapon_style("SHAMAN")["style"] == "2h"
+    assert prealt.weapon_style("ROGUE")["style"] == "dw" and prealt.weapon_style("WARLOCK")["style"] == "any"
+    assert not (refdata.reference().gear["PROFICIENCY"]["SHAMAN"]).get("dualWield")
     ref = refdata.reference()
     ids = {v: int(k) for k, v in (ref.data.get("names") or {}).items()}
-    for out in full.values():
+    for cls, out in full.items():
+        style = out["gear"]["hands"]["style"]
         for b in out["gear"]["by_bracket"]:
             slots = {x.split(": ", 1)[0]: x.split(": ", 1)[1].split(" (")[0] for x in b["free"]}
-            if "Main hand" in slots and ref.item(ids[slots["Main hand"]])["inv"] == prealt.INV_TWO_HAND:
-                assert "Off hand" not in slots, (b["levels"], slots)
-                assert not [r for r in b["buy"] if r["slot"] == "Off hand"]
+            offs = [ids[slots["Off hand"]]] if "Off hand" in slots else []
+            offs += [r["item_id"] for r in b["buy"] if r["slot"] == "Off hand"]
+            if style == "2h":
+                assert not offs, (cls, b["levels"], slots)
+            for i in offs:
+                assert prealt.off_hand_fits(ref.item(i), style), (cls, b["levels"], i)
+    assert prealt.off_hand_fits({"inv": 14}, "shield") and not prealt.off_hand_fits({"inv": 14}, "any")
+    assert prealt.off_hand_fits({"inv": 13}, "dw") and not prealt.off_hand_fits({"inv": 13}, "2h")
     free = {prealt.TWO_HAND: ("Main hand: Big (x) 10", 10, "Big", False),
-            "Main hand": ("Main hand: Small (x) 6", 6, "Small", False), "Off hand": ("Off hand: S (x) 3", 3, "S", False)}
-    assert prealt._weapon_set(dict(free), {}).startswith("two-hander Big 10 >= main hand + off hand 9")
-    pair = dict(free, **{"Off hand": ("Off hand: S (x) 5", 5, "S", False)})
-    got = dict(pair)
-    assert prealt._weapon_set(got, {}).startswith("main hand + off hand 11 >") and got["Main hand"][2] == "Small"
+            "Main hand": ("Main hand: Small (x) 6", 6, "Small", False), "Off hand": ("Off hand: S (x) 7", 7, "S", False)}
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "2h") == "two-hander only: Big" and set(got) == {"Main hand"}
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "any").startswith("main hand + held item 13 >") and got["Off hand"][2] == "S"
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "dw") is None and prealt.TWO_HAND not in got and "Off hand" in got
 
 
 def test_gear_a_fresh_alt_cant_get_by_levelling_isnt_free():
@@ -687,8 +700,11 @@ def test_gear_a_fresh_alt_cant_get_by_levelling_isnt_free():
 def test_the_start_zone_follows_the_race(full):
     # No race asked: the fastest Polestar route's race, said; its 1-9 quests come from its own start guides only
     # (a Gnome Warlock: Dun Morogh, no Zephras Isle, Teldrassil or Elwynn), and other races' start quests never.
+    for out in full.values():  # every class, no race asked: the fastest route's race, its hours said
+        lv, rows = out["race"]["levelling_as"], out["race"]["by_race"]
+        assert lv["race"] == min(rows, key=lambda r: r["route_h_1_60"])["race"], lv
+        assert lv["why"].startswith("not asked: the fastest Polestar route") and out["gear"]["levels_1_9_as"]
     lv = full["Warlock"]["race"]["levelling_as"]
-    assert lv["race"] == full["Warlock"]["race"]["can_make"][0] and lv["why"].startswith("not asked")
     off, start = prealt.race_quests("Alliance", prealt.race_field(lv["race"], "Alliance"))
     assert 92880 in off and 92880 not in start  # Return to Valanaar: Zephras Isle, the Skyborne's
     first = full["Warlock"]["gear"]["by_bracket"][0]["free"]
