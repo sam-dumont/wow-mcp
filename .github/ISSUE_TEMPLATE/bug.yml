@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: "`wow-stats --version`, or the image tag (and digest if you pinned one)."
-      placeholder: "wow-stats 0.16.36"
+      placeholder: "wow-stats 0.16.37"
     validations:
       required: true
   - type: dropdown
