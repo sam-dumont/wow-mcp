@@ -19,9 +19,9 @@
     "Item"
    ]
   },
-  "note": "classes: CharBaseInfo (the race/class pairs the client lets you make); faction: ChrRaces.Alliance; racials: the race's racial skill line (SkillLineAbility), `classes` when the row is for some classes only; text: Spell's tooltip with its numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: ItemSparse's plain bags (any bag, not bound on pickup, slots = ContainerSlots), the rows Forever's client holds; yields: the craft reagents (data/craft-reference.json) each gathering profession yields, by Item.SubclassID (Trade Goods: 7 Metal & Stone = Mining, 9 Herb = Herbalism, 6 Leather = Skinning, 12 Enchanting = Enchanting)"
+  "note": "classes: CharBaseInfo (the race/class pairs the client lets you make); faction: ChrRaces.Alliance; racials: the race's racial skill line (SkillLineAbility), `classes` when the row is for some classes only; text: Spell's tooltip with its numbers from SpellEffect and SpellDuration, text_partial when a token stays; bags: ItemSparse's bags not bound on pickup (slots = ContainerSlots), kind from Item.ClassID and SubclassID (1/0 bag: holds anything; 1/1 soul, 1/2 herb, 1/3 enchanting, 1/4 engineering, 1/6 mining, 1/7 skinning, 1/11 reagent, 11/2 quiver, 11/3 ammo: one family of items), the rows Forever's client holds; yields: the craft reagents (data/craft-reference.json) each gathering profession yields, by Item.SubclassID (Trade Goods: 7 Metal & Stone = Mining, 9 Herb = Herbalism, 6 Leather = Skinning, 12 Enchanting = Enchanting)"
  },
- "date": "2026-12-19",
+ "date": "2026-12-20",
  "races": {
   "1": {
    "race": "Human",
@@ -477,272 +477,482 @@
   "804": {
    "name": "Large Blue Sack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "805": {
    "name": "Small Red Pouch",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "828": {
    "name": "Small Blue Pouch",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "856": {
    "name": "Blue Leather Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "857": {
    "name": "Large Red Sack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "933": {
    "name": "Large Rucksack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1470": {
    "name": "Murloc Skin Bag",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1623": {
    "name": "Raptor Skin Pouch",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1652": {
    "name": "Sturdy Lunchbox",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1685": {
    "name": "Troll-hide Bag",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1725": {
    "name": "Large Knapsack",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "1977": {
    "name": "20-slot Bag",
    "slots": 20,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
+  },
+  "2101": {
+   "name": "Light Quiver",
+   "slots": 6,
+   "req": 1,
+   "kind": "quiver"
+  },
+  "2102": {
+   "name": "Small Ammo Pouch",
+   "slots": 6,
+   "req": 1,
+   "kind": "ammo"
   },
   "2657": {
    "name": "Red Leather Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "3233": {
    "name": "Gnoll Hide Sack",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "3914": {
    "name": "Journeyman's Backpack",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4238": {
    "name": "Linen Bag",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4240": {
    "name": "Woolen Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4241": {
    "name": "Green Woolen Bag",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4245": {
    "name": "Small Silk Pack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4496": {
    "name": "Small Brown Pouch",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4497": {
    "name": "Heavy Brown Bag",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4498": {
    "name": "Brown Leather Satchel",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4499": {
    "name": "Huge Brown Sack",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "4500": {
    "name": "Traveler's Backpack",
    "slots": 16,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5081": {
    "name": "Kodo Hide Bag",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
+  },
+  "5439": {
+   "name": "Small Quiver",
+   "slots": 8,
+   "req": 1,
+   "kind": "quiver"
+  },
+  "5441": {
+   "name": "Small Shot Pouch",
+   "slots": 8,
+   "req": 1,
+   "kind": "ammo"
   },
   "5571": {
    "name": "Small Black Pouch",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5572": {
    "name": "Small Green Pouch",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5573": {
    "name": "Green Leather Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5574": {
    "name": "White Leather Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5575": {
    "name": "Large Green Sack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5576": {
    "name": "Large Brown Sack",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5762": {
    "name": "Red Linen Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5763": {
    "name": "Red Woolen Bag",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5764": {
    "name": "Green Silk Pack",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "5765": {
    "name": "Black Silk Pack",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
+  },
+  "7278": {
+   "name": "Light Leather Quiver",
+   "slots": 8,
+   "req": 1,
+   "kind": "quiver"
+  },
+  "7279": {
+   "name": "Small Leather Ammo Pouch",
+   "slots": 8,
+   "req": 1,
+   "kind": "ammo"
+  },
+  "7371": {
+   "name": "Heavy Quiver",
+   "slots": 14,
+   "req": 30,
+   "kind": "quiver"
+  },
+  "7372": {
+   "name": "Heavy Leather Ammo Pouch",
+   "slots": 14,
+   "req": 30,
+   "kind": "ammo"
+  },
+  "8217": {
+   "name": "Quickdraw Quiver",
+   "slots": 16,
+   "req": 40,
+   "kind": "quiver"
+  },
+  "8218": {
+   "name": "Thick Leather Ammo Pouch",
+   "slots": 16,
+   "req": 40,
+   "kind": "ammo"
   },
   "10050": {
    "name": "Mageweave Bag",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "10051": {
    "name": "Red Mageweave Bag",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
+  },
+  "11362": {
+   "name": "Medium Quiver",
+   "slots": 10,
+   "req": 10,
+   "kind": "quiver"
+  },
+  "11363": {
+   "name": "Medium Shot Pouch",
+   "slots": 10,
+   "req": 10,
+   "kind": "ammo"
   },
   "13330": {
    "name": "Dereks Radish Bag",
    "slots": 18,
-   "req": 1
+   "req": 1,
+   "kind": "bag"
   },
   "14046": {
    "name": "Runecloth Bag",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "14155": {
    "name": "Mooncloth Bag",
    "slots": 18,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "14156": {
    "name": "Bottomless Bag",
    "slots": 20,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "19291": {
    "name": "Darkmoon Storage Box",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
+  },
+  "21193": {
+   "name": "D'Sak's Sack",
+   "slots": 30,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21194": {
+   "name": "D'Sak's Big Sack",
+   "slots": 32,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21195": {
+   "name": "D'Sak's Sacktastic",
+   "slots": 36,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21313": {
+   "name": "D'Sak's Small bag",
+   "slots": 12,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21340": {
+   "name": "Soul Pouch",
+   "slots": 24,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21341": {
+   "name": "Felcloth Bag",
+   "slots": 32,
+   "req": 0,
+   "kind": "soul"
+  },
+  "21342": {
+   "name": "Core Felcloth Bag",
+   "slots": 28,
+   "req": 0,
+   "kind": "soul"
+  },
+  "22246": {
+   "name": "Enchanted Mageweave Pouch",
+   "slots": 20,
+   "req": 0,
+   "kind": "enchanting"
+  },
+  "22248": {
+   "name": "Enchanted Runecloth Bag",
+   "slots": 26,
+   "req": 0,
+   "kind": "enchanting"
+  },
+  "22249": {
+   "name": "Big Bag of Enchantment",
+   "slots": 32,
+   "req": 0,
+   "kind": "enchanting"
+  },
+  "22250": {
+   "name": "Herb Pouch",
+   "slots": 12,
+   "req": 0,
+   "kind": "herb"
+  },
+  "22251": {
+   "name": "Cenarion Herb Bag",
+   "slots": 26,
+   "req": 0,
+   "kind": "herb"
+  },
+  "22252": {
+   "name": "Satchel of Cenarius",
+   "slots": 32,
+   "req": 0,
+   "kind": "herb"
   },
   "227844": {
    "name": "Leather-Reinforced Runecloth Bag",
    "slots": 18,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "239147": {
    "name": "Crusader's Knapsack",
    "slots": 24,
-   "req": 1
+   "req": 1,
+   "kind": "bag"
   },
   "239148": {
    "name": "Crimson Dawnwoven Bag",
    "slots": 30,
-   "req": 1
+   "req": 1,
+   "kind": "bag"
   },
   "253664": {
    "name": "Linen Reagent Bag",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "253667": {
    "name": "Woolen Reagent Bag",
    "slots": 8,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "253973": {
    "name": "Silk Reagent Bag",
    "slots": 10,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "254035": {
    "name": "Mageweave Reagent Bag",
    "slots": 12,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "254079": {
    "name": "Runecloth Reagent Bag",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "254133": {
    "name": "Mooncloth Reagent Bag",
    "slots": 18,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "254139": {
    "name": "Bottomless Reagent Bag",
    "slots": 20,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
   },
   "269504": {
    "name": "Smoking Satchel",
    "slots": 14,
-   "req": 0
+   "req": 0,
+   "kind": "bag"
   },
   "277715": {
    "name": "Light Leather Reagent Bag",
    "slots": 6,
-   "req": 0
+   "req": 0,
+   "kind": "reagent"
+  },
+  "279271": {
+   "name": "Felblood Soul Bag",
+   "slots": 30,
+   "req": 60,
+   "kind": "soul"
   }
  },
  "yields": {

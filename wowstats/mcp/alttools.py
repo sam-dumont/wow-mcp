@@ -6,6 +6,8 @@ character's does (tools.call), and says what stays unknown."""
 
 from __future__ import annotations
 
+import re
+
 import wowstats.mcp.common as C
 from wowstats import alt as A
 from wowstats import balance, classguide, craftdata, crafting, farm, options, prealt, profcaps, route
@@ -394,18 +396,62 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
         whole = KEEP_WHOLE + tuple(f"race.by_race[{i}].racials" for i in range(len(
             (body.get("race") or {}).get("by_race") or []))) + tuple(
             f"bags.craft_on_main[{i}].craft.mats" for i in range(len(made)))
-        return T.fit(out, T.KB_CHARS - note, before_last=whole)
+        cap = T.KB_CHARS - note
+        gear_cut = _cut_gear_first(out, cap)
+        races = len((body.get("race") or {}).get("by_race") or [])
+        never = NEVER_CUT + tuple(f"race.by_race[{i}].racials" for i in range(races))
+        out = T.fit(out, cap, before_last=whole, never=never)
+        if gear_cut:  # one line per kind of gear row: what went from every bracket
+            t = out.setdefault("trimmed", {"cut": {}, "max_chars": cap, "note": GEAR_CUT_NOTE})
+            sums: dict[str, int] = {}
+            for k, n in gear_cut.items():
+                sums[re.sub(r"\[\d+\]", "[]", k)] = sums.get(re.sub(r"\[\d+\]", "[]", k), 0) + n
+            t["cut"] = {**sums, **t.get("cut", {})}
+        return out
 
     return R._cached(ctx, key, build, ttl=PREALT_TTL)
 
 
+GEAR_CUT_NOTE = ("The answer was cut to stay small: ask for a narrower slice (a class, spec, level, lane, week or "
+                 "query, a lower limit) for what was left out.")
+
+
+def _cut_gear_first(out: dict, cap: int) -> dict[str, int]:
+    """The gear rows go first when the plan is over the cap: each bracket's free rows (the quest rewards and dungeon
+    drops), then its buy rows, lose their last quarter, the biggest list first, until the plan fits or none is
+    left (gold.gear keeps the buys that fit the main's gold). Returns what went, by path."""
+    from . import tools as T
+
+    cut: dict[str, int] = {}
+    brackets = (out.get("gear") or {}).get("by_bracket") or []
+    while T._size(out) > cap:
+        lists = [(f"gear.by_bracket[{i}].{k}", b[k]) for k in ("free", "buy") for i, b in enumerate(brackets)
+                 if b.get(k)]
+        lists = [x for x in lists if x[0].endswith(".free")] or lists
+        if not lists:
+            break
+        path, big = max(lists, key=lambda px: T._size(px[1]))
+        keep = len(big) - max(1, len(big) // 4)
+        cut[path] = cut.get(path, 0) + len(big) - keep
+        del big[keep:]
+    return cut
+
+
 # What the cut to the knowledge base's size takes last (tools.fit's before_last): the talent order, the route, what
 # to send and the training gold are the plan itself; the rules' oldest days go before them.
+# Never cut (the owner's review, 20 Dec 2026): the side's races with their racials, every class's route hours,
+# the main's professions. A cut list of races said "Dwarf" beside four the client lets be Warriors.
+NEVER_CUT = ("race.by_race", "race.races_on_side", "race.can_make", "race.cannot_make",
+             "speed.route_hours_by_class", "professions.main_has", "levelling.talent_order", "route.by_bracket",
+             "gold.riding.tiers", "gold.training.by_bracket", "gold.when", "bags.craft_on_main", "bags.four_by_size",
+             "send.bags", "send.gear", "gear.by_bracket")
 KEEP_WHOLE = ("levelling.talent_order", "route.by_bracket", "send.gear", "send.mats", "send.bags",
               "gold.training.by_bracket", "gold.riding.tiers", "gold.when", "gear.by_bracket", "race.by_race",
-              "race.can_make", "professions.planned", "professions.class_meta_pair", "professions.chosen.pick",
-              "professions.chosen.runner_up", "professions.chosen.meta_pair_duplicates_main", "bags.four_by_size",
-              "bags.craft_on_main", "rules_in_force.rules")
+              "race.can_make", "race.races_on_side", "race.cannot_make", "speed.route_hours_by_class",
+              "professions.main_has", "professions.planned", "professions.class_meta_pair",
+              "professions.chosen.pick", "professions.chosen.runner_up",
+              "professions.chosen.meta_pair_duplicates_main", "bags.four_by_size", "bags.craft_on_main",
+              "class_quests.other_side_only", "rules_in_force.rules")
 # Kept until an upload (reads._cached drops it on the store's next write generation) or this long: the house's
 # prices and the KB move on their own.
 PREALT_TTL = 3600
