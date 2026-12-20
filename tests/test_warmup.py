@@ -69,8 +69,8 @@ def test_a_call_during_the_warm_up_waits_for_its_kb_build_never_a_second(monkeyp
     entered, release = threading.Event(), threading.Event()
     builds = []
 
-    def slow_build(env=None, game=None):
-        builds.append(1)
+    def slow_build(env=None, game=None, tables_now=False):
+        builds.append(tables_now)
         entered.set()
         release.wait(5)
         return types.SimpleNamespace(meta={"game_build": "test"})
@@ -87,7 +87,7 @@ def test_a_call_during_the_warm_up_waits_for_its_kb_build_never_a_second(monkeyp
     release.set()
     caller.join(5)
     t.join(5)
-    assert len(builds) == 1 and got[0] is kb._SHARED["kb"]
+    assert builds == [True] and got[0] is kb._SHARED["kb"]  # the warm-up's build, its game tables fetched first
 
 
 def test_the_budget_stops_the_characters_and_the_steps_after_them():
@@ -149,3 +149,72 @@ def test_the_copies_wait_for_the_rosters_first_build(monkeypatch):
 def test_a_failed_step_is_said_and_the_next_runs():
     rep = warmup.run([("kb", lambda b: 1 / 0), ("cards", lambda b: "off")], warmup.Budget(30, Clock()))
     assert "ZeroDivisionError" in rep["steps"][0]["error"] and rep["steps"][1]["warmed"] == "off"
+
+
+def test_a_builder_warms_the_copies_first_and_the_kb_last():
+    assert [n for n, _ in warmup.steps_for({}, list, "builder")] == ["copies", "sql views", "cards", "kb"]
+    assert [n for n, _ in warmup.steps_for({}, list, "front")] == ["events"]
+
+
+def test_a_step_waits_for_the_price_history_refreshes_and_the_wait_is_not_budget():
+    # The builder at a start read three people's price history beside the warm-up's KB build: 64 s for a 2 to
+    # 6 s build (2026-12-20). A step now starts once the refreshes under way are done; a refresh that starts
+    # during a step waits for it.
+    clock, turns = Clock(), warmup.Turns()
+    in_refresh, release, order = threading.Event(), threading.Event(), []
+
+    def refresh():
+        with turns.refresh():
+            in_refresh.set()
+            release.wait(5)
+            clock.t += 40  # the refreshes' 40 s
+            order.append("refresh")
+
+    r = threading.Thread(target=refresh)
+    r.start()
+    assert in_refresh.wait(5)
+
+    def kb_step(b):
+        order.append("kb")
+        clock.t += 5
+        return "built"
+
+    got = []
+    w = threading.Thread(target=lambda: got.append(warmup.run([("kb", kb_step)], warmup.Budget(30, clock), turns)))
+    w.start()
+    w.join(0.2)
+    assert w.is_alive() and order == []  # waiting for the refresh
+    release.set()
+    w.join(5)
+    r.join(5)
+    rep = got[0]
+    assert order == ["refresh", "kb"]
+    assert rep["steps"][0]["seconds"] == 5 and rep["steps"][0]["waited"] == 40 and rep["seconds"] == 5
+    assert "waited 40.0 s for the price history" in warmup.line({**rep, "budget": 30})
+
+
+def test_a_refresh_waits_for_the_step_under_way():
+    turns, order = warmup.Turns(), []
+    in_step, release = threading.Event(), threading.Event()
+
+    def step(b):
+        in_step.set()
+        release.wait(5)
+        order.append("step")
+
+    w = threading.Thread(target=lambda: warmup.run([("copies", step)], warmup.Budget(30), turns))
+    w.start()
+    assert in_step.wait(5)
+
+    def refresh():
+        with turns.refresh():
+            order.append("refresh")
+
+    r = threading.Thread(target=refresh)
+    r.start()
+    r.join(0.2)
+    assert r.is_alive()
+    release.set()
+    r.join(5)
+    w.join(5)
+    assert order == ["step", "refresh"]

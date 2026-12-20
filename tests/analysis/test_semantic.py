@@ -793,6 +793,32 @@ def test_the_compiled_views_are_kept_on_disk(demo, tmp_path, monkeypatch):
         semantic._view_sql.cache_clear()
 
 
+def test_the_compiled_parts_are_kept_for_the_next_process(demo, tmp_path, monkeypatch):
+    """A plan's gathering compiled 67 parts in every new process, 4.6 s of 11.7 locally (2026-12-20). The
+    builder stores them with the views; the next process, with its own value tokens, answers from them
+    without compiling, the same rows, a filter's value still bound to its parameter."""
+    from wowstats import calltrace
+
+    monkeypatch.setenv("WOW_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(semantic, "_PARTS", {})
+    monkeypatch.setattr(semantic, "_PARTS_IO", {"loaded": True, "stored": 0})
+    q = {"metrics": ["run_s"], "group_by": ["dungeon"],
+         "where": [{"dimension": "dungeon", "op": "=", "value": "Blackfathom Deeps"}]}
+    demo = {**demo, "layer": semantic.Layer(demo["con"])}  # at today's spec (another test may have reloaded it)
+    first = table(ask(demo, **q))
+    assert semantic._store_parts() == 1 and semantic.parts_kept().is_file()
+    assert semantic._store_parts() == 0  # nothing new compiled
+    monkeypatch.setattr(semantic, "_PARTS", {})  # a new process
+    monkeypatch.setattr(semantic, "_PARTS_IO", {"loaded": False, "stored": 0})
+    monkeypatch.setattr(semantic, "_NONCE", "0123456789ab")
+    with calltrace.tracing() as got:
+        again = table(ask(demo, **q))
+        other = table(ask(demo, **{**q, "where": [{"dimension": "dungeon", "op": "=", "value": "Wailing Caverns"}]}))
+    assert again == first == [{"dungeon": "Blackfathom Deeps", "run_s": 4980}]
+    assert "part_compile" not in got, got
+    assert all(r["dungeon"] == "Wailing Caverns" for r in other)
+
+
 def test_mirrors_share_the_snapshot_schema_and_respect_the_table_selection(monkeypatch):
     import contextlib
     import sqlite3
