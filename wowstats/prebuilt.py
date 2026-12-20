@@ -1534,8 +1534,13 @@ class Prebuilt:
         ph = getattr(self.app, "price_history", None)
         if ph is None or self.app.view != "full" or self.app.mcp_only:
             return
+        from wowstats import warmup
+
         try:
-            if ph.refresh(self.app.store, self.app.views.settings.ah_shared):
+            # Never beside a warm-up step (warmup.TURNS): both are CPU-bound Python in this process.
+            with warmup.TURNS.refresh():
+                fresh = ph.refresh(self.app.store, self.app.views.settings.ah_shared)
+            if fresh:
                 sz = ph.size()
                 log(f"price history: {sz['items']} items, {sz['points']} item-days, "
                     f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s{pricehistory.phases_text(sz)}")

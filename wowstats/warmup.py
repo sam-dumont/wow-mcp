@@ -8,16 +8,21 @@ event refresh; a class_guide of 50 s, 26 of them one analysis copy). What
 is warmed is shared by every answer, never an answer itself (those stay
 lazy and cached, wowstats.prebuilt):
 
-* kb: the process' KB index (wowstats.analysis.kb.shared), 2 to 6 s;
-* cards: the item cards (wowstats.itemcard), read from disk, downloaded
-  when a day old, before the copies: a copy's probe reads the catalog's
-  mark, and cards landing mid-answer made it build again;
 * events: the event cache of the active characters (wowstats.eventcache),
   in a process that serves while builders build (its data_status reads);
 * copies: the analysis copy of each active character
   (wowstats.analysis.copies), the event refresh and the semantic layer's
-  SQL compile with it, in the process that answers from them. Then the
-  compiled views are stored for the next process (prebuilt.store_views).
+  SQL compile with it, in the process that answers from them: what a
+  first plan or dungeon call spent most on (2026-12-20: a 27.9 s copy
+  build and a 5.6 s compile of a 64.3 s `dungeons`). First, then the
+  compiled views and parts stored for the next process
+  (prebuilt.store_views);
+* cards: the item cards (wowstats.itemcard), read from disk, downloaded
+  when a day old. Cards landing after a copy reprice it in place
+  (copies.reprice), never a second build;
+* kb: the process' KB index (wowstats.analysis.kb.shared), 2 to 6 s, the
+  game tables fetched first so a request never builds it again once they
+  land. Last: a plan's gathering reads it, a copy doesn't.
 
 Active: a character with an event in the last ACTIVE_DAYS days. A week
 holds someone who plays on weekends; the hosted server's accounts showed
@@ -36,9 +41,16 @@ Never in the way of a player:
 * a character's build waits for the requests running (priority.build_turn);
 * one copy build at a time, in the process (copies' own lock) and across
   the builders (a file lock in the run's folder): memory, as the builds';
-* BUDGET_S of wall time per process: no step starts past it. A step under
-  way finishes (a copy half built is thrown away). One log line says what
-  was warmed and how long each part took.
+* never beside the price-history refreshes (TURNS): CPU-bound Python in
+  one process shares one core. The builder at a start read three people's
+  price history (51 to 54 s each) while the warm-up built the KB: 64 s for
+  a 2 to 6 s build, and no time left for the copies (2026-12-20; locally
+  2.6 s alone, 11.1 s beside three refreshes). A step waits for the
+  refreshes under way, a refresh for the step under way;
+* BUDGET_S of the warm-up's own work per process: no step starts past it,
+  the time spent waiting for the refreshes not counted. A step under way
+  finishes (a copy half built is thrown away). One log line says what
+  was warmed, how long each part took and how long it waited.
 """
 
 from __future__ import annotations
@@ -77,35 +89,96 @@ def active_days(env: dict) -> float:
 
 
 class Budget:
-    """Seconds left of `total` from now (`clock`: tests move it)."""
+    """Seconds left of `total` from now (`clock`: tests move it), the time
+    spent waiting (waited) not counted."""
 
     def __init__(self, total: float, clock: Callable[[], float] = time.monotonic):
         self.clock, self.t0, self.total = clock, clock(), total
+        self.waited = 0.0
 
     def spent(self) -> float:
-        return self.clock() - self.t0
+        return self.clock() - self.t0 - self.waited
 
     def left(self) -> float:
         return self.total - self.spent()
 
 
-def run(steps: list[tuple[str, Callable]], budget: Budget) -> dict:
-    """Each step `fn(budget)` in order, none started past the budget. A
-    step returns what it warmed (a word, a count, or a list of
-    (what, seconds) pairs) or raises (said in the report, the next step
-    runs). {"steps": [{name, seconds, warmed | error | skipped}], "seconds"}."""
+class Turns:
+    """A process' heavy start-up work one kind at a time: the price-history
+    refreshes (together: they share their houses' reads,
+    pricehistory.HouseDays) or one warm-up step, never both. Whoever comes
+    first goes first."""
+
+    def __init__(self):
+        self._cv = threading.Condition()
+        self._refreshing = 0
+        self._step = False
+
+    @contextlib.contextmanager
+    def refresh(self):
+        with self._cv:
+            self._cv.wait_for(lambda: not self._step)
+            self._refreshing += 1
+        try:
+            yield
+        finally:
+            with self._cv:
+                self._refreshing -= 1
+                self._cv.notify_all()
+
+    @contextlib.contextmanager
+    def step(self, clock: Callable[[], float] = time.monotonic):
+        """Yields the seconds it waited for the refreshes under way."""
+        t0 = clock()
+        with self._cv:
+            self._cv.wait_for(lambda: not self._refreshing and not self._step)
+            self._step = True
+        try:
+            yield clock() - t0
+        finally:
+            with self._cv:
+                self._step = False
+                self._cv.notify_all()
+
+
+TURNS = Turns()
+
+
+def run(steps: list[tuple[str, Callable]], budget: Budget, turns: Turns | None = None) -> dict:
+    """Each step `fn(budget)` in order, none started past the budget, each
+    in its turn (Turns: after the price-history refreshes under way, the
+    wait not counted in the budget; a step marked `own_turns` takes them
+    itself, around its work only). A step returns what it warmed (a word,
+    a count, or a list of (what, seconds) pairs) or raises (said in the
+    report, the next step runs).
+    {"steps": [{name, seconds, warmed | error | skipped, waited?}], "seconds", "waited"}."""
+    turns = turns or TURNS
     out = []
     for name, fn in steps:
         if budget.left() <= 0:
             out.append({"name": name, "skipped": "budget"})
             continue
-        t0 = budget.clock()
-        try:
-            got = fn(budget)
-            out.append({"name": name, "seconds": round(budget.clock() - t0, 1), "warmed": got})
-        except Exception as e:  # noqa: BLE001 - a warm-up that failed leaves the work to the first call
-            out.append({"name": name, "seconds": round(budget.clock() - t0, 1), "error": repr(e)[:200]})
-    return {"steps": out, "seconds": round(budget.spent(), 1)}
+        before = budget.waited
+        with contextlib.nullcontext() if getattr(fn, "own_turns", False) else turn(budget, turns):
+            t0, w0 = budget.clock(), budget.waited
+            rec = {"name": name}
+            try:
+                rec["warmed"] = fn(budget)
+            except Exception as e:  # noqa: BLE001 - a warm-up that failed leaves the work to the first call
+                rec["error"] = repr(e)[:200]
+        rec = {"name": name, "seconds": round(budget.clock() - t0 - (budget.waited - w0), 1), **rec}
+        if budget.waited - before >= 0.05:
+            rec["waited"] = round(budget.waited - before, 1)
+        out.append(rec)
+    return {"steps": out, "seconds": round(budget.spent(), 1), "waited": round(budget.waited, 1)}
+
+
+@contextlib.contextmanager
+def turn(budget: Budget, turns: Turns | None = None):
+    """A warm-up's turn (Turns), its wait added to the budget's `waited`."""
+    with (turns or TURNS).step(budget.clock) as waited:
+        budget.waited += waited
+        yield
 
 
 def line(report: dict) -> str:
@@ -113,6 +186,8 @@ def line(report: dict) -> str:
     1 left: budget)`."""
     parts = []
     for s in report["steps"]:
+        if s.get("waited"):
+            parts.append(f"waited {s['waited']} s for the price history")
         if "skipped" in s:
             parts.append(f"{s['name']} skipped ({s['skipped']})")
         elif "error" in s:
@@ -191,11 +266,14 @@ def active(apps: list, days: float, now: datetime | None = None) -> list[tuple[o
 
 
 def kb_step(env: dict) -> Callable:
+    """The KB index, the game tables fetched first when the cache has none of
+    today (kb.shared's tables_now): built once, never again by a request
+    once a background download lands."""
     def step(budget: Budget):
         from wowstats.analysis import kb
 
-        kb.shared(env)
-        return "built"
+        k = kb.shared(env, tables_now=True)
+        return "built" if k.meta.get("game_build") or kb.game_cache(env) is None else "built, no game tables"
     return step
 
 
@@ -250,13 +328,14 @@ def chars_step(apps: Callable[[], list], days: float, work: Callable[[object, st
                 if budget.left() <= 0:
                     out["left (budget)"] = len(todo) - i
                     break
-                with one_at_a_time():
+                with turn(budget), one_at_a_time():
                     t0 = budget.clock()
                     work(app, name)
                     rank[id(app)] = rank.get(id(app), 0) + 1
                     each[_label(app, rank[id(app)])] = budget.clock() - t0
         out.update({k: f"{v[0]:.1f} s" for k, v in sorted(got.items()) if not k.startswith("wait:") and v[0] >= 0.05})
         return out if each else "no active character"
+    step.own_turns = True  # the roster's wait outside them: its first build may wait for a refresh
     return step
 
 
@@ -319,18 +398,17 @@ def stored_views(budget: Budget) -> str:
 
 def steps_for(env: dict, apps: Callable[[], list], role: str) -> list[tuple[str, Callable]]:
     """The steps of a process by its role: "front" (serves while builders
-    build: the event caches its own reads use), "builder" (the KB, the
-    cards, the copies of the people it owns), "builder-other" (the same,
-    the cards read from disk only: the first builder downloads them), or
-    "single" (one process does it all)."""
+    build: the event caches its own reads use), "builder" (the copies of the
+    people it owns and their compiled SQL, the cards, the KB),
+    "builder-other" (the same, the cards read from disk only: the first
+    builder downloads them), or "single" (one process does it all)."""
     days = active_days(env)
-    kb = ("kb", kb_step(env))
     if role == "front":
         return [("events", chars_step(apps, days, refresh_events))]
     download = role != "builder-other"
-    return [kb, ("cards", cards_step(download)),
-            ("copies", chars_step(apps, days, build_copy, across_builders, _copies_cap)),
-            ("sql views", stored_views)]
+    # What a first call needs first: its character's copy and the compiled SQL, then the cards, then the KB.
+    return [("copies", chars_step(apps, days, build_copy, across_builders, _copies_cap)),
+            ("sql views", stored_views), ("cards", cards_step(download)), ("kb", kb_step(env))]
 
 
 def start(env: dict, apps: Callable[[], list], role: str, *, out=None,

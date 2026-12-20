@@ -27,6 +27,7 @@ import functools
 import math
 import re
 import secrets
+import threading
 from datetime import date, datetime
 from pathlib import Path
 
@@ -786,20 +787,44 @@ def views_kept(sig: tuple) -> Path | None:
     and data files (semantic.yaml among them) and the libraries' versions.
     None: no state folder."""
     import hashlib
-    import importlib.metadata
+
+    d = _state_dir()
+    if d is None:
+        return None
+    h = hashlib.sha256(repr(sig).encode())
+    h.update(_code_hash().encode())
+    return d / "cache" / f"views-{h.hexdigest()[:32]}.json"
+
+
+def parts_kept() -> Path | None:
+    """Where the compiled parts (_PARTS) are kept, as views_kept: their key
+    holds the columns, so one file for every signature."""
+    d = _state_dir()
+    return None if d is None else d / "cache" / f"parts-{_code_hash()[:32]}.json"
+
+
+def _state_dir() -> Path | None:
     import os
 
     d = (os.environ.get("WOW_STATE_DIR") or os.environ.get("ANALYSIS_STATE_DIR") or "").strip()
-    if not d:
-        return None
-    h = hashlib.sha256(repr(sig).encode())
+    return Path(d) if d else None
+
+
+@functools.cache
+def _code_hash() -> str:
+    """The libraries' versions and the package's own code and data files: what a compile reads besides the
+    columns. Once per process (the files don't change under it)."""
+    import hashlib
+    import importlib.metadata
+
+    h = hashlib.sha256()
     for lib in ("duckdb", "ibis-framework", "sqlglot", "boring-semantic-layer"):
         h.update(f"{lib}={importlib.metadata.version(lib)}".encode())
     root = Path(__file__).resolve().parents[1]
     for f in sorted(p for p in root.rglob("*") if p.suffix in (".py", ".yaml") and p.is_file()):
         h.update(str(f.relative_to(root)).encode())
         h.update(f.read_bytes())
-    return Path(d) / "cache" / f"views-{h.hexdigest()[:32]}.json"
+    return h.hexdigest()
 
 
 # The signatures compiled or read in this process, for store_views.
@@ -836,7 +861,7 @@ def store_views() -> int:
     import tempfile
     import time
 
-    wrote = 0
+    wrote = _store_parts()
     for sig in list(_SEEN):
         kept = views_kept(sig)
         if kept is None or kept.is_file():
@@ -1427,6 +1452,81 @@ _PARTS: dict = {}
 # same for every compile in it, so a part compiled once serves the next
 # question of that shape whatever its values.
 _NONCE = secrets.token_hex(6)
+# The compiled parts across processes (parts_kept): a plan's gathering
+# compiled 67 parts in a new process, 4.6 s of 11.7 locally and ~3x that on
+# the hosted server (2026-12-20), every restart. Stored by the builder with
+# the views (store_views), read once by the next process (_load_parts), the
+# value tokens written with a placeholder for this process' nonce.
+_PARTS_IO = {"loaded": False, "stored": 0}
+_PARTS_LOCK = threading.Lock()
+
+
+def _tokens(nonce: str) -> tuple[str, str]:
+    """compile's value tokens' fixed parts for `nonce`: the text's and the number's (sentinel)."""
+    return f"wsq{nonce}", f"7{int(nonce, 16) % 10**12:012d}"
+
+
+def _tuples(x):
+    return tuple(_tuples(v) for v in x) if isinstance(x, list) else x
+
+
+def _load_parts() -> None:
+    """The parts a previous process stored (parts_kept), once per process."""
+    import json
+
+    with _PARTS_LOCK:
+        if _PARTS_IO["loaded"]:
+            return
+        _PARTS_IO["loaded"] = True
+        kept = parts_kept()
+        if kept is None:
+            return
+        try:
+            with answerdeps.quiet():  # named by everything the compile reads: no answer's input (_view_sql)
+                text = kept.read_text(encoding="utf-8")
+        except OSError:
+            return
+        s_tok, n_tok = _tokens(_NONCE)
+        try:
+            rows = json.loads(text.replace("@WSQ@", s_tok).replace("@NUM@", n_tok))
+            for key, sql, floats in rows:
+                key = _tuples(key)
+                src = store_spec() if key[0] else spec()
+                _PARTS.setdefault(key, (src, sql, frozenset(floats)))
+        except (ValueError, TypeError, IndexError):
+            return
+        _PARTS_IO["stored"] = len(_PARTS)
+
+
+def _store_parts() -> int:
+    """The compiled parts for the next process (parts_kept) when this one compiled new ones: 1 when it wrote."""
+    import json
+    import os
+    import tempfile
+
+    kept = parts_kept()
+    with _PARTS_LOCK:
+        if kept is None or len(_PARTS) <= _PARTS_IO["stored"]:
+            return 0
+        rows = [[list(k), v[1], sorted(v[2])] for k, v in list(_PARTS.items())]
+        n = len(rows)
+    s_tok, n_tok = _tokens(_NONCE)
+    text = json.dumps(rows, default=repr).replace(s_tok, "@WSQ@").replace(n_tok, "@NUM@")
+    try:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=kept.parent, prefix=".parts-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, kept)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    except OSError:
+        return 0
+    with _PARTS_LOCK:
+        _PARTS_IO["stored"] = max(_PARTS_IO["stored"], n)
+    return 1
 
 
 def _compiled(sig: tuple, store: bool) -> tuple:
@@ -1489,14 +1589,17 @@ class Layer:
         table = self._src[model]["table"]
         key = (self._store, model, table, self._cols.get(table), tuple(dims), tuple(measures), repr(filters),
                repr(kw))
+        if not _PARTS_IO["loaded"]:
+            _load_parts()
         hit = _PARTS.get(key)
         if hit is not None and hit[0] is self._src:
             return hit[1], hit[2]
         try:
-            expr = sem.query(dimensions=dims or None, measures=measures,
-                             filters=filters or None, **kw).to_untagged()
-            sql = str(ibis.to_sql(expr, dialect="duckdb"))
-            floats = frozenset(n for n, t in expr.schema().items() if t.is_floating() or t.is_decimal())
+            with calltrace.stage("part_compile"):
+                expr = sem.query(dimensions=dims or None, measures=measures,
+                                 filters=filters or None, **kw).to_untagged()
+                sql = str(ibis.to_sql(expr, dialect="duckdb"))
+                floats = frozenset(n for n, t in expr.schema().items() if t.is_floating() or t.is_decimal())
             if len(_PARTS) >= _PARTS_MAX * _COMPILED_MAX:
                 _PARTS.clear()
             _PARTS[key] = self._src, sql, floats

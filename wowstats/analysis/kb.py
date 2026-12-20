@@ -111,17 +111,18 @@ class GameTables:
         self.wago, self.product, self.cache, self.on = wago_url.rstrip("/"), product, cache, on
         self.lock = threading.Lock()
 
-    def docs(self) -> tuple[list[dict], str | None]:
+    def docs(self, now: bool = False) -> tuple[list[dict], str | None]:
         """(documents, build) from the cache when it is under a day old, else
         from wago.tools; ([], None) when neither has them. In a serving
         process (upstream.fetch_later) a stale or missing cache is fetched in
-        its own thread and this answers at once with what the cache has."""
+        its own thread and this answers at once with what the cache has;
+        `now` (the start's warm-up) fetches it here."""
         if not self.on:
             return [], None
         cached = self._cached()  # a whole file or none (write_file): no lock to read it
         if cached and time.time() - cached["checked"] < DAY:
             return cached["docs"], cached["build"]
-        if upstream.fetch_later(self, self.refresh, self.cache / GAME_FILE if self.cache else None):
+        if not now and upstream.fetch_later(self, self.refresh, self.cache / GAME_FILE if self.cache else None):
             return (cached["docs"], cached["build"]) if cached else ([], None)
         with self.lock:
             return self._fetched(cached)
@@ -947,9 +948,15 @@ def game_cache(env: dict | None = None) -> Path | None:
     return Path(env.get("MODEL3D_CACHE_DIR") or Path(tempfile.gettempdir()) / "wow-stats-model3d") / GAME_FILE
 
 
-def shared(env: dict | None = None) -> KB:
+def shared(env: dict | None = None, tables_now: bool = False) -> KB:
     """One KB per process, rebuilt once a day at most: the MCP tools, the
-    planner and the MCP tools read this one; the nightly analysis builds its own."""
+    planner and the MCP tools read this one; the nightly analysis builds its own.
+    `tables_now` (the start's warm-up): the game tables fetched before the
+    build when the cache has none of today, not after it in the background,
+    which made the next request build it again. A request that builds it
+    says so (calltrace stage kb_build)."""
+    from wowstats import calltrace
+
     with _SHARED_LOCK:
         k = _SHARED.get("kb")
         # Built while the game tables were still on their way (upstream.fetch_later): again once they are in.
@@ -958,14 +965,15 @@ def shared(env: dict | None = None) -> KB:
         late = (k is not None and k.meta.get("game_build") is None and not _SHARED.get("late")
                 and game is not None and game.is_file())
         if k is None or late or time.time() - _SHARED.get("at", 0) > DAY:
-            k = build(env)
+            with calltrace.stage("kb_build"):
+                k = build(env, tables_now=True) if tables_now else build(env)
             _SHARED.update(kb=k, at=time.time(), late=late)
         if k.meta.get("game_build") is None:
             upstream.note_table(game)  # an answer read without the game tables: again once they are in
         return k
 
 
-def build(env: dict | None = None, game: GameTables | None = None) -> KB:
+def build(env: dict | None = None, game: GameTables | None = None, tables_now: bool = False) -> KB:
     env = dict(os.environ if env is None else env)
     docs, meta = kbrules.packaged()
     forever.game_lookups(docs, meta)
@@ -985,7 +993,7 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
             cache = None
         game = GameTables(allow(env.get("MODEL3D_WAGO_URL", WAGO_URL)), env.get("MODEL3D_PRODUCT", PRODUCT), cache,
                           on=game_cache(env) is not None)
-    gdocs, build_id = game.docs()
+    gdocs, build_id = game.docs(now=True) if tables_now else game.docs()
     meta["game_build"] = build_id
     levels = zone_levels(docs)
     gdocs = [{**d, "body": d["body"] + levels[d["id"][5:]]} if d.get("kind") == "zone" and d["id"][5:] in levels
