@@ -63,9 +63,9 @@ Where the events and the Battle.net data live.
 | `VL_URL` | ui, publish | URL | `http://victorialogs:9428` | `http://victorialogs:9428` | The VictoriaLogs that holds the game events. Keep it private: only `ui` and `publish` talk to it. |
 | `VM_URL` | ui, publish, compose | URL | empty: no Battle.net data | `http://victoriametrics:8428` | The VictoriaMetrics the exporter pushes to. The public view reads only the character profile from it, never market data. |
 | `WOW_BUILDERS` | ui | number | the CPUs less one, at least `1` | `1` | Builder processes `ui` starts for the page's answers and the MCP's live calls; each person belongs to one, and `ui` only serves. The core left over keeps `/healthz` and the page answering while every builder is busy. `0`: the builds run in `ui` itself. `/healthz` says `builders` and `builders_running`. |
-| `WOW_WARMUP_S` | ui | seconds | `30` | `0` | The warm-up at start, in each process that answers MCP calls: the KB, the item cards, the event cache and the analysis copy of each active character, in the background once the server listens, so the first call doesn't pay them. No step starts past this many seconds; one `warm-up:` log line says what was warmed and how long each part took. `0`: off. |
-| `WOW_WARMUP_DAYS` | ui | days | `7` | `3` | Which characters the warm-up covers: those with an event in the last this many days, each person's newest first. |
 | `WOW_BUILD_WORKERS` | ui | number | the CPUs less one, shared among the builders (at least one each) | `1` | Worker processes for the answers' builds (each level snapshot's and gear variant's advice), spawned at the first build and kept; `0`: none, all in the build thread. |
+| `WOW_WARMUP_DAYS` | ui | days | `7` | `3` | Which characters the warm-up covers: those with an event in the last this many days, each person's newest first. |
+| `WOW_WARMUP_S` | ui | seconds | `30` | `0` | The warm-up at start, in each process that answers MCP calls: the KB, the item cards, the event cache and the analysis copy of each active character, in the background once the server listens, so the first call doesn't pay them. No step starts past this many seconds; one `warm-up:` log line says what was warmed and how long each part took. `0`: off. |
 
 ## Game data and the 3D view
 

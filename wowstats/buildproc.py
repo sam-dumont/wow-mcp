@@ -405,6 +405,6 @@ def main() -> int:
         # the active characters' copies, before their first call needs them.
         from wowstats import warmup
 
-        warmup.start(env, work.apps, "builder")
+        warmup.start(env, work.apps, "builder" if shard == 0 else "builder-other")
     threading.Event().wait()
     return 0

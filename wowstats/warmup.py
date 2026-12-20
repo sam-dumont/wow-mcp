@@ -285,14 +285,15 @@ def stored_views(budget: Budget) -> str:
 
 def steps_for(env: dict, apps: Callable[[], list], role: str) -> list[tuple[str, Callable]]:
     """The steps of a process by its role: "front" (serves while builders
-    build: the KB and the event caches its own reads use), "builder" (the
-    KB, the cards, the copies of the people it owns; `downloads` on the
-    first builder only), or "single" (one process does it all)."""
+    build: the event caches its own reads use), "builder" (the KB, the
+    cards, the copies of the people it owns), "builder-other" (the same,
+    the cards read from disk only: the first builder downloads them), or
+    "single" (one process does it all)."""
     days = active_days(env)
     kb = ("kb", kb_step(env))
     if role == "front":
-        return [kb, ("events", chars_step(apps, days, refresh_events))]
-    download = role == "single" or (env.get("WOW_BUILD_SHARD") or "0/1").split("/")[0] == "0"
+        return [("events", chars_step(apps, days, refresh_events))]
+    download = role != "builder-other"
     return [kb, ("cards", cards_step(download)),
             ("copies", chars_step(apps, days, build_copy, across_builders, _copies_cap)),
             ("sql views", stored_views)]
