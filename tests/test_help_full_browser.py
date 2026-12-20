@@ -147,7 +147,9 @@ def test_the_addon_list_on_help(site, pw, engine):
         items = pg.locator("#q-addons details.hopt li")
         assert items.count() == len(opt)
         for a, li in zip(opt, items.all(), strict=True):
-            assert li.inner_text() == f"{a['name']} {a['what']}. {a['step']}"
+            # A group's members (one price scanner is enough) carry its note.
+            note = f" {a['group']['note']}" if a.get("group") else ""
+            assert li.inner_text() == f"{a['name']} {a['what']}. {a['step']}{note}"
         assert pg.evaluate(OVER) <= 0 and not errors
         out = os.environ.get("WOW_SHOTS")
         if out:

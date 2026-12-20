@@ -522,7 +522,9 @@ def test_the_addon_list_is_steps_json_with_one_step_each(site, pw, engine):
             assert li.locator(".what").text_content() == a["what"]
             assert li.locator(".step1").text_content() == (a["then"] if installed else a["step"]), a["id"]
             # Shown until its data arrives: then the step is done.
-            assert li.locator(".step1").is_visible() == ((li.get_attribute("class") or "") != "seen"
+            # A group member another one covers (one price scanner is enough): no step either.
+            covered = "cov" in (li.locator(".inst").get_attribute("class") or "").split()
+            assert li.locator(".step1").is_visible() == ((li.get_attribute("class") or "") != "seen" and not covered
                                                          and not (installed and a["id"] == "recorder")), a["id"]
         assert pg.evaluate(OVER) <= 0
         pg.locator("#f-addons").scroll_into_view_if_needed()
