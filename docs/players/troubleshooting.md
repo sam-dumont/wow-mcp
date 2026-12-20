@@ -80,7 +80,7 @@ The start page shows a "Missing:" line under an empty part. Same list:
 | your gear | Altoholic | Tick Altoholic in AddOns at character select, log in with this character, then log out. |
 | your bags | Altoholic | Tick Altoholic in AddOns at character select, log in with this character, then log out. |
 | quests you did before installing | Altoholic | Log in once with it ticked in AddOns, then log out. |
-| auction prices | Auctionator | Scan the auction house with Auctionator, then log out. |
+| auction prices | Auctionator or Forever Profiteer | Scan the auction house with Auctionator or Forever Profiteer, then log out. |
 
 <!-- /generated:player-missing -->
 

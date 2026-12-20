@@ -304,13 +304,18 @@
       "feeds": ["foreverdb:own"]
     }
   ],
+  "groups": [
+    {"id": "prices", "addons": ["auctionator", "profiteer"], "what": "auction prices",
+     "note": "One price scanner is enough: Auctionator or Forever Profiteer.",
+     "covered": "not needed, {by} scans your prices"}
+  ],
   "data": [
     {"id": "levels", "addons": ["polestar"], "signals": ["wow-level", "wow-dungeon"], "what": "level times, dungeon runs and gear advice", "sections": ["levels", "dungeons", "advice"], "fix": "Tick Polestar in AddOns at character select, play to your next level, then log out.", "wait": "Play to your next level, then log out."},
     {"id": "play", "addons": ["recorder"], "signals": ["wow-recorder"], "what": "play sessions, zones, deaths and loot", "sections": ["zones", "guide", "deaths", "loot", "people", "flights", "journal"], "fix": "Type /psrec on once in game, then /reload.", "wait": "Log in with this character, then log out or type /reload once."},
     {"id": "gear", "addons": ["altoholic"], "signals": ["wow-gear:items"], "what": "your gear", "sections": ["gear"], "fix": "Tick Altoholic in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
     {"id": "bags", "addons": ["altoholic"], "signals": ["wow-bags"], "what": "your bags", "sections": ["gear"], "partial": true, "fix": "Tick Altoholic in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
     {"id": "quests", "addons": ["altoholic"], "signals": ["quests:questie", "quests:altoholic"], "what": "quests you did before installing", "sections": ["dungeons", "moves"], "partial": true, "fix": "Log in once with it ticked in AddOns, then log out.", "wait": "Finish a quest with this character, then log out or type /reload once."},
-    {"id": "prices", "addons": ["auctionator"], "signals": ["wow-prices"], "scope": "account", "what": "auction prices", "sections": ["prices"], "fix": "Scan the auction house with Auctionator, then log out.", "wait": "Scan the auction house with Auctionator, then log out."}
+    {"id": "prices", "addons": ["auctionator", "profiteer"], "signals": ["wow-prices"], "scope": "account", "what": "auction prices", "sections": ["prices"], "fix": "Scan the auction house with Auctionator or Forever Profiteer, then log out.", "wait": "Scan the auction house with Auctionator or Forever Profiteer, then log out."}
   ],
   "needs": [
     "WoW Forever on Windows 10/11 or macOS, logged in once.",

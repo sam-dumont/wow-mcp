@@ -4432,7 +4432,7 @@ function renderPrices(p, err) {
   el.hidden = false;
   if (err) { fill(el, h('p', { class: 'note', text: `Auctionator scans are unavailable: ${err}.` })); return; }
   if (!p || !p.total) {
-    fill(el, h('p', { class: 'note', text: 'No prices yet. Scan the auction house with Auctionator, then /reload.' }));
+    fill(el, h('p', { class: 'note', text: 'No prices yet. Scan the auction house with Auctionator or Forever Profiteer, then /reload.' }));
     return;
   }
   state.prices = p;

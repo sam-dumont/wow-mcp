@@ -73,7 +73,7 @@ def status_rules(last: timedelta, recorder: bool = True) -> list:
 
 # The shipper's setup report (wowstats.missing): what is installed, with its
 # version, and the Recorder's switch. Auctionator isn't installed, so prices
-# are missing ("Add Auctionator.").
+# are missing ("Add Auctionator or Forever Profiteer.").
 SETUP = {"polestar": "1.4.2", "recorder": "0.9.1", "syndicator": "0.6", "questie": "9.8.0", "altoholic": "2.4"}
 
 
@@ -317,14 +317,15 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
     assert pg.locator("#f-addons li[data-addon=recorder] .note").inner_text() == "Recording is on."
     # What the pages can't show yet, each line with its fix and the addon's link.
     gap = pg.locator("#f-addons ul.gaps li[data-kind=prices]")
-    assert gap.inner_text() == "Missing: auction prices. Add Auctionator."
+    assert gap.inner_text() == "Missing: auction prices. Add Auctionator or Forever Profiteer."
     assert gap.locator("a", has_text="Auctionator").get_attribute("href").startswith("https://www.curseforge.com/")
     # Syndicator's gear and bags haven't come: one line, what brings them.
     assert pg.locator("#f-addons ul.gaps li[data-kind=gear]").inner_text() == (
         "Missing for Testfriend-Otherhall: your gear and your bags. Log in with this character, then log out or "
         "type /reload once.")
     assert pg.locator("#f-addons ul.gaps li").count() == 2
-    # The summary counts the rows: Polestar, the Recorder and Altoholic green, Auctionator and ForeverDB to add.
+    # The summary counts the rows: Polestar, the Recorder and Altoholic green; a price scanner (Auctionator or
+    # Forever Profiteer, one group: counted once) and ForeverDB to add.
     assert pg.locator("#f-addons summary").inner_text() == "Your addons: 3 sending \u00b7 2 optional to add"
     # One block per AI app, picked like Mac/Windows; the address is shared.
     ai = pg.locator("#f-ai")

@@ -23,6 +23,8 @@ Polestar and Polestar Recorder. Each optional one fills one more part of the pag
 - **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
 - **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, your PvP rank, where your gold came from and went (ForeverDB Helper), and what sold at the auction house. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (in its Settings, search mail). It is off by default and records only from then on, each time you open the mailbox: sale mails still unopened count, mail already collected does not.
 
+One price scanner is enough: Auctionator or Forever Profiteer.
+
 <!-- /generated:addon-list -->
 
 More: [Addons it reads](reference/addons.md).

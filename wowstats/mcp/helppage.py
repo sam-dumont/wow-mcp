@@ -395,12 +395,15 @@ def _start(st: dict, links: str, have: dict, sub) -> str:
                 # The installer adds the ones off CurseForge (Polestar Recorder): step 2 says so.
                 req = [a for a in addons if a.get("required") and not SOURCES.get(a.get("source") or "")]
                 opt = [a for a in addons if not a.get("required")]
+                # Alternatives (steps.json's groups): one price scanner is enough.
+                gnote = {i: g["note"] for g in st.get("groups") or [] for i in g["addons"]}
                 act = _out(app["url"], _e(q.get("button"))) if app.get("url") and q.get("button") else ""
                 chips = "".join(_chip(a) for a in req)
                 more = ""
                 if opt:
                     lines = "".join(f"<li>{_chip(a)} {_e(a.get('what'))}."
                                     + (f" <span class='hstep1'>{_e(a['step'])}</span>" if a.get("step") else "")
+                                    + (f" {_e(gnote[a['id']])}" if a["id"] in gnote else "")
                                     + "</li>" for a in opt)
                     more = (f"<details class='hopt'><summary>{_e(q.get('optional', '{n} more').format(n=len(opt)))}"
                             f"</summary><ul>{lines}</ul></details>")

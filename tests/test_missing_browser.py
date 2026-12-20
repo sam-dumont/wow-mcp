@@ -75,7 +75,7 @@ def test_the_server_says_what_is_missing(live):
         "levels": "Missing: level times, dungeon runs and gear advice. Add Polestar.",
         # Altoholic's two kinds, one step: one line.
         "gear": "Missing: your gear and your bags and quests you did before installing. Add Altoholic.",
-        "prices": "Missing: auction prices. Add Auctionator.",
+        "prices": "Missing: auction prices. Add Auctionator or Forever Profiteer.",
     }
 
 
@@ -95,7 +95,7 @@ def test_one_line_per_section_with_the_fix(live, pw, engine, width):
         assert got["dungeons"] == got["levels"]  # the first kind that names the section, once
         assert got["gear"] == ["Missing: your gear and your bags and quests you did before installing. Add Altoholic."]
         assert got["advice"] == got["levels"]  # the advice, inside the gear panel, is its own section
-        assert got["prices"] == ["Missing: auction prices. Add Auctionator."]
+        assert got["prices"] == ["Missing: auction prices. Add Auctionator or Forever Profiteer."]
         assert all(len(v) == 1 for v in got.values()), got
         assert "zones" not in got and "deaths" not in got  # the Recorder's data is there
         # The addon's name is its link, opened like every outside link.

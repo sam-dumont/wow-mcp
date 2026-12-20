@@ -341,7 +341,8 @@ def notice_none() -> str:
     """The line with no scan at all: the preflight's own fix for missing
     prices (steps.json's `data`, wowstats.missing), one wording everywhere."""
     k = next((k for k in missing.kinds() if k.get("id") == "prices"), None)
-    return k["fix"] if k and k.get("fix") else "Scan the auction house with Auctionator, then log out."
+    return (k["fix"] if k and k.get("fix")
+            else "Scan the auction house with Auctionator or Forever Profiteer, then log out.")
 
 
 def summary(market: dict | None, upgrades: list[dict]) -> dict:

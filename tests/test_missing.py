@@ -62,7 +62,7 @@ def test_each_missing_source_one_line_with_its_fix():
         "play": "Missing: play sessions, zones, deaths and loot. Type /psrec on once in game, then /reload.",
         # One addon, one thing to do: Altoholic's three kinds are one line.
         "gear": "Missing: your gear and your bags and quests you did before installing. Add Altoholic.",
-        "prices": "Missing: auction prices. Scan the auction house with Auctionator, then log out.",
+        "prices": "Missing: auction prices. Scan the auction house with Auctionator or Forever Profiteer, then log out.",
     }
 
 
@@ -195,7 +195,7 @@ def test_the_start_page_gets_the_setup_and_each_gap_once():
     # The account page names whose gap it is, except the account's own.
     assert by["gear"]["line"] == f"Missing for {HERO}: your gear and your bags and quests you did before installing. Add Altoholic."
     assert by["quests"]["who"] == ALT
-    assert by["prices"]["line"] == "Missing: auction prices. Add Auctionator." and by["prices"]["who"] == ""
+    assert by["prices"]["line"] == "Missing: auction prices. Add Auctionator or Forever Profiteer." and by["prices"]["who"] == ""
 
 
 def test_the_start_page_splits_a_kind_by_fix():

@@ -90,7 +90,7 @@ class Loss:
 
 ADD_RECORDER = "Add Polestar Recorder."
 ADD_ALTOHOLIC = "Add Altoholic."
-ADD_AUCTIONATOR = "Add Auctionator."
+ADD_AUCTIONATOR = "Add Auctionator or Forever Profiteer."
 TICK_ALTOHOLIC = "Tick Altoholic in AddOns at character select, log in with this character, then log out."
 RELOAD = "Log in with this character, then log out or type /reload once."
 A_QUEST = "Finish a quest with this character, then log out or type /reload once."
@@ -226,13 +226,13 @@ LOSSES = {
         {"recorder": ("unavailable", RELOAD + CHECK.format("Polestar Recorder")),
          "gear": ("unavailable", RELOAD + CHECK.format("Altoholic")),
          "quests": ("unavailable", A_QUEST + CHECK.format("Altoholic")),
-         "prices": ("unavailable", "Scan the auction house with Auctionator, then log out."
-                    + CHECK.format("Auctionator"))},
+         "prices": ("unavailable", "Scan the auction house with Auctionator or Forever Profiteer, then log out."
+                    + CHECK.format("Auctionator or Forever Profiteer"))},
         {"play": NO_PLAY_LINE + RELOAD + CHECK.format("Polestar Recorder"),
          "gear,bags": "Missing: your gear and your bags. " + RELOAD + CHECK.format("Altoholic"),
          "quests": NO_QUESTS_LINE + A_QUEST + CHECK.format("Altoholic"),
-         "prices": NO_PRICES_LINE + "Scan the auction house with Auctionator, then log out."
-                   + CHECK.format("Auctionator")},
+         "prices": NO_PRICES_LINE + "Scan the auction house with Auctionator or Forever Profiteer, then log out."
+                   + CHECK.format("Auctionator or Forever Profiteer")},
         lost=(("character_summary", "from_level_splits", _Want("names the level", lambda v: "level" in v)),
               ("character_summary", "money_copper", UNKNOWN), ("character_summary", "zone", UNKNOWN),
               ("character_summary", "deaths", UNKNOWN),
