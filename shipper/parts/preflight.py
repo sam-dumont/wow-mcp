@@ -39,6 +39,9 @@ ADDONS = [
      "url": "https://github.com/fitzforge/polestar/releases/latest", "what": "your play sessions, zone by zone"},
     {"id": "auctionator", "name": "Auctionator", "dir": "Auctionator", "required": False,
      "url": "https://www.curseforge.com/wow/addons/auctionator", "what": "prices from your own auction house scans"},
+    {"id": "profiteer", "name": "Forever Profiteer", "dir": "ForeverProfiteer", "required": False,
+     "url": "https://www.curseforge.com/wow/addons/forever-profiteer",
+     "what": "prices from the auction house scans you make with it"},
     {"id": "altoholic", "name": "Altoholic", "dir": "Altoholic", "required": False,
      "url": "https://www.curseforge.com/wow/addons/altoholic",
      "what": "your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, "
@@ -46,6 +49,13 @@ ADDONS = [
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
      "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, your PvP rank, where your gold came from and went (ForeverDB Helper), and what sold at the auction house"},
+]
+# Alternatives, as steps.json's "groups" lists them (kept equal by the same
+# test): one installed member covers the others, which get no cross.
+GROUPS = [
+    {"id": "prices", "addons": ["auctionator", "profiteer"], "what": "auction prices",
+     "note": "One price scanner is enough: Auctionator or Forever Profiteer.",
+     "covered": "not needed, {by} scans your prices"},
 ]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is
@@ -290,10 +300,14 @@ def preflight() -> int:
             lines.append((True, "Recorder is on") if on else
                          (False, "Recorder is off. Type /psrec on once in game.") if on is False else
                          (False, "Recorder: can't tell yet. Type /psrec on once in game."))
+    names = {a["id"]: a["name"] for a in ADDONS}
     for a in ADDONS:
         if a["required"]:
             continue
+        g = next((g for g in GROUPS if a["id"] in g["addons"]), None)
+        by = next((i for i in g["addons"] if i in have), None) if g and a["id"] not in have else None
         lines.append((True, f"{a['name']}: {a['what']}") if a["id"] in have else
+                     (True, f"{a['name']}: " + g["covered"].format(by=names[by])) if by else
                      (False, f"{a['name']} (optional) adds {a['what']}. Get it: {a['url']}"))
     if (common.WOW / "WTF").is_dir():
         n = saved_chars(common.WOW)

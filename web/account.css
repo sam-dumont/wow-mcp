@@ -47,7 +47,7 @@ ul.addons .url { font: 13px var(--mono); color: var(--muted); word-break: break-
 ul.addons .inst { margin-left: 8px; font-size: 15px; white-space: nowrap; }
 ul.addons .inst.yes, ul.addons .note.yes { color: var(--good); }
 ul.addons .inst.no, ul.addons .note.no { color: var(--bad); }
-ul.addons .inst.opt { color: var(--muted); }
+ul.addons .inst.opt, ul.addons .inst.cov { color: var(--muted); }
 /* What the pages can't show yet, and the fix (status.missing). */
 ul.gaps { list-style: none; padding: 0; margin: 12px 0 8px; }
 ul.gaps li { padding: 4px 0 4px 12px; border-left: 3px solid var(--bad); margin-bottom: 6px; }

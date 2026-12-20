@@ -42,6 +42,8 @@ CHECKED_ADDONS = {
     "polestar": "https://www.curseforge.com/wow/addons/polestar",
     "recorder": "https://github.com/fitzforge/polestar/releases/latest",
     "auctionator": "https://www.curseforge.com/wow/addons/auctionator",
+    # Fetched 2026-12-20: the CurseForge page of Forever Profiteer (project 1819930).
+    "profiteer": "https://www.curseforge.com/wow/addons/forever-profiteer",
     "altoholic": "https://www.curseforge.com/wow/addons/altoholic",
     # The addon's own X-Website (its .toc, 0.77.3).
     "foreverdb": "https://foreverdb.net",

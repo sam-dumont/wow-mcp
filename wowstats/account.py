@@ -46,11 +46,13 @@ def addons() -> list[dict]:
     """steps.json's addons: names, links, what each adds, its AddOns folder
     (`dir`, what the installers' preflight looks for) and `feeds`, the
     feeds (or queries) that show its data arrived; an addon without one
-    stays unticked. url is null until the link is verified (owner,
+    stays unticked. `group`: steps.json's group of alternatives it belongs to
+    (one price scanner is enough), else None. url is null until the link is verified (owner,
     2026-11-18: CurseForge links, checked in a browser). The one list /start,
     /help/, the pages' missing-data lines (wowstats.missing) and the
     shipper's preflight (its ADDONS, kept equal by a test) all read."""
-    return [{**a, "feeds": a.get("feeds") or []} for a in steps().get("addons", [])]
+    groups = {i: g for g in steps().get("groups") or [] for i in g["addons"]}
+    return [{**a, "feeds": a.get("feeds") or [], "group": groups.get(a["id"])} for a in steps().get("addons", [])]
 
 
 ICONS = {
@@ -283,6 +285,7 @@ def manual_page(base: str = "") -> bytes:
     parts.append('<section class="step"><h2>Addons</h2><ul class="addons">' + "".join(
         f'<li><strong>{escape(a["name"])}</strong>{" (required)" if a["required"] else ""}: '
         f'{escape(a["what"])}.' + (f' {escape(a["step"])}' if a.get("step") else "")
+        + (f' {escape(a["group"]["note"])}' if a.get("group") else "")
         + (f'<br><span class="url">{escape(a["url"])}</span>' if a.get("url") else "")
         + "</li>" for a in addons())
         + "</ul></section>")

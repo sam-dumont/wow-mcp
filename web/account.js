@@ -292,30 +292,40 @@
     // The summary counts the rows below (owner, 2026-11-20): sending, a
     // needed one not sending, an optional one installed but quiet, an
     // optional one to add. Never one "missing" for both kinds.
-    var need = 0, quiet = 0, opt = 0, byId = {};
+    var need = 0, quiet = 0, opt = 0, byId = {}, counted = {};
     ME.addons.forEach(function (a) { byId[a.id] = a; });
+    var sends = function (id) { return !!(st && st.addons && st.addons[id]); };
+    var has = function (id) { return !!have && Object.prototype.hasOwnProperty.call(have, id); };
     ul.querySelectorAll("li[data-addon]").forEach(function (li) {
       var id = li.getAttribute("data-addon"), a = byId[id] || {}, known = st && st.addons && id in st.addons,
           seen = known && st.addons[id];
-      var there = !!have && Object.prototype.hasOwnProperty.call(have, id);
+      var there = has(id);
+      // Alternatives (steps.json's groups, one price scanner is enough): a
+      // member sending or installed covers the others, which are nothing to add.
+      var g = a.group, by = null;
+      if (g && !seen && !there) {
+        g.addons.forEach(function (o) { if (!by && o !== id && sends(o)) by = o; });
+        g.addons.forEach(function (o) { if (!by && o !== id && has(o)) by = o; });
+      }
       if (seen) n += 1;
-      else if (on && known) {
+      else if (on && known && !by) {
         if (a.required) need += 1;
         else if (there) quiet += 1;
-        else opt += 1;
+        else if (!g || !counted[g.id]) { opt += 1; if (g) counted[g.id] = true; }
       }
-      li.className = on && known ? (seen ? "seen" : "unseen") : "";
+      li.className = on && known && !by ? (seen ? "seen" : "unseen") : "";
       var inst = li.querySelector(".inst");
-      inst.hidden = !have;
+      inst.hidden = !have && !by;
       // An optional addon not installed is a choice, not an error.
-      inst.className = "inst " + (there ? "yes" : a.required ? "no" : "opt");
-      inst.textContent = !have ? "" : there ? "✓ " + (have[id] || "installed") : a.required ? "✗ not installed" : "optional, not installed";
-      li.querySelector(".what").hidden = there;
+      inst.className = "inst " + (there ? "yes" : by ? "cov" : a.required ? "no" : "opt");
+      inst.textContent = by ? g.covered.replace("{by}", (byId[by] || {}).name || by)
+        : !have ? "" : there ? "✓ " + (have[id] || "installed") : a.required ? "✗ not installed" : "optional, not installed";
+      li.querySelector(".what").hidden = there || !!by;
       // The one step left: none once its data arrives; once installed, only
       // what comes after installing (the Recorder's switch has its own line).
       var step = li.querySelector(".step1");
       if (step) {
-        step.hidden = !!seen || (there && id === "recorder");
+        step.hidden = !!seen || !!by || (there && id === "recorder");
         step.textContent = there && a.then ? a.then : a.step || "";
       }
       var rec = li.querySelector(".note"), off = id === "recorder" && there && rep.recorder_on !== true;

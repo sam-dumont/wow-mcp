@@ -66,14 +66,14 @@ def status_rules(last: timedelta, recorder: bool = True) -> list:
             ('feed:="wow-quests"', [{"source": "questie", "n": "120"}]),
             # The same events as what arrived (missing.signals_of), which the
             # ticks read: a rule set that has its own (preflight_rules) comes first.
-            ("stats by (char, feed, source, kind, obs_box, obs_since)", [{"feed": f, "n": n, "last": last_} for f, n in shown]
+            ("stats by (char, feed, source, kind, house_from, obs_box, obs_since)", [{"feed": f, "n": n, "last": last_} for f, n in shown]
              + [{"feed": "wow-character", "kind": "played", "n": "4", "last": last_},
                 {"feed": "wow-quests", "source": "questie", "n": "120", "last": last_}])]
 
 
 # The shipper's setup report (wowstats.missing): what is installed, with its
 # version, and the Recorder's switch. Auctionator isn't installed, so prices
-# are missing ("Add Auctionator.").
+# are missing ("Add Auctionator or Forever Profiteer.").
 SETUP = {"polestar": "1.4.2", "recorder": "0.9.1", "syndicator": "0.6", "questie": "9.8.0", "altoholic": "2.4"}
 
 
@@ -84,7 +84,7 @@ def preflight_rules(char: str, recorder_on: bool | str = True) -> list:
     arrived = [{"char": char, "feed": f, "n": "5"} for f in ("wow-level", "wow-recorder", "wow-gear")]
     arrived += [{"char": char, "feed": "wow-quests", "source": "questie", "n": "120"},
                 {"char": char, "feed": "wow-character", "kind": "played", "n": "4"}]
-    return [("stats by (char, feed, source, kind, obs_box, obs_since)", arrived),
+    return [("stats by (char, feed, source, kind, house_from, obs_box, obs_since)", arrived),
             ("fields _time, addons, recorder_on", [{"_time": iso(timedelta(hours=1)), "addons": json.dumps(SETUP),
                                                     "recorder_on": recorder_on if isinstance(recorder_on, str)
                                                     else json.dumps(recorder_on), "saved_chars": "1",
@@ -104,7 +104,7 @@ def alt_rules() -> list:
     alt = [{"char": ALT, "feed": f, "n": "2"} for f in ("wow-recorder", "wow-gear", "wow-character")]
     rep = {"addons": json.dumps({**SETUP, "auctionator": "349"}), "recorder_on": "true", "saved_chars": "2",
            "off": json.dumps({MAIN: ["questie"], ALT: ["questie", "altoholic"]}), "_time": iso(timedelta(hours=1))}
-    return [("stats by (char, feed, source, kind, obs_box, obs_since)", main + alt), ("fields _time, addons, recorder_on", [rep])]
+    return [("stats by (char, feed, source, kind, house_from, obs_box, obs_since)", main + alt), ("fields _time, addons, recorder_on", [rep])]
 
 
 @pytest.fixture(scope="module")
@@ -317,14 +317,15 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
     assert pg.locator("#f-addons li[data-addon=recorder] .note").inner_text() == "Recording is on."
     # What the pages can't show yet, each line with its fix and the addon's link.
     gap = pg.locator("#f-addons ul.gaps li[data-kind=prices]")
-    assert gap.inner_text() == "Missing: auction prices. Add Auctionator."
+    assert gap.inner_text() == "Missing: auction prices. Add Auctionator or Forever Profiteer."
     assert gap.locator("a", has_text="Auctionator").get_attribute("href").startswith("https://www.curseforge.com/")
     # Syndicator's gear and bags haven't come: one line, what brings them.
     assert pg.locator("#f-addons ul.gaps li[data-kind=gear]").inner_text() == (
         "Missing for Testfriend-Otherhall: your gear and your bags. Log in with this character, then log out or "
         "type /reload once.")
     assert pg.locator("#f-addons ul.gaps li").count() == 2
-    # The summary counts the rows: Polestar, the Recorder and Altoholic green, Auctionator and ForeverDB to add.
+    # The summary counts the rows: Polestar, the Recorder and Altoholic green; a price scanner (Auctionator or
+    # Forever Profiteer, one group: counted once) and ForeverDB to add.
     assert pg.locator("#f-addons summary").inner_text() == "Your addons: 3 sending \u00b7 2 optional to add"
     # One block per AI app, picked like Mac/Windows; the address is shared.
     ai = pg.locator("#f-ai")
@@ -521,7 +522,9 @@ def test_the_addon_list_is_steps_json_with_one_step_each(site, pw, engine):
             assert li.locator(".what").text_content() == a["what"]
             assert li.locator(".step1").text_content() == (a["then"] if installed else a["step"]), a["id"]
             # Shown until its data arrives: then the step is done.
-            assert li.locator(".step1").is_visible() == ((li.get_attribute("class") or "") != "seen"
+            # A group member another one covers (one price scanner is enough): no step either.
+            covered = "cov" in (li.locator(".inst").get_attribute("class") or "").split()
+            assert li.locator(".step1").is_visible() == ((li.get_attribute("class") or "") != "seen" and not covered
                                                          and not (installed and a["id"] == "recorder")), a["id"]
         assert pg.evaluate(OVER) <= 0
         pg.locator("#f-addons").scroll_into_view_if_needed()

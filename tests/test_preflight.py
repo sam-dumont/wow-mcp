@@ -40,6 +40,7 @@ def test_the_shippers_list_is_the_steps_list(shipper):
     steps = account.steps()
     want = [{k: a[k] for k in ("id", "name", "dir", "required", "url", "what")} for a in steps["addons"]]
     assert want == shipper.ADDONS
+    assert steps["groups"] == shipper.GROUPS
 
 
 # ---------------------------------------------------------------- a fake PC
@@ -82,7 +83,7 @@ def receiver():
 
 
 def make_wow(root: Path, addons=("Polestar", "Polestar_Recorder", "Altoholic", "Syndicator", "Auctionator",
-                                 "ForeverDB"),
+                                 "ForeverProfiteer", "ForeverDB"),
              recorder: bool | None = True, played: bool = True) -> Path:
     wow = root / "World of Warcraft" / "_forever_"
     acct = wow / "WTF" / "Account" / "123456789#1"
@@ -157,7 +158,7 @@ def test_everything_in_place_is_all_ticks(tmp_path, receiver):
     assert receiver.got == [b""]  # the ping: an empty, authenticated send
     # one line per addon, the folder, the
     # switch, saved data, server, and the background program on macOS
-    assert len(body) == 1 + 2 + 1 + 3 + 1 + 1 + int(AGENT)
+    assert len(body) == 1 + 2 + 1 + 4 + 1 + 1 + int(AGENT)
 
 
 def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receiver):
@@ -167,9 +168,13 @@ def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receive
     assert rc == 0, out
     assert line(out, "Altoholic").startswith(f"{NO} Altoholic (optional) adds your worn gear and your bags")
     assert line(out, "Altoholic").endswith("Get it: https://www.curseforge.com/wow/addons/altoholic")
+    # Auctionator scans the prices: Forever Profiteer, its alternative, is no cross.
+    assert line(out, "Forever Profiteer") == f"{OK} Forever Profiteer: not needed, Auctionator scans your prices"
     shutil.rmtree(wow / "Interface" / "AddOns" / "Auctionator")
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0
+    # Neither price scanner: both are crosses.
+    assert line(out, "Forever Profiteer").startswith(f"{NO} Forever Profiteer (optional) adds")
     assert line(out, "Auctionator") == (f"{NO} Auctionator (optional) adds prices from your own auction house scans. "
                                         "Get it: https://www.curseforge.com/wow/addons/auctionator")
 

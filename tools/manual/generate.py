@@ -364,6 +364,8 @@ def addons_page() -> str:
               rows),
         "",
     ]
+    for g in st.get("groups") or []:
+        out += [text(g["note"]), ""]
     for a in st["addons"]:
         if not a.get("adds"):
             continue
@@ -678,8 +680,10 @@ def block_page() -> str:
 def block_addons() -> str:
     """Every addon, what it unlocks and its one step: the same list as /start,
     /help/ and the addons page (tests/test_addon_lists.py)."""
-    return "\n".join(f"- **[{a['name']}]({a['url']})** ({'required' if a['required'] else 'optional'}): "
-                     f"{text(a['what'])}. {text(a.get('step') or '')}".rstrip() for a in steps()["addons"])
+    st = steps()
+    lines = [f"- **[{a['name']}]({a['url']})** ({'required' if a['required'] else 'optional'}): "
+             f"{text(a['what'])}. {text(a.get('step') or '')}".rstrip() for a in st["addons"]]
+    return "\n".join(lines + ["", *(text(g["note"]) for g in st.get("groups") or [])]).rstrip()
 
 
 def block_clients() -> str:

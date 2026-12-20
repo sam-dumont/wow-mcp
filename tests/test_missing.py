@@ -62,7 +62,7 @@ def test_each_missing_source_one_line_with_its_fix():
         "play": "Missing: play sessions, zones, deaths and loot. Type /psrec on once in game, then /reload.",
         # One addon, one thing to do: Altoholic's three kinds are one line.
         "gear": "Missing: your gear and your bags and quests you did before installing. Add Altoholic.",
-        "prices": "Missing: auction prices. Scan the auction house with Auctionator, then log out.",
+        "prices": "Missing: auction prices. Scan the auction house with Auctionator or Forever Profiteer, then log out.",
     }
 
 
@@ -195,7 +195,7 @@ def test_the_start_page_gets_the_setup_and_each_gap_once():
     # The account page names whose gap it is, except the account's own.
     assert by["gear"]["line"] == f"Missing for {HERO}: your gear and your bags and quests you did before installing. Add Altoholic."
     assert by["quests"]["who"] == ALT
-    assert by["prices"]["line"] == "Missing: auction prices. Add Auctionator." and by["prices"]["who"] == ""
+    assert by["prices"]["line"] == "Missing: auction prices. Add Auctionator or Forever Profiteer." and by["prices"]["who"] == ""
 
 
 def test_the_start_page_splits_a_kind_by_fix():
@@ -219,7 +219,7 @@ def _ticks(arrived_rows: list[dict]) -> dict[str, bool]:
         stream = '{component="wow"}'
 
         def vl(self, query, *_a):
-            if "stats by (char, feed, source, kind, obs_box, obs_since)" in query:
+            if "stats by (char, feed, source, kind, house_from, obs_box, obs_since)" in query:
                 return arrived_rows
             if "stats by (feed)" in query:
                 return [{"feed": r["feed"], "n": r["n"]} for r in arrived_rows]
@@ -243,6 +243,15 @@ def test_foreverdb_ticks_on_its_own_records_only():
     assert _ticks([{**rank, "source": "foreverdb"}])["foreverdb"] is True
     for kind in ("obs", "quest_pos", "kill_speed", "quest_kill_pace"):
         assert _ticks([{"feed": "wow-foreverdb", "kind": kind, "n": "2"}])["foreverdb"] is True, kind
+
+
+def test_profiteer_ticks_on_its_own_scans_only():
+    """Auctionator, ForeverDB and Forever Profiteer all write wow-prices:
+    Profiteer ticks on the scans it made (house_from), never on the feed."""
+    scan = {"char": HERO, "feed": "wow-prices", "n": "40"}
+    assert _ticks([scan])["profiteer"] is False
+    assert _ticks([{**scan, "house_from": "foreverdb"}])["profiteer"] is False
+    assert _ticks([{**scan, "house_from": "profiteer"}])["profiteer"] is True
     # Altoholic's tick reads the same signals: its /played.
     played = {"char": HERO, "feed": "wow-character", "kind": "played", "source": "altoholic", "n": "1"}
     assert _ticks([played])["altoholic"] is True and _ticks([])["altoholic"] is False
@@ -255,7 +264,7 @@ def test_foreverdb_ticks_on_its_own_records_only():
 def ctx():
     gap = [("feed:=\"wow-setup\"", [{"_time": "2026-11-19T10:00:00Z", "addons": '{"polestar":"1","recorder":"1"}',
                                      "recorder_on": "true", "saved_chars": "1"}]),
-           ("stats by (char, feed, source, kind, obs_box, obs_since) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
+           ("stats by (char, feed, source, kind, house_from, obs_box, obs_since) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
                                                    for f in ("wow-level", "wow-recorder", "wow-dungeon")])]
     s = fakes.FakeStores(logs=gap + fakes.LOGS)
     reads._MISSING.clear()

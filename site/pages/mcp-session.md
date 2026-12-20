@@ -13,7 +13,7 @@ shows the tool call and the reply an assistant gets. Long lists stop after 3 ite
 
 [Connect your own assistant](../../docs/mcp.md).
 
-<!-- Written by site/scripts/mcp_session.py: rerun it, don't edit by hand. -->
+<!-- Written by site/scripts/mcp_session.py, re-recorded by every docs site build with the demo: don't edit by hand. -->
 
 ## Where does Nibbet stand?
 
