@@ -2527,5 +2527,11 @@ def main() -> int:
           + (f", with {', '.join(extras)}" if extras else "")
           + (f", {workers} builder process{'es' if workers != 1 else ''}" if workers else ", builds in this process"),
           flush=True)
+    if app.mcp is not None:
+        # The shared setup a first MCP call would pay (wowstats.warmup), in the
+        # background once the server listens: the builders warm their own.
+        from wowstats import warmup
+
+        warmup.start(env, lambda: prebuilt_apps(app, tenancy), "front" if workers else "single")
     srv.serve_forever()
     return 0
