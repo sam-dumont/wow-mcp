@@ -127,7 +127,8 @@ def test_prices_come_from_the_accounts_house(full):
         # The gold to set aside: its known parts and the sum, the bags priced at the house.
         g = out["gold"]
         known = {k: v for k, v in g["parts_copper"].items() if v is not None}
-        assert g["total_copper"] == sum(known.values()) and g["parts_copper"]["bags"] == 4 * PRICES[BACKPACK]
+        assert g["total_copper"] == sum(known.values()) and g["parts_copper"]["bags"] == out["bags"]["set_aside"][
+            "copper"]
         assert g["f"].endswith(f"= {g['total_copper']} copper") or "not in it" in g["f"]
         # The riding tiers apart, each due at its level, and what is due by each level sums to the total.
         tiers = {t["level"]: t["copper"] for t in g["riding"]["tiers"]}
@@ -200,7 +201,10 @@ def test_only_plain_bags_fill_the_four_slots(full):
         picked = [x["item_id"] for x in bags["four_by_size"]] + [bags["set_aside"]["item"]] + [
             x["item_id"] for x in bags["house_cheapest_by_size"]]
         assert BOTTOMLESS_REAGENT_BAG not in picked and "Bottomless Reagent Bag" not in picked
-        assert bags["set_aside"]["slots"] == 16
+        # Four 14-slot bags made on the main (47900) before four Traveler's Backpacks (16 slots, 360000 at the
+        # house): two more slots a bag at 39g 0s each; the backpacks are the upgrade, with their price.
+        assert bags["set_aside"]["slots"] == 14 and bags["upgrade"]["slots"] == 16
+        assert bags["upgrade"]["copper"] == 4 * PRICES[BACKPACK]
     soul = [x for x in full["Warlock"]["bags"]["craft_on_main"] if x.get("kind") == "soul"]
     assert soul and soul[0]["item"] == "Soul Pouch" and soul[0]["craft"]["learn"]["pattern"] == "Pattern: Soul Pouch"
     assert soul[0]["for"] == "Warlock: soul shards"
@@ -238,11 +242,36 @@ def test_bags_the_main_crafts_beside_the_house(full):
     assert mats[RUNECLOTH]["held"] == 60 and mats[RUNECLOTH]["buy"] == 40
     assert rc["copper"] == 40 * PRICES[RUNECLOTH] + 8 * PRICES[RUGGED_LEATHER] + 4 * 5_000 + PRICES[
         RUNECLOTH_BAG_PATTERN] < 4 * PRICES[RUNECLOTH_BAG]
-    # The gold to set aside takes the biggest size the main's gold covers, its cheaper way.
-    assert sizes[16]["pick"] == "buy" and full["Warlock"]["gold"]["parts_copper"]["bags"] == sizes[16]["copper"]
+    # The gold to set aside takes the 14-slot size, its cheaper way (made); the backpacks bought are the upgrade.
+    # Nothing made (no crafter) and 10g: four bought Runecloth Bags (117600) don't fit, the 12-slot ones do.
+    assert sizes[16]["pick"] == "buy" and full["Warlock"]["gold"]["parts_copper"]["bags"] == sizes[14]["copper"]
     assert prealt.bags_section(prealt.Main("x", gold_copper=100_000), {k: {"price_copper": c, "seen_day": DAY}
                                                                        for k, c in PRICES.items()})[
         "set_aside"]["slots"] == 12
+
+
+def test_bags_by_gold_per_slot_on_the_real_prices():
+    # The house of 2026-12-18 (four of each, the cheaper of bought and made on the main): four Traveler's
+    # Backpacks cost 88g 76s, more than half of a 159g 90s main, for 2 slots a bag over four Runecloth Bags at
+    # 1g 24s. Gold per added slot: 14 over 12 is free (the Runecloth Bags undercut the Mageweave ones), 16 over 14
+    # is (887600 - 12408) / 8 = 109399 copper, 1300 times the step before: the Runecloth Bags, the backpacks the
+    # upgrade with their price.
+    by_size = [{"slots": 20, "item": "Bottomless Bag", "copper": 23_200_000},
+               {"slots": 18, "item": "Mooncloth Bag", "copper": 1_922_348},
+               {"slots": 16, "item": "Traveler's Backpack", "copper": 887_600},
+               {"slots": 14, "item": "Runecloth Bag", "copper": 12_408},
+               {"slots": 12, "item": "Mageweave Bag", "copper": 18_000},
+               {"slots": 10, "item": "Murloc Skin Bag", "copper": 8_160},
+               {"slots": 8, "item": "Gnoll Hide Sack", "copper": 1_496},
+               {"slots": 6, "item": "Linen Bag", "copper": 800}]
+    pick, up = prealt.bag_pick([dict(x) for x in by_size], 1_599_000)
+    assert pick["item"] == "Runecloth Bag" and pick["per_slot"] == round(12_408 / 56)
+    # 875192 copper is 87g 51s 92c, said in gold beside the copper.
+    assert up == {"slots": 16, "item": "Traveler's Backpack", "copper": 887_600, "four": "88g 76s",
+                  "extra_copper": 875_192, "extra": "87g 51s", "copper_per_added_slot": 109_399, "fits_gold": True}
+    # A main that can't pay for four Runecloth Bags gets the biggest it can; no gold read: the same rule, no cap.
+    assert prealt.bag_pick([dict(x) for x in by_size], 10_000)[0]["item"] == "Murloc Skin Bag"
+    assert prealt.bag_pick([dict(x) for x in by_size], None)[0]["item"] == "Runecloth Bag"
 
 
 def test_class_mount_quests_teach_riding(full):
@@ -542,3 +571,158 @@ def test_mortal_strike_comes_at_40():
     arms_before = sum(p["tree"] == "Arms" for p in picks if p["level"] < ms["level"])
     assert ms["level"] == 40 and arms_before == 30
     assert classguide.check_path("WARRIOR", {"picks": picks}) == []
+
+
+def test_free_gear_is_levelling_gear_the_side_can_reach(full):
+    # Free = a quest reward the side takes or a 5-man dungeon drop it can enter. Never: a legendary (client quality
+    # 5: Thunderfury, Atiesh), an item that needs a reputation (the Bronze Dragonflight's signet, Brood of
+    # Nozdormu), a quest whose chain takes a raid (forever-db type Raid: Onyxia's head before Celebrating Good
+    # Times), a dungeon entered in the other side's capital (Ragefire Chasm, Orgrimmar).
+    def u(sources):
+        return {"sources": sources}
+
+    quest = {"kind": "quest", "quest_id": 7496, "name": "Celebrating Good Times", "zone": "Stormwind City"}
+    rfc = {"kind": "drop", "dungeon": True, "zone": "Ragefire Chasm", "boss": "Jergosh the Invoker"}
+    blue = {"quality": 3, "bind": "pickup"}
+    assert prealt._raid_gated(7496) and not prealt._raid_gated(1740)
+    assert prealt._free_source(u([quest]), blue, "Alliance") is None
+    assert prealt._free_source(u([{**quest, "quest_id": 1740, "name": "The Orb of Soran'ruk"}]), blue, "Alliance")
+    assert prealt._free_source(u([{**quest, "quest_id": 1740}]), {"quality": 5}, "Alliance") is None
+    assert prealt._free_source(u([{**quest, "quest_id": 1740}]), {"quality": 4, "rep": [910, 3]}, "Alliance") is None
+    assert prealt._free_source(u([rfc]), blue, "Alliance") is None
+    assert prealt._free_source(u([rfc]), blue, "Horde") == "Ragefire Chasm: Jergosh the Invoker"
+    assert prealt._free_source(u([{**rfc, "dungeon": False, "zone": "Molten Core"}]), blue, "Horde") is None
+    names = {x.split(": ", 1)[1].split(" (")[0] for out in full.values() for b in out["gear"]["by_bracket"]
+             for x in b["free"]}
+    assert not names & {"Thunderfury, Blessed Blade of the Windseeker", "Atiesh, Greatstaff of the Guardian",
+                        "Onyxia Tooth Pendant", "Signet Ring of the Bronze Dragonflight"}
+    assert not [x for out in full.values() for b in out["gear"]["by_bracket"] for x in b["free"] if "Ragefire" in x]
+
+
+def test_the_last_bracket_is_scored_with_the_levelling_weights(full):
+    # At 60 the gear advice takes the raid weights (armour 0, hit at its raid value) and a cloth caster robe with
+    # hit (Robes of Dark Summons) was the Enhancement Shaman's 50-60 chest; scored at 59 the chest is no cloth.
+    from wowstats.gear import refdata
+
+    ref = refdata.reference()
+    ids = {v: int(k) for k, v in (ref.data.get("names") or {}).items()}
+    chest = next(x for x in full["Shaman"]["gear"]["by_bracket"][5]["free"] if x.startswith("Chest: "))
+    assert ref.item(ids[chest[7:].split(" (")[0]])["subclass"] != 1, chest
+    assert full["Shaman"]["gear"]["weights"]["label"] == "Leveling weights"
+
+
+def test_a_route_never_plans_past_the_house_listings():
+    # The house lists 1566 Runecloth: the cheapest route by price needs more past that than Polestar's steps do,
+    # and a unit past the listed ones has no price, so the route is Polestar's, said why, the rest said short.
+    main = prealt.Main("x", held={"bags": [], "bank": [], "counts": {"bags": {}, "bank": {}}})
+    prices = {k: {"price_copper": c, "seen_day": DAY, **({"listed": 1566} if k == RUNECLOTH else {})}
+              for k, c in PRICES.items()}
+    r = prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, prices, None)
+    assert r["chosen_by"] == "guide" and "Runecloth past the house's listings, Polestar's" in r["why_guide"]
+    assert all("Polestar's guide step" in x for x in r["steps"])
+    rc = {m["item_id"]: m for m in r["mats"]}[RUNECLOTH]
+    assert rc["house_listed"] == 1566 and rc["beyond_listed"] == rc["need"] - 1566 == r["beyond_listed"]["Runecloth"]
+    # No depth in the scan: the cheapest by price, as before.
+    free = {k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}
+    assert prealt.profession_route(craftdata.line_of("Tailoring"), "Alliance", main, free, None)["chosen_by"] == "cost"
+
+
+def test_mining_goes_past_smelting_on_polestars_veins():
+    # Polestar's Mining guide smelts to 140, then names the veins and the skill each needs to 300: the route
+    # carries those stretches (no zones in the data, said), whole from 1 to 300.
+    main = prealt.Main("x", held={"bags": [], "bank": [], "counts": {"bags": {}, "bank": {}}})
+    prices = {k: {"price_copper": c, "seen_day": DAY} for k, c in PRICES.items()}
+    r = prealt.profession_route(craftdata.line_of("Mining"), "Alliance", main, prices, None)
+    assert r["complete"] and "why_incomplete" not in r and "not in the data" in r["gather_from"]
+    spans = [tuple(int(v) for v in x.split(" ", 1)[0].split("-")) for x in r["steps"]]
+    assert spans[0][0] == 1 and spans[-1][1] == 300
+    assert all(a[1] == b[0] for a, b in zip(spans, spans[1:], strict=False))
+    assert r["steps"][-1].startswith("275-300 Mine Dark Iron, Truesilver, Small Thorium and Rich Thorium")
+
+
+def test_warlock_quests_in_the_barrens_are_both_sides():
+    # Doan Karhan's Orb of Soran'ruk and Menara Voidrender's robe and orbs: forever-db opens them to both sides
+    # (quest-places side 0, race mask 211 with the Human and the Gnome), so the Alliance takes them, said.
+    q = prealt.class_quests("WARLOCK", "Alliance")
+    barrens = [x for x in q["this_side"] if "(The Barrens)" in x]
+    assert barrens and all("; both sides; quest" in x for x in barrens)
+    assert any(x.startswith("The Orb of Soran'ruk") for x in barrens)
+    assert not any("both sides" in x for x in q["other_side_only"])
+
+
+def test_weapons_follow_the_specs_style(full):
+    # The style comes from the plan's own build and the class's data: Mortal Strike and Two-Handed Weapon
+    # Specialization or a Windfury spec with no Dual Wield (the client's Shaman proficiency has none) hold a
+    # two-hander only; Dual Wield Specialization two weapons; casters a two-hander against main hand + held item.
+    from wowstats.gear import refdata
+
+    assert prealt.weapon_style("WARRIOR")["style"] == "2h" and prealt.weapon_style("SHAMAN")["style"] == "2h"
+    assert prealt.weapon_style("ROGUE")["style"] == "dw" and prealt.weapon_style("WARLOCK")["style"] == "any"
+    assert not (refdata.reference().gear["PROFICIENCY"]["SHAMAN"]).get("dualWield")
+    ref = refdata.reference()
+    ids = {v: int(k) for k, v in (ref.data.get("names") or {}).items()}
+    for cls, out in full.items():
+        style = out["gear"]["hands"]["style"]
+        for b in out["gear"]["by_bracket"]:
+            slots = {x.split(": ", 1)[0]: x.split(": ", 1)[1].split(" (")[0] for x in b["free"]}
+            offs = [ids[slots["Off hand"]]] if "Off hand" in slots else []
+            offs += [r["item_id"] for r in b["buy"] if r["slot"] == "Off hand"]
+            if style == "2h":
+                assert not offs, (cls, b["levels"], slots)
+            for i in offs:
+                assert prealt.off_hand_fits(ref.item(i), style), (cls, b["levels"], i)
+    assert prealt.off_hand_fits({"inv": 14}, "shield") and not prealt.off_hand_fits({"inv": 14}, "any")
+    assert prealt.off_hand_fits({"inv": 13}, "dw") and not prealt.off_hand_fits({"inv": 13}, "2h")
+    free = {prealt.TWO_HAND: ("Main hand: Big (x) 10", 10, "Big", False),
+            "Main hand": ("Main hand: Small (x) 6", 6, "Small", False), "Off hand": ("Off hand: S (x) 7", 7, "S", False)}
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "2h") == "two-hander only: Big" and set(got) == {"Main hand"}
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "any").startswith("main hand + held item 13 >") and got["Off hand"][2] == "S"
+    got = dict(free)
+    assert prealt._weapon_set(got, {}, "dw") is None and prealt.TWO_HAND not in got and "Off hand" in got
+
+
+def test_gear_a_fresh_alt_cant_get_by_levelling_isnt_free():
+    # A turn-in of items nobody drops (a full Darkmoon deck, Cenarion badges), a summoned foe's quest (The
+    # Darkreaver Menace) and a summoned boss's drop (Lord Valthalak: a quest carries the amulet to him).
+    assert prealt._brings(7929) and prealt._brings(8573) and prealt._brings(8258)
+    assert not prealt._brings(92880) and not prealt._brings(4974)  # Rend: no summon item
+    assert 16042 in prealt._summoned() and 10429 not in prealt._summoned()
+    drop = {"kind": "drop", "dungeon": True, "zone": "Blackrock Spire", "boss": "Lord Valthalak", "npc_id": 16042}
+    assert prealt._free_source({"sources": [drop]}, {"quality": 3}, "Alliance") is None
+    assert prealt._free_source({"sources": [{**drop, "npc_id": 10429}]}, {"quality": 3}, "Alliance")
+    # A dungeon over the bracket: Blackrock Spire isn't a 1-9 drop.
+    assert prealt._free_source({"sources": [{**drop, "npc_id": 10429, "levels": [55, 60]}]}, {"quality": 3},
+                               "Alliance", top=9) is None
+
+
+def test_a_free_source_is_a_place_the_bracket_reaches(full):
+    # A quest set inside a dungeon that opens over the bracket (Abandoned Hope: Blackrock Depths, 52) isn't a
+    # 40-49 reward; a drop names its boss even when no database names the creature (Polestar's recorded kills).
+    quest = {"kind": "quest", "quest_id": 4134, "name": "Abandoned Hope", "zone": "Blackrock Depths"}
+    assert prealt._free_source({"sources": [quest]}, {"quality": 2}, "Alliance", top=49) is None
+    assert prealt._free_source({"sources": [quest]}, {"quality": 2}, "Alliance", top=60)
+    rows = [x for out in full.values() for b in out["gear"]["by_bracket"] for x in b["free"]]
+    assert not [x for x in rows if ": drop)" in x], rows
+
+
+def test_the_start_zone_follows_the_race(full):
+    # No race asked: the fastest Polestar route's race, said; its 1-9 quests come from its own start guides only
+    # (a Gnome Warlock: Dun Morogh, no Zephras Isle, Teldrassil or Elwynn), and other races' start quests never.
+    for out in full.values():  # every class, no race asked: the fastest route's race, its hours said
+        lv, rows = out["race"]["levelling_as"], out["race"]["by_race"]
+        assert lv["race"] == min(rows, key=lambda r: r["route_h_1_60"])["race"], lv
+        assert lv["why"].startswith("not asked: the fastest Polestar route") and out["gear"]["levels_1_9_as"]
+    lv = full["Warlock"]["race"]["levelling_as"]
+    off, start = prealt.race_quests("Alliance", prealt.race_field(lv["race"], "Alliance"))
+    assert 92880 in off and 92880 not in start  # Return to Valanaar: Zephras Isle, the Skyborne's
+    first = full["Warlock"]["gear"]["by_bracket"][0]["free"]
+    assert first and not [x for x in first if any(z in x for z in ("Zephras Isle", "Teldrassil", "Elwynn"))]
+    assert prealt.race_field("High Order Skyborne", "Alliance") == "Skyborne"
+
+
+def test_the_alts_own_bound_craft_takes_its_slot(full):
+    # The Warlock keeps Tailoring for Robe of the Void (binds on pickup, Warlock only): its 50-60 chest.
+    chest = next(x for x in full["Warlock"]["gear"]["by_bracket"][5]["free"] if x.startswith("Chest: "))
+    assert chest.startswith("Chest: Robe of the Void (made: Tailoring 295, binds on pickup)")

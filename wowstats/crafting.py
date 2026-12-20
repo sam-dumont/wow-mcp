@@ -40,6 +40,7 @@ from wowstats.stores import parse_t
 
 EASY, SOME, HARD = 0, 1, 2  # wowstats.gear EFFORT indexes
 BANK_OLD_DAYS = 3
+GATHERING = (182, 186, 393)  # Herbalism, Mining, Skinning (craftdata.NAMES): skill from the nodes, not crafts
 
 
 
@@ -745,6 +746,14 @@ def route(line: int, rank: int, target: int, who: craftdata.Who, led: Ledger | N
                                  "also": [{**x, "name": craftdata.name(x["item"])} for x in extra],
                                  "note": st.get("note")})
             s = stop
+        # A gathering profession's stretch with no craft ("Mine Tin, Silver and Iron until 155"): the skill comes
+        # from the nodes the step names, nothing to buy. Without it Mining stopped where smelting does (140).
+        if line in GATHERING and not any(x["t"] == "craft" for x in goals):
+            for x in (x for x in goals if x["t"] == "skill" and (x.get("level") or 0) > s and s < target):
+                stop = min(x["level"], target)
+                out.setdefault("gather", []).append({"step": st["n"], "title": st.get("title"), "from": s,
+                                                     "to": stop, "note": st.get("note")})
+                s = stop
     # A recipe is learnt when the route crafts it (a main craft or a bolt in
     # between), once, and only when the character doesn't know it yet.
     used = {x["spell"] for x in out["steps"]} | {a["spell"] for x in out["steps"] for a in x["also"]}
@@ -1206,7 +1215,8 @@ def cheapest_route(line: int, rank: int, target: int, who: craftdata.Who, led: L
     the trainer ranks and the fallback: without prices, a recipe list or a priced recipe for every point, the
     answer is Polestar's route."""
     led = led or Ledger(who)
-    base = route(line, rank, target, who, Ledger(who))
+    base_led = Ledger(who)
+    base = route(line, rank, target, who, base_led)
     if target <= rank or not who.prices or who.known.get(line) is None:
         return {**route(line, rank, target, who, led), "chosen_by": "guide"}
     cands = _candidates(line, rank, who)
@@ -1266,9 +1276,35 @@ def cheapest_route(line: int, rank: int, target: int, who: craftdata.Who, led: L
             out["cash_fit"] = dropped
         else:
             out["cash_short_copper"] = out["cash_peak_copper"] - who.money
+    # The house's depth: what a route buys beyond the units the newest scan listed has no price (5c for the one
+    # stack listed is not the price of a thousand). Polestar's route stays unless the cheapest needs no more of
+    # that: Wizardweave Robes for 255-292 took 3490 Runecloth against 1566 listed, Polestar's steps 3220.
+    trial = Ledger(who)
+    _build(assign, line, rank, target, who, trial, base)
+    mine, theirs = _beyond(trial), _beyond(base_led)
+    if mine["copper"] > theirs["copper"]:
+        guide_rt = route(line, rank, target, who, led)
+        return {**guide_rt, "chosen_by": "guide", "why_guide": (
+            f"the cheapest by price needs {_short_text(mine)} past the house's listings, Polestar's "
+            f"{_short_text(theirs) or 'none'}"),
+            "beyond_listed": theirs["units"], "cheapest_beyond_listed": mine["units"]}
     final = _build(assign, line, rank, target, who, led, base)
     _payoffs(final, cands, assign, rank, target, who, banned)
-    return {**final, **{k: out[k] for k in ("cash_fit", "cash_short_copper") if k in out}}
+    return {**final, **({"beyond_listed": mine["units"]} if mine["units"] else {}),
+            **({"guide_beyond_listed": theirs["units"]} if theirs["units"] else {}),
+            **{k: out[k] for k in ("cash_fit", "cash_short_copper") if k in out}}
+
+
+def _beyond(led: Ledger) -> dict:
+    """What a route's ledger buys past the house's listed units: {units: {name: n}, copper: their worth at the
+    listed price}."""
+    rows = [r for r in led.rows() if r.get("beyond_listed")]
+    return {"units": {r["name"]: r["beyond_listed"] for r in rows},
+            "copper": sum(r["beyond_listed"] * (r.get("unit_copper") or 0) for r in rows)}
+
+
+def _short_text(b: dict) -> str:
+    return ", ".join(f"{n} {name}" for name, n in b["units"].items())
 
 
 def _crafts_of(assign: list[_Cand], rank: int, spell: int) -> int:
