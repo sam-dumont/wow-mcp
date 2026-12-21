@@ -9,8 +9,8 @@
   "url": "https://foreverdb.net",
   "credit": "Weights: ForeverDB.net",
   "build": "1.60.1.71542",
-  "fetched": "2026-12-19",
-  "data_version": "2026-12-19.23d39d78",
+  "fetched": "2026-12-21",
+  "data_version": "2026-12-21.399f7420",
   "urls": [
    "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=476b359d36",
    "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=fb19e62596"

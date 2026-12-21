@@ -9,10 +9,10 @@
   "name": "ForeverDB.net",
   "url": "https://foreverdb.net",
   "build": "1.60.1.71542",
-  "data_version": "2026-12-19.23d39d78",
-  "addon_version": "0.91.3",
+  "data_version": "2026-12-21.399f7420",
+  "addon_version": "0.92.6",
   "manifest": "https://foreverdb.net/downloads/addon-manifest.json",
-  "fingerprint": "4b9f3f15f307970d",
+  "fingerprint": "c12d0f3468fcd357",
   "files": {
    "Data/GearSources.lua": {
     "url": "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=fb19e62596",
@@ -20,9 +20,9 @@
     "bytes": 589896
    },
    "Data/Loot.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Loot.lua?v=f8ba3bebc0",
-    "sha256": "f8ba3bebc0cc6e51455fc9d1fa37edf3a6401b7dfddd62057c7d0c6594911bf0",
-    "bytes": 179185
+    "url": "https://foreverdb.net/downloads/addon-data/Loot.lua?v=7fe5a3cab2",
+    "sha256": "7fe5a3cab2901ae0171ee24a3cdff66d510ac875940a08adbbe30613cfae5c73",
+    "bytes": 179180
    },
    "Data/GearFinder.lua": {
     "url": "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=476b359d36",
@@ -35,8 +35,8 @@
     "bytes": 531006
    },
    "Data/Meta.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=a35f0b7660",
-    "sha256": "a35f0b7660d5fa6c9c07f53d74feeeea13179f1fb601bf099645958111dd9364",
+    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=93320919a6",
+    "sha256": "93320919a6904b35c672500b7e72c8a0fa94b74b3ca658e954bb3bfa91c4f3ef",
     "bytes": 284
    }
   },
