@@ -4,6 +4,7 @@ import os
 import socket
 import socketserver
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -19,6 +20,20 @@ os.environ["NO_REAL_WOW"] = "1"
 # No build worker processes (wowstats.workers) unless a test asks: a spawned
 # worker doesn't see a test's monkeypatches. tests/test_workers.py runs them.
 os.environ.setdefault("WOW_BUILD_WORKERS", "0")
+# One temp folder per xdist worker, for this process and every one it starts.
+# The download caches under it (<tmp>/wow-stats-model3d: the KB's game
+# tables, item and talent catalogs) were one folder for every worker: an
+# answer built while the game tables weren't there records their file as an
+# input (upstream.note_table), and another worker's download landing between
+# two checks made the next check "changed" instead of "market"
+# (test_prebuilt's market clock on CI, 21 Dec 2026; test_rebuilding, 17 Dec).
+# Beside each other under the machine's temp folder, not one inside the
+# other (a worker inherits the controller's TMPDIR): a builder's UNIX socket
+# path stays short.
+os.environ.setdefault("WOW_TESTS_TMP_ROOT", tempfile.gettempdir())
+_TMP = Path(os.environ["WOW_TESTS_TMP_ROOT"]) / f"w-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+_TMP.mkdir(mode=0o700, exist_ok=True)
+os.environ["TMPDIR"] = tempfile.tempdir = str(_TMP)
 
 # A server's shutdown() waits for serve_forever's next look at its flag,
 # every 0.5 s by default: up to half a second for each of the HTTP servers

@@ -198,3 +198,71 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             prebuilt.LAZY_WAIT_S = waits
             gate.set()
             b.close()
+
+
+def test_a_slow_first_open_shows_each_panel_loading_then_its_content(monkeypatch):
+    """Owner, 2026-12-21: a first open left Session on a bare "Reading…"
+    line for 20 s and Timeline blank for 14 s, and a blank page looks
+    broken. Answers held by the server: every tab shows a Loading box
+    within two seconds (or its content), each box goes once its answer is
+    in, and nothing logs an error."""
+    import os
+
+    from wowstats import ui
+
+    with demo_app() as (app, url), sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as e:  # noqa: BLE001 - browsers not installed
+            pytest.skip(f"no chromium: {e}")
+        gate = threading.Event()
+
+        def held(fn):
+            return lambda *a, **k: gate.wait(60) and fn(*a, **k)
+
+        for m in ("overview", "timeline", "news", "plan"):
+            setattr(app, m, held(getattr(app, m)))
+        monkeypatch.setattr(ui.served, "answer", held(ui.served.answer))
+        shots = os.environ.get("WOW_SHOTS") or os.environ.get("WOW_LOADING_SHOTS")
+        if shots:
+            Path(shots).mkdir(parents=True, exist_ok=True)
+        try:
+            pg = b.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(url + "&tab=session")
+            # Within two seconds a Loading box, then the session's own, saying what it works out.
+            pg.locator("#session .panelwait >> visible=true").first.wait_for(timeout=2000)
+            box = pg.locator("#sessionmoves .panelwait")
+            box.wait_for(state="visible", timeout=30000)
+            assert "Loading" in box.inner_text() and "session suggestions" in box.inner_text()
+            if shots:
+                pg.screenshot(path=str(Path(shots) / "session-loading.png"))
+            # Every tab, the answers still held: its box or its content, never blank.
+            for tab in ("Overview", "Character", "Leveling", "Timeline", "Journal"):
+                pg.get_by_role("tab", name=tab, exact=True).click()
+                panel = pg.locator(":is(#home, #main, #leveling, #session, #timeline, #journal):not([hidden])")
+                pg.wait_for_function(
+                    """() => {
+                      const t = document.querySelector(':is(#home, #main, #leveling, #session, #timeline, #journal):not([hidden])');
+                      const box = [...t.querySelectorAll('.panelwait')].some((b) => getComputedStyle(b).visibility === 'visible' && b.offsetParent);
+                      return box || t.innerText.replace(/\\s+/g, ' ').trim().length > 40;
+                    }""", timeout=2000)
+                assert panel.is_visible(), tab
+                if tab == "Timeline":
+                    assert "your timeline" in pg.locator("#timeline .panelwait").inner_text()
+            gate.set()
+            pg.get_by_role("tab", name="Session", exact=True).click()
+            pg.locator("#sessionmoves").get_by_role("heading", name="Session suggestions").wait_for(timeout=60000)
+            pg.get_by_role("tab", name="Timeline", exact=True).click()
+            pg.locator("#timeline").get_by_role("group", name="Show").wait_for(timeout=60000)
+            pg.get_by_role("tab", name="Session", exact=True).click()
+            assert pg.locator(".panelwait:visible").count() == 0
+            assert pg.locator("#rebuilding").count() == 0 and pg.locator(".err").count() == 0
+            assert errors == [], errors
+            if shots:
+                pg.screenshot(path=str(Path(shots) / "session-loaded.png"))
+        finally:
+            gate.set()
+            b.close()
