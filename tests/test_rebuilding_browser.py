@@ -149,6 +149,14 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             pg.clock.install()
             chars = []
             pg.on("response", lambda r: chars.append(r.status) if urlsplit(r.url).path == "/api/char" else None)
+            # No error on a first open (owner, 2026-12-21): the browser logs
+            # an error status of a fetch, a failed panel says "Couldn't".
+            api = []
+            pg.on("response", lambda r: api.append((urlsplit(r.url).path, r.status))
+                  if urlsplit(r.url).path.startswith("/api/") else None)
+            errors = []
+            pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.goto(url)
             box = pg.locator("#rebuilding")
             box.wait_for(timeout=30000)
@@ -157,13 +165,15 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             assert pg.locator(".tabs").is_visible()  # the header and the tabs stay
             pg.evaluate("window.notReloaded = true")
             assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-            shots = os.environ.get("WOW_SHOTS")
+            shots = os.environ.get("WOW_SHOTS") or os.environ.get("WOW_LOADING_SHOTS")
             if shots:
                 Path(shots).mkdir(parents=True, exist_ok=True)
                 pg.screenshot(path=str(Path(shots) / "lazy-loading.png"))
             gate.set()
             pg.locator("#home .progression h1").wait_for(timeout=60000)
             assert pg.locator("#rebuilding").count() == 0
+            assert 202 in chars and not [a for a in api if a[1] >= 400], api
+            assert errors == [] and pg.locator(".err").count() == 0, errors
             if shots:
                 pg.screenshot(path=str(Path(shots) / "lazy-loaded.png"))
 
@@ -178,10 +188,11 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
                 pg.wait_for_timeout(200)
             # The fresh character answer can be followed by the overview's, also stale after the upload: when it
             # takes longer than LAZY_WAIT_S the box shows a moment, then the page comes back (CI, 16 Dec 2026:
-            # /api/overview 503 right after /api/char 200, the dungeons taking 1.6 s against the 1 s wait).
+            # /api/overview "working" right after /api/char 200, the dungeons taking 1.6 s against the 1 s wait).
             pg.locator("#home .progression h1").wait_for(timeout=60000)
             assert pg.locator(".tabs").is_visible()
             assert pg.evaluate("window.notReloaded === true")
+            assert not [a for a in api if a[1] >= 400] and errors == [], (api, errors)
         finally:
             prebuilt.LAZY_WAIT_S = waits
             gate.set()

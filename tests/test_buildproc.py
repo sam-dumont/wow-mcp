@@ -12,7 +12,6 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -214,18 +213,17 @@ def test_the_server_serves_while_its_builder_builds():
         assert "first build:" in log_text and "builder 0 of 1 running" in log_text
         assert Path(tmp, "wow-run").is_dir() and not any(ro.iterdir())
         # The full view's answer is worked out by the builder on its first
-        # request (prebuilt.Prebuilt.lazy): the page's loading state (503,
-        # Retry-After) while it takes longer than the request waits, then it.
+        # request (prebuilt.Prebuilt.lazy): the request waits for it and gets
+        # it (200); past the wait, 202 "working" and the page asks again.
         end = time.monotonic() + 120
         while True:
-            try:
-                with urllib.request.urlopen(f"{url}/api/char?name={degraded.CHAR}", timeout=30) as r:
-                    assert r.status == 200 and isinstance(json.load(r), dict)
+            with urllib.request.urlopen(f"{url}/api/char?name={degraded.CHAR}", timeout=90) as r:
+                body = json.load(r)
+                if r.status == 200:
+                    assert isinstance(body, dict) and not body.get("rebuilding"), body
                     break
-            except urllib.error.HTTPError as e:
-                body = json.load(e)
-                assert e.code == 503 and body.get("why") == "working" and time.monotonic() < end, body
-                time.sleep(float(e.headers.get("Retry-After") or 2))
+                assert r.status == 202 and body.get("why") == "working" and time.monotonic() < end, body
+                time.sleep(float(r.headers.get("Retry-After") or 2))
         health = json.load(urllib.request.urlopen(url + "/healthz", timeout=5))
         assert health.get("answers") == "ready"
     finally:

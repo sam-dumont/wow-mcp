@@ -2248,8 +2248,11 @@ def make_handler(root: App, tenancy=None):
                 return self.json(500, {"error": str(e)})
             except prebuilt.Rebuilding as r:
                 # Neither an error nor "no data": the page shows its
-                # placeholder and asks again after Retry-After.
-                return self.send(503, json.dumps(r.body, separators=(",", ":")).encode(), "application/json",
+                # placeholder and asks again after Retry-After. An answer
+                # worked out on this first request that outlasts the wait
+                # (prebuilt.LAZY_WAIT_S) is 202: accepted, under way.
+                status = 202 if r.body.get("why") == "working" else 503
+                return self.send(status, json.dumps(r.body, separators=(",", ":")).encode(), "application/json",
                                  headers={"Retry-After": str(r.retry)})
             except SourceError as e:
                 return self.json(502, {"error": public_error(e, path)})

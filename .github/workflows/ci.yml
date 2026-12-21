@@ -247,6 +247,9 @@ jobs:
           # A "start <test>" line, flushed, before each test's fixtures
           # (tests/conftest.py): a step that runs out names its last test.
           WOW_TEST_START_LINES: "1"
+          # The page's first open while its answers are worked out, kept as
+          # this part's artifact (tests/test_rebuilding_browser.py).
+          WOW_LOADING_SHOTS: ${{ runner.temp }}/shots
         # A cold dashboard builds its DuckDB copy while the browser loads:
         # one dashboard at a time on a runner, so no -n. FILES: this part's
         # browser files on a scoped run; a full run splits them with --shard.
@@ -264,6 +267,13 @@ jobs:
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
           uv run --frozen pytest -v -rs -m browser --timeout 480 --durations=0 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: loading-shots-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The required check: the parts' result, the browser parts' and logsql's,
   # then what needs the whole tree once. It runs when a part failed too (a

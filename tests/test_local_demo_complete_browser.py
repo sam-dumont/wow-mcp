@@ -172,9 +172,9 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     page.on("request", lambda r: pending.__setitem__(r, time.monotonic()))
     page.on("requestfinished", lambda r: pending.pop(r, None))
     page.on("requestfailed", lambda r: pending.pop(r, None))
-    # A lazy answer the page waits on comes back 503 (rebuilding) until it is built: the page asks again.
+    # A lazy answer past the wait comes back 202 (working), a rebuild 503, until it is in: the page asks again.
     waits: dict[str, int] = {}
-    page.on("response", lambda r: waits.__setitem__(r.url, waits.get(r.url, 0) + 1) if r.status == 503 else None)
+    page.on("response", lambda r: waits.__setitem__(r.url, waits.get(r.url, 0) + 1) if r.status in (202, 503) else None)
     start = log.stat().st_size
     try:
         visit_dashboard(page, base, log, pending, waits, errors, console)
@@ -222,14 +222,14 @@ def visit_dashboard(page, base, log, pending, waits, errors, console) -> None:
 def still_busy(page, where: str, pending: dict, waits: dict[str, int], errors: list[str], console: list[str],
                log: Path) -> str:
     """What a page still busy waits for: the requests still open (oldest
-    first, with their age), the answers still coming back 503 (with how
+    first, with their age), the answers still coming back 202 or 503 (with how
     often), the page's own state, its errors and the server's log tail."""
     now = time.monotonic()
     open_ = sorted(((now - t, r.method, r.url) for r, t in pending.items()), reverse=True)
     state = page.evaluate("() => ({busy: document.documentElement.hasAttribute('data-busy'),"
                           " fonts: document.fonts.status, rebuilding: document.body.classList.contains('rebuilding')})")
     return (f"still busy after {where}: open requests {[f'{a:.0f} s {m} {u}' for a, m, u in open_]},"
-            f" 503 answers {waits}, page state {state}, page errors {errors}, console {console}\n"
+            f" waiting answers {waits}, page state {state}, page errors {errors}, console {console}\n"
             + served(log)[-4000:])
 
 
