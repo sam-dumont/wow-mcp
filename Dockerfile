@@ -17,7 +17,7 @@ ARG REVISION=unknown
 
 # The bases, pinned by tag and digest on literal FROM lines so Dependabot can
 # read and bump them (it doesn't follow ARGs).
-FROM ghcr.io/astral-sh/uv:0.13@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.14@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 # The main image on Docker Hardened Images' Python since 0.7 (Debian 13,
 # Apache 2.0): glibc, which DuckDB needs (wowstats/analysis/duck.py: its
 # wheels are manylinux only, none for Alpine's musl since 1.3), and no shell
