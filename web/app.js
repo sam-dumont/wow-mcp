@@ -325,9 +325,39 @@ function httpError(r, body) {
 function working(r, body) {
   return r.status === 202 && !!body?.rebuilding;
 }
-async function getJSON(url, { current, waiting } = {}) {
+// A panel whose answer is not in after a second shows the Loading box in its
+// place and says what is being worked out (owner, 2026-12-21: first opens
+// left panels blank for 14 to 20 s, and a blank page looks broken). The box
+// goes in at once, hidden for its first second by its CSS (.panelwait), so a
+// quick answer never flashes it; the answer's own drawing replaces it.
+// It takes the place of a "Reading…" line (.loading) or of an empty host;
+// a host that already shows something keeps it (a quiet refresh), unless
+// `top` puts the box above it (the character's first read, which every
+// panel waits on). done() puts back what the box replaced if nothing drew
+// over it. The public and static pages read local files: no box there.
+let panelWaitGone = 0;
+function panelWait(host, what, { top = false } = {}) {
+  if (!host || PUBLIC || STATIC) return () => {};
+  const holder = host.querySelector('.loading, .panelwait');
+  if (!holder && host.firstElementChild && !top) return () => {};
+  const box = h('div', { class: 'plate banner rebuildbox panelwait', role: 'status', 'aria-live': 'polite' },
+    h('h2', { text: 'Loading' }), h('p', { text: `Working out ${what}. The first open of the day takes up to a minute.` }));
+  // The panel's next wait, right after one that showed: no second of blank between them.
+  if (performance.now() - panelWaitGone < 300) box.classList.add('now');
+  const since = performance.now();
+  if (holder) holder.replaceWith(box);
+  else if (host.firstElementChild) host.prepend(box);
+  else fill(host, box);
+  return () => {
+    if (!box.isConnected) return;
+    if (box.classList.contains('now') || performance.now() - since >= 1000) panelWaitGone = performance.now();
+    if (holder && !holder.classList.contains('panelwait')) box.replaceWith(holder); else box.remove();
+  };
+}
+async function getJSON(url, { current, waiting, panel, what, top } = {}) {
   if (SEALED) return JSON.parse(new TextDecoder().decode(await fetchSealed(url)));
   const release = hold();
+  const done = panel ? panelWait(panel, what, { top }) : null;
   let boxed = false;
   try {
     let delay = 0;
@@ -353,6 +383,7 @@ async function getJSON(url, { current, waiting } = {}) {
     }
   } finally {
     if (boxed) loadingDone();
+    if (done) done();
     release();
   }
 }
@@ -2846,7 +2877,7 @@ async function loadAdvice(name) {
   const pvp = unsavedPvp.has(name) ? (unsavedPvp.get(name) ? '1' : '0') : '';
   try {
     const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }), {
-      current, waiting: line => {
+      panel: $('#advice'), what: 'your gear upgrades', current, waiting: line => {
         const box = $('#advice');
         if (!box) return;
         const picks = box.querySelector('.specpicks');
@@ -3426,14 +3457,14 @@ function renderDungeons(d) {
   $('#dungeons').classList.remove('wide');
   if (!runs.length) {
     if (!PUBLIC) {
-      fill(body, h('p', { class: 'sub', text: 'Reading what each dungeon holds for you…' }));
+      fill(body, h('p', { class: 'sub loading', text: 'Reading what each dungeon holds for you…' }));
       return;
     }
     emptyNote(body, 'No dungeon runs yet.', 'Polestar records each instance run (time and XP); the first one shows up here once the shipper sends it.');
     return;
   }
   fill(body,
-    PUBLIC ? null : h('p', { class: 'sub', text: 'Reading what each dungeon holds for you…' }),
+    PUBLIC ? null : h('p', { class: 'sub loading', text: 'Reading what each dungeon holds for you…' }),
     h('ul', { class: 'list' }, runs.slice(0, 20).map((r) => h('li', {},
       h('div', {}, r.name, r.level ? h('span', { class: 'tag', text: `level ${r.level}` }) : null),
       h('div', { class: 'r sub', text: day(r.t) })))));
@@ -3446,7 +3477,7 @@ async function loadDungeons(name) {
   const current = latestRequest('dungeons');
   if (state.dungeons && state.dungeons.char === name && Date.now() - state.dungeonsAt < DUNGEONS_EVERY_MS) return;
   let d = null;
-  try { d = await getJSON(api('dungeons', { name })); } catch (e) { d = null; }
+  try { d = await getJSON(api('dungeons', { name }), { panel: $('#dungeons .body'), what: 'what each dungeon holds for you' }); } catch (e) { d = null; }
   if (!current() || !d || !d.available) return;  // the runs stay
   state.dungeons = d;
   state.dungeonsAt = Date.now();
@@ -4234,7 +4265,7 @@ async function loadPeople(name) {
   const el = $('#people-runs');
   if (!el) return;
   try {
-    const p = await getJSON(api('people', { name }));
+    const p = await getJSON(api('people', { name }), { panel: $('#people-runs'), what: 'your dungeon groups' });
     if (!current()) return;
     const runs = p.runs || [];
     // Folded like the rest of the block: the groups of each dungeon run.
@@ -4603,7 +4634,7 @@ function renderJournal(j, err) {
 async function loadJournal(quiet) {
   const current = latestRequest('journal');
   try {
-    const j = await getJSON(api('journal', { name: state.char }));
+    const j = await getJSON(api('journal', { name: state.char }), quiet ? {} : { panel: $('#journal-list'), what: 'your journal' });
     if (!current()) return;
     state.journal = j;
     renderJournal(j, null);
@@ -4617,6 +4648,11 @@ const TABS = Object.fromEntries([...document.querySelectorAll('.tabs [role="tab"
   .map(el => [el.id.slice(4), '#' + el.getAttribute('aria-controls')]));
 const HOME = 'home';
 const categoryMemory = new Map();
+// The panel on screen: the open tab's open category, or the tab itself.
+function shownPanel() {
+  const tab = $(TABS[state.tab] || TABS[HOME]);
+  return tab && (tab.querySelector(':scope > [role="tabpanel"]:not([hidden])') || tab);
+}
 
 function setTab(tab, { category, first = false, replace = false, section = '' } = {}) {
   if (!Object.hasOwn(TABS, tab)) tab = HOME;
@@ -4744,7 +4780,7 @@ async function loadOverview(quiet) {
   const current = latestRequest('overview');
   const name = state.char;
   try {
-    const ov = await getJSON(api('overview', { name }));
+    const ov = await getJSON(api('overview', { name }), quiet ? {} : { panel: $('#ovtop'), what: 'your overview' });
     if (!current()) return;
     state.overview = ov;
     renderOverview(ov);
@@ -5415,8 +5451,13 @@ function renderOverview(ov, err) {
 async function loadSession(name, overview) {
   const current = latestRequest('session');
   const host = $('#sessionmoves');
-  if (!host.firstChild) fill(host, h('p', { class: 'loading', text: 'Reading session suggestions…' }));
-  const [analysis] = await Promise.all([getAnalysis(name), overview]);
+  const done = panelWait(host, 'your session suggestions');
+  let analysis;
+  try {
+    [analysis] = await Promise.all([getAnalysis(name), overview]);
+  } finally {
+    done();
+  }
   if (!current() || name !== state.char) return;
   const ov = state.overview;
   if (!ov) {
@@ -5516,7 +5557,7 @@ const TL_NAMES = { level: 'Levels', session: 'Sessions', dungeon: 'Dungeons', de
 async function loadTimeline() {
   const current = latestRequest('timeline');
   try {
-    const t = await getJSON(api('timeline', { name: state.char }));
+    const t = await getJSON(api('timeline', { name: state.char }), { panel: $('#timeline'), what: 'your timeline' });
     if (!current()) return;
     state.timeline = t;
     renderTimeline(t, null);
@@ -6235,7 +6276,7 @@ function drawCategory(quiet) {
 async function loadMarket() {
   const current = latestRequest('market');
   try {
-    const m = await getJSON(api('market'));
+    const m = await getJSON(api('market'), { panel: $('#market'), what: 'the ruleset status and the WoW Token' });
     if (current()) renderMarket(m, null);
   } catch (e) {
     if (current()) renderMarket(null, e.message);
@@ -6264,7 +6305,7 @@ function selectChar(name) {
 async function loadChar(name, quiet) {
   const current = latestRequest('char');
   try {
-    const d = await getJSON(api('char', { name }));
+    const d = await getJSON(api('char', { name }), quiet ? {} : { panel: shownPanel(), top: true, what: `the page for ${name.split('-')[0]}` });
     if (!current()) return;
     state.data = d;
     state.categoryJobs = new Map();

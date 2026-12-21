@@ -1433,6 +1433,12 @@ details.srcs > summary { font: 400 13px var(--sans); letter-spacing: 0; color: v
 body.rebuilding #home, body.rebuilding #main, body.rebuilding #leveling, body.rebuilding #session, body.rebuilding #timeline, body.rebuilding #journal { display: none !important; }
 .rebuildbox h1 { margin: 0 0 6px; }
 .rebuildbox p { margin: 0; color: var(--muted); }
+/* A panel whose answer is still being worked out (app.js panelWait): the
+   same box in the panel, shown once the wait passes a second. */
+.panelwait { visibility: hidden; animation: panelwait 0s 1s forwards; margin: 0 0 12px; }
+.panelwait.now { visibility: visible; animation: none; }
+.panelwait h2 { margin: 0 0 6px; }
+@keyframes panelwait { to { visibility: visible; } }
 
 /* ------------------------------------------------------------ charts and key figures
 
