@@ -169,6 +169,8 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             if shots:
                 Path(shots).mkdir(parents=True, exist_ok=True)
                 pg.screenshot(path=str(Path(shots) / "lazy-loading.png"))
+            # The rest waits as a server does (the request gets its answer), so no other box comes and goes.
+            prebuilt.LAZY_WAIT_S = waits
             gate.set()
             pg.locator("#home .progression h1").wait_for(timeout=60000)
             assert pg.locator("#rebuilding").count() == 0
@@ -186,9 +188,8 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             while len(chars) == polled or chars[-1] != 200:
                 assert time.monotonic() < until, f"no fresh answer: {chars[polled:]}"
                 pg.wait_for_timeout(200)
-            # The fresh character answer can be followed by the overview's, also stale after the upload: when it
-            # takes longer than LAZY_WAIT_S the box shows a moment, then the page comes back (CI, 16 Dec 2026:
-            # /api/overview "working" right after /api/char 200, the dungeons taking 1.6 s against the 1 s wait).
+            # The fresh character answer can be followed by the overview's, also stale after the upload: its
+            # request waits for it (CI, 16 Dec 2026: a 1 s wait put /api/overview on the box right after).
             pg.locator("#home .progression h1").wait_for(timeout=60000)
             assert pg.locator(".tabs").is_visible()
             assert pg.evaluate("window.notReloaded === true")

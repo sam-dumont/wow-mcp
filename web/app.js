@@ -419,8 +419,10 @@ async function rebuildCheck() {
     rebuild.timer = setTimeout(rebuildCheck, 0);
     return;
   }
+  // A getJSON still waiting on a "working" answer keeps the box (loadingDone ends it).
+  const own = !rebuild.loading;
   const release = rebuild.release;
-  if (!rebuild.loading) {
+  if (own) {
     rebuild.el.remove();
     rebuild.el = null;
     document.body.classList.remove('rebuilding');
@@ -429,7 +431,7 @@ async function rebuildCheck() {
   try {
     await openChars();  // the roster again (a first upload's character is new), then the page
   } finally {
-    if (!rebuild.loading) release();
+    if (own) release();
   }
 }
 
