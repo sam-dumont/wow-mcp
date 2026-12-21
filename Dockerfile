@@ -29,8 +29,8 @@ FROM ghcr.io/astral-sh/uv:0.13@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037
 # account (docs/development.md). The -dev variant (bash, apt) only builds the
 # venv; both carry the same python-3.14 package at /usr/bin/python3.14. 3.14, not 3.15: ONNX Runtime,
 # kb_search's model runtime, has wheels up to CPython 3.14 (owner, 2026-12-07).
-FROM dhi.io/python:3.14-debian13-dev@sha256:c90b5ac6ba33402457b1e0dbeff04a48420a2a2ad8f60bec60f07c70237741b9 AS build-base
-FROM dhi.io/python:3.14-debian13@sha256:b1b0ac67beb776b470bbd163b2b686753f0ebeefe395f29aaed584fb1c270659 AS base
+FROM dhi.io/python:3.14-debian13-dev@sha256:09f6e5caa33cbe3f56085362fe1bc3dd4ecef63c1919d5603a23074d05f9cb70 AS build-base
+FROM dhi.io/python:3.14-debian13@sha256:ae5650b3446e4af6b9e812cf3dd87d057c3c9a58b496a789a6faf452d60ba5a9 AS base
 # The renderer stays on Debian slim: Playwright's Chromium wants Debian's
 # libraries, pinned below by a snapshot date. The Python minor moves on
 # purpose, not with the weekly digest bumps (.github/dependabot.yml).
