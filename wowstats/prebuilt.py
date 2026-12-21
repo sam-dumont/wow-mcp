@@ -8,8 +8,9 @@ stored reads, is lazy (Prebuilt.lazy): the builder's check drops the
 answers what moved makes stale (each by what it read, wowstats.answerdeps)
 and works nothing out; the first request for one has the builder work it
 out (Prebuilt.work_out, once however many ask) and it is kept until what it
-read moves. A page that waits longer than LAZY_WAIT_S shows its loading
-state and asks again. What follows describes the whole build, which the
+read moves. The request waits for it (LAZY_WAIT_S, under the proxy's
+timeout); one that takes longer is answered 202 "working", and the page
+keeps its loading state and asks again. What follows describes the whole build, which the
 public view and a lazy set's parity check still run.
 
 A plain open of the page asks for a dozen answers (the character, its
@@ -112,12 +113,18 @@ CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
 MARKET_S = 300
 MAX_AGE_S = 86400
 # A request that asks for an answer the lazy set doesn't hold (Prebuilt.lazy)
-# waits this long for it, then the page shows its loading state and asks
-# again (Rebuilding, "working"); an MCP call waits for it whole.
+# waits this long for it, joining the one computation of it (_flight), and
+# is answered 200 when it is in. The bound is the reverse proxy's: nginx's
+# proxy_read_timeout (60 s by default; deploy/compose/nginx sets none) is the
+# shortest of the proxies the repo ships (Caddy has none, Traefik's
+# entrypoint write timeout is longer). An answer past it is "working" (202,
+# ui.py): the page keeps its loading state and asks again, the work goes on.
+# An MCP call waits for it whole. Was 15 s until 21 Dec 2026: a cold
+# character answer took 18 s, so every first open met a 503.
 # The full view's set is lazy (Prebuilt.lazy). Off in the tests of the
 # whole build's mechanics (tests/conftest.py: those not marked `lazy`).
 LAZY = True
-LAZY_WAIT_S = 15.0
+LAZY_WAIT_S = 50.0
 # What a request may ask to be worked out (Prebuilt.work_out): the App
 # methods the page and the MCP read their answers through, nothing else.
 LAZY_CALLS = frozenset({"chars", "api_chars", "char", "api_char", "api_journal", "journal", "news", "gear",

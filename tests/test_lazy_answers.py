@@ -125,6 +125,60 @@ def test_the_page_shows_its_loading_state_while_a_slow_answer_is_worked_out(pers
     assert app.page().loot(D.CHAR)["char"] == D.CHAR
 
 
+def test_a_cold_first_request_waits_for_its_answer_and_a_second_joins_it(person, monkeypatch, run_app):
+    """The first open after a change: /api/char is worked out in the request,
+    which waits for it and gets 200 (owner, 2026-12-21: a slow first open,
+    never a 503). A request for the same answer meanwhile joins the one
+    computation."""
+    # The wait covers the slowest cold answer measured (the character's,
+    # 18.3 s on 21 Dec 2026) and stays under nginx's 60 s proxy default.
+    assert 18.3 < prebuilt.LAZY_WAIT_S < 60
+    env, _, _ = person
+    app = watched(env)
+    app.prebuilt.check()
+    srv = run_app(app)
+    made = []
+    real = app.views.char
+
+    def slow(name):
+        made.append(name)
+        time.sleep(1.0)  # longer than a plain request, far under LAZY_WAIT_S
+        return real(name)
+
+    monkeypatch.setattr(app.views, "char", slow)
+    got: list = []
+    threads = [threading.Thread(target=lambda: got.append(srv.get(f"/api/char?name={D.CHAR}"))) for _ in range(2)]
+    for t in threads:
+        t.start()
+        time.sleep(0.2)
+    for t in threads:
+        t.join(60)
+    assert [g[0] for g in got] == [200, 200] and made == [D.CHAR], ([g[0] for g in got], made)
+    assert all(json.loads(g[2])["header"]["name"] for g in got)
+
+
+def test_an_answer_past_the_wait_is_accepted_not_an_error(person, monkeypatch, run_app):
+    """Past LAZY_WAIT_S (the proxy's bound), 202 "working" with Retry-After:
+    no error status for the browser to log; the page asks again."""
+    env, _, _ = person
+    app = watched(env)
+    app.prebuilt.check()
+    srv = run_app(app)
+    gate = threading.Event()
+    real = app.views.char
+    monkeypatch.setattr(app.views, "char", lambda name: gate.wait(30) and real(name))
+    monkeypatch.setattr(prebuilt, "LAZY_WAIT_S", 0.2)
+    status, headers, body = srv.get(f"/api/char?name={D.CHAR}")
+    assert status == 202 and json.loads(body)["why"] == "working" and headers["Retry-After"] == "2"
+    gate.set()
+    deadline = time.monotonic() + 30
+    while status != 200:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+        status, _, body = srv.get(f"/api/char?name={D.CHAR}")
+    assert json.loads(body)["header"]["name"]
+
+
 def test_an_upload_makes_stale_only_what_read_its_rows(person, monkeypatch):
     env, rows, loc = person
     app = watched(env)

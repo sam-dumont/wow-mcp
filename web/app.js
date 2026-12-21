@@ -319,22 +319,30 @@ function httpError(r, body) {
   e.status = r.status;
   return e;
 }
+// An answer worked out on its first request that outlasts the server's wait
+// (wowstats.prebuilt.LAZY_WAIT_S): 202 "working", the work going on. Every
+// caller waits for it in place, asking again, and never gets an error.
+function working(r, body) {
+  return r.status === 202 && !!body?.rebuilding;
+}
 async function getJSON(url, { current, waiting } = {}) {
   if (SEALED) return JSON.parse(new TextDecoder().decode(await fetchSealed(url)));
   const release = hold();
+  let boxed = false;
   try {
     let delay = 0;
     for (;;) {
       const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       let body = null;
       try { body = await r.json(); } catch (e) { body = null; }
-      if (r.ok) return body;
-      if (current && r.status === 503 && body?.rebuilding) {
-        if (!current()) return null;
+      if (r.ok && !working(r, body)) return body;
+      if (working(r, body) || (current && r.status === 503 && body?.rebuilding)) {
+        if (current && !current()) return null;
         if (waiting) waiting(body.line);
+        else if (!current && !boxed) { boxed = true; loadingShow(body); }
         delay = Math.max(Number(r.headers.get('Retry-After')) || 5, Math.min(30, delay * 2));
         await new Promise(resolve => setTimeout(resolve, Math.max(1, delay) * 1000));
-        if (!current()) return null;
+        if (current && !current()) return null;
         continue;
       }
       // A login in front (reverse proxy, OIDC) answers a lapsed session with a
@@ -344,6 +352,7 @@ async function getJSON(url, { current, waiting } = {}) {
       throw httpError(r, body);
     }
   } finally {
+    if (boxed) loadingDone();
     release();
   }
 }
@@ -353,9 +362,8 @@ window.wowGetJSON = getJSON;
 // a 503 with Retry-After): one placeholder in place of the tabs' content,
 // the server's own line, asked again after Retry-After, and the page drawn
 // again once the answers are in. The header and the tabs stay.
-const rebuild = { el: null, timer: null, release: null, pending: new Set() };
-function rebuilding(body, r, url) {
-  rebuild.pending.add(url);
+const rebuild = { el: null, timer: null, release: null, pending: new Set(), loading: 0 };
+function rebuildBox() {
   if (!rebuild.el) {
     rebuild.el = h('section', { id: 'rebuilding', class: 'plate banner rebuildbox', role: 'status', 'aria-live': 'polite' });
     const first = $('#home') || $('#main');
@@ -363,6 +371,27 @@ function rebuilding(body, r, url) {
     rebuild.release = hold();  // the page isn't settled while it waits
   }
   document.body.classList.add('rebuilding');
+}
+// The same box while getJSON waits for a "working" answer its caller draws
+// itself once it is in: no redraw after, the box goes with the last one.
+function loadingShow(body) {
+  rebuild.loading += 1;
+  rebuildBox();
+  if (!rebuild.pending.size) fill(rebuild.el, h('h1', { text: 'Loading' }), h('p', { text: body.line }));
+}
+function loadingDone() {
+  rebuild.loading -= 1;
+  if (rebuild.loading || rebuild.pending.size || !rebuild.el) return;
+  rebuild.el.remove();
+  rebuild.el = null;
+  document.body.classList.remove('rebuilding');
+  const release = rebuild.release;
+  rebuild.release = null;
+  release();
+}
+function rebuilding(body, r, url) {
+  rebuild.pending.add(url);
+  rebuildBox();
   const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
   // "working": an answer worked out on this first request (the server's lazy answers), not a rebuild.
   fill(rebuild.el, h('h1', { text: body.why === 'working' ? 'Loading' : 'Rebuilding' }), h('p', { text: body.line + since }));
@@ -380,7 +409,7 @@ async function rebuildCheck() {
     try { body = await r.json(); } catch (e) { body = null; }
   } catch (e) { r = null; }
   rebuild.timer = null;
-  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r, url);
+  if (r && (r.status === 503 || working(r, body)) && body && body.rebuilding) return rebuilding(body, r, url);
   if (!r || !r.ok) {  // offline, or the server's own failure: asked again, the page says the rest
     rebuild.timer = setTimeout(rebuildCheck, 5000);
     return;
@@ -390,15 +419,19 @@ async function rebuildCheck() {
     rebuild.timer = setTimeout(rebuildCheck, 0);
     return;
   }
-  rebuild.el.remove();
-  rebuild.el = null;
-  document.body.classList.remove('rebuilding');
+  // A getJSON still waiting on a "working" answer keeps the box (loadingDone ends it).
+  const own = !rebuild.loading;
   const release = rebuild.release;
-  rebuild.release = null;
+  if (own) {
+    rebuild.el.remove();
+    rebuild.el = null;
+    document.body.classList.remove('rebuilding');
+    rebuild.release = null;
+  }
   try {
     await openChars();  // the roster again (a first upload's character is new), then the page
   } finally {
-    release();
+    if (own) release();
   }
 }
 
@@ -6026,6 +6059,8 @@ async function newsCheck() {
     const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     const d = r.ok || r.status === 503 ? await r.json() : null;
     if (r.status === 503 && d && d.rebuilding) rebuilding(d, r, url);  // new data: the page waits for its rebuild
+    // 202: the fresh answer is being worked out; checked again after Retry-After.
+    else if (working(r, d)) news.at = Date.now() - NEWS_EVERY_MS + 1000 * (Number(r.headers.get('Retry-After')) || 5);
     else if (r.ok && d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
   } catch (e) { /* offline or logged out: the next check asks again */ }
   release();
