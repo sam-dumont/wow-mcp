@@ -256,7 +256,7 @@ def test_a_slow_first_open_shows_each_panel_loading_then_its_content(monkeypatch
             pg.get_by_role("tab", name="Session", exact=True).click()
             pg.locator("#sessionmoves").get_by_role("heading", name="Session suggestions").wait_for(timeout=60000)
             pg.get_by_role("tab", name="Timeline", exact=True).click()
-            pg.locator("#timeline .chips").wait_for(timeout=60000)
+            pg.locator("#timeline").get_by_role("group", name="Show").wait_for(timeout=60000)
             pg.get_by_role("tab", name="Session", exact=True).click()
             assert pg.locator(".panelwait:visible").count() == 0
             assert pg.locator("#rebuilding").count() == 0 and pg.locator(".err").count() == 0
