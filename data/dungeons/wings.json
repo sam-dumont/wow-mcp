@@ -13,9 +13,9 @@
    "what": "quests, objectives and item sources",
    "version": "2026.12.1",
    "polestar": {
-    "version": "0.5.0.3",
-    "tag": "v0.5.0.3",
-    "commit": "d178df706058302b341d8660d93bc5a94e835cff",
+    "version": "0.5.1",
+    "tag": "v0.5.1",
+    "commit": "79cbcf04f8bce5496ad9e2faecb8aca1255f2cab",
     "license": "GPL-3.0-only",
     "forever_db": "2026.12.1"
    }
