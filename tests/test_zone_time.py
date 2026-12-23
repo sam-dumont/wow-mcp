@@ -20,7 +20,7 @@ from wowstats import views as V
 from wowstats.analysis import prep
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
-from wowstats.stores import Store, zone_time, zone_totals
+from wowstats.stores import Store, whole_secs, zone_time, zone_totals
 
 CHAR = "Testzone-Fixture"
 T0 = 1794900000
@@ -112,6 +112,17 @@ def test_zone_time_runs_to_the_next_zone_or_the_session_end():
                                                     {"zone": "Durotar", "secs": 140, "visits": 2}]
     # A record outside every session (a range cut short) counts nothing.
     assert zone_time(zones[:1], [(T0 + 10, T0 + 20)])[0]["secs"] == 0.0
+
+
+def test_the_order_the_tenths_are_added_in_never_costs_a_second():
+    # In floats 0.1 + 0.2 + 0.7 is 1.0, and 0.7 + 0.2 + 0.1 is 0.9999999999999999.
+    def total(secs):
+        return zone_totals([{"zone": "Durotar", "secs": s} for s in secs])[0]["secs"]
+
+    assert 0.7 + 0.2 + 0.1 < 1 == 0.1 + 0.2 + 0.7  # not sum(): it compensates from Python 3.12 on
+    assert total([0.7, 0.2, 0.1]) == total([0.1, 0.2, 0.7]) == 1
+    # Only the float noise goes: a real fraction still doesn't make a second.
+    assert (whole_secs(1.9), whole_secs(0.0), whole_secs(None)) == (1, 0, 0)
 
 
 def test_the_analysis_zone_spans_use_the_same_time(schedules):

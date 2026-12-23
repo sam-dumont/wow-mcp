@@ -63,6 +63,7 @@ from ..stores import (
     newest,
     pick_sheet,
     sheet_rows,
+    whole_secs,
 )
 from ..stores import public_error as stores_public_error
 from ..timebounds import in_span
@@ -461,7 +462,7 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
             se["end_t"], tz=UTC)
         c = counts.get(sid) or {}
         lv_from, lv_to = se["level_start"], se["level_end"]
-        top = sorted(zones.get(sid) or [], key=lambda z: (-int(z["zone_s"] or 0), z["zone"]))[:4]
+        top = sorted(zones.get(sid) or [], key=lambda z: (-whole_secs(z["zone_s"]), z["zone"]))[:4]
         # A session is the closed span [first record, last record]
         # (wowstats.timebounds): what happened on its last record is in it.
         grouped = sorted({p.get("player") for p in met if in_span(parse_t(p.get("_time")), a, b)
@@ -477,7 +478,7 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
             "quests_turned_in": int(c.get("quests_done") or 0), "quests_accepted": int(c.get("quests_accepted") or 0),
             "kill_records": int(c.get("kill_records") or 0), "paid_kills": int(c.get("paid_kills") or 0),
             "deaths": int(c.get("deaths") or 0),
-            "zones": [{"zone": z["zone"], "dur": dur(int(z["zone_s"] or 0))} for z in top],
+            "zones": [{"zone": z["zone"], "dur": dur(whole_secs(z["zone_s"]))} for z in top],
             "guide_steps": int(c.get("guide_steps") or 0), "guides": sorted(guides.get(sid) or [])[:3],
             "skips": int(c.get("steps_skipped") or 0), "flights": int(c.get("flights") or 0),
             "dungeons": [{"name": d["dungeon"], "dur": dur(d["run_s"] or 0)} for d in runs
@@ -568,7 +569,7 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
         if not (r["zone_visits"] or r["xp_gained"] is not None or r["kill_records"] or r["quests_done"] or r["deaths"]
                 or (by_level and r["zone_s"])):
             continue  # records of other kinds only: not a place the tool lists
-        secs, xp = int(r["zone_s"] or 0), int(r["xp_gained"] or 0)
+        secs, xp = whole_secs(r["zone_s"]), int(r["xp_gained"] or 0)
         out.append({"zone": r["zone"] or "Unknown", "secs": secs,
                     "visits": None if by_level else int(r["zone_visits"] or 0), "xp": xp,
                     "kill_records": int(r["kill_records"] or 0), "paid_kills": int(r["paid_kills"] or 0),
