@@ -481,6 +481,15 @@ def _flights(recs, sessions):
     return out
 
 
+def whole_secs(total: float | None) -> int:
+    """A sum of zone_time's seconds as the whole seconds shown, on the page and
+    the MCP alike. The parts are tenths, which floats don't hold exactly: the
+    same records add up to 16072.999999999998 in one order and 16073.0 in
+    another, and a bare int() shows a second less for the first. The sum's
+    noise goes first, then the fraction."""
+    return int(round(total or 0, 3))
+
+
 def zone_totals(visits: list[dict]) -> list[dict]:
     """zone_time's rows summed per zone, the most time first: {zone, secs, visits}
     (the records that are arrivals: zone_time's `visit`)."""
@@ -491,7 +500,7 @@ def zone_totals(visits: list[dict]) -> list[dict]:
             d["secs"] += r["secs"]
             d["visits"] += 1 if r.get("visit", True) else 0
     # A zone only flown over (no time, no visit) isn't a place the character was.
-    return sorted(({**d, "secs": int(d["secs"])} for d in by.values() if d["secs"] or d["visits"]),
+    return sorted(({**d, "secs": whole_secs(d["secs"])} for d in by.values() if d["secs"] or d["visits"]),
                   key=lambda d: -d["secs"])
 
 
