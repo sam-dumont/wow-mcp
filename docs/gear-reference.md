@@ -90,7 +90,7 @@ The disagreements and the decision on each (no tuning to match a table):
 ```sh
 uv run python tools/game_items/export.py --build <client build> --dbcache <DBCache.bin>
 uv run python tools/game_items/export.py --check          # offline: shape, build, five known items
-git clone --depth 1 --branch v0.5.0.3 https://github.com/fitzforge/polestar /tmp/polestar
+git clone --depth 1 --branch v0.5.1 https://github.com/fitzforge/polestar /tmp/polestar
 node tools/gear_reference/export.mjs --polestar /tmp/polestar
 ```
 

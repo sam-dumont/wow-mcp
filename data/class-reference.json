@@ -2,8 +2,8 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.5.0.3",
-   "commit": "d178df706058302b341d8660d93bc5a94e835cff",
+   "tag": "v0.5.1",
+   "commit": "79cbcf04f8bce5496ad9e2faecb8aca1255f2cab",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar/Core/ClassTrainers.lua",
@@ -12,7 +12,7 @@
    ]
   },
   "client": {
-   "build": "1.60.1.71542",
+   "build": "1.60.1.71619",
    "product": "wowf",
    "tables": [
     "SpellName",
@@ -40,7 +40,7 @@
   "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above, ranks as the client names them (Spell NameSubtext); a level the lists miss from the client's class abilities, marked from: client, no cost"
  },
  "talent_rules": {
-  "build": "1.60.1.71542",
+  "build": "1.60.1.71619",
   "points": {
    "first_level": 10,
    "last_level": 60,

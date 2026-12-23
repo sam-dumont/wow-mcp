@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "source": "Polestar 0.5.0.3 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+ "source": "Polestar 0.5.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
  "polestar": {
-  "version": "0.5.0.3",
-  "tag": "v0.5.0.3",
-  "commit": "d178df706058302b341d8660d93bc5a94e835cff",
+  "version": "0.5.1",
+  "tag": "v0.5.1",
+  "commit": "79cbcf04f8bce5496ad9e2faecb8aca1255f2cab",
   "license": "GPL-3.0-only",
   "forever_db": "2026.12.1"
  },
@@ -785,89 +785,89 @@
     }
    },
    "41": {
-    "seconds": 5878,
-    "min_s": 5368,
-    "max_s": 7173,
+    "seconds": 5836,
+    "min_s": 5326,
+    "max_s": 7130,
     "reached_s": 165366,
     "guide": "forever/alliance/40-50/01b-riverglades",
     "by_class": {
-     "DRUID": 6026,
-     "HUNTER": 5646,
-     "MAGE": 5623,
-     "PALADIN": 6017,
-     "PRIEST": 5878,
-     "ROGUE": 6062,
-     "SHAMAN": 5792,
-     "WARLOCK": 5537,
-     "WARRIOR": 6432
+     "DRUID": 5984,
+     "HUNTER": 5604,
+     "MAGE": 5580,
+     "PALADIN": 5975,
+     "PRIEST": 5836,
+     "ROGUE": 6019,
+     "SHAMAN": 5750,
+     "WARLOCK": 5495,
+     "WARRIOR": 6390
     }
    },
    "42": {
-    "seconds": 4373,
-    "min_s": 3814,
-    "max_s": 4859,
-    "reached_s": 171390,
+    "seconds": 4376,
+    "min_s": 3817,
+    "max_s": 4863,
+    "reached_s": 171348,
     "guide": "forever/alliance/40-50/01b-riverglades",
     "by_class": {
-     "DRUID": 4553,
-     "HUNTER": 4205,
-     "MAGE": 4442,
-     "PALADIN": 4664,
-     "PRIEST": 4365,
-     "ROGUE": 4502,
-     "SHAMAN": 4316,
-     "WARLOCK": 4171,
-     "WARRIOR": 4594
+     "DRUID": 4557,
+     "HUNTER": 4209,
+     "MAGE": 4445,
+     "PALADIN": 4668,
+     "PRIEST": 4369,
+     "ROGUE": 4506,
+     "SHAMAN": 4321,
+     "WARLOCK": 4175,
+     "WARRIOR": 4599
     }
    },
    "43": {
     "seconds": 6250,
     "min_s": 5819,
-    "max_s": 7436,
-    "reached_s": 175417,
+    "max_s": 7435,
+    "reached_s": 175379,
     "guide": "forever/alliance/40-50/02-badlands",
     "by_class": {
      "DRUID": 6146,
      "HUNTER": 5979,
      "MAGE": 5953,
-     "PALADIN": 6250,
+     "PALADIN": 6249,
      "PRIEST": 6340,
      "ROGUE": 6082,
      "SHAMAN": 6576,
      "WARLOCK": 5919,
-     "WARRIOR": 6424
+     "WARRIOR": 6423
     }
    },
    "44": {
-    "seconds": 11407,
+    "seconds": 11408,
     "min_s": 10277,
     "max_s": 11916,
-    "reached_s": 182553,
+    "reached_s": 182515,
     "guide": "forever/alliance/40-50/03-feralas",
     "by_class": {
-     "DRUID": 11554,
+     "DRUID": 11553,
      "HUNTER": 11071,
      "MAGE": 11312,
      "PALADIN": 11795,
      "PRIEST": 11674,
      "ROGUE": 11543,
-     "SHAMAN": 11298,
+     "SHAMAN": 11297,
      "WARLOCK": 11436,
      "WARRIOR": 11915
     }
    },
    "45": {
     "seconds": 11698,
-    "min_s": 10924,
-    "max_s": 12477,
-    "reached_s": 193840,
+    "min_s": 10925,
+    "max_s": 12478,
+    "reached_s": 193801,
     "guide": "forever/alliance/40-50/04-tanaris",
     "by_class": {
-     "DRUID": 11800,
+     "DRUID": 11801,
      "HUNTER": 11380,
      "MAGE": 11492,
      "PALADIN": 11905,
-     "PRIEST": 11802,
+     "PRIEST": 11801,
      "ROGUE": 11793,
      "SHAMAN": 11698,
      "WARLOCK": 11389,
@@ -878,87 +878,87 @@
     "seconds": 9413,
     "min_s": 8659,
     "max_s": 10525,
-    "reached_s": 205177,
+    "reached_s": 205138,
     "guide": "forever/alliance/40-50/05-the-hinterlands",
     "by_class": {
      "DRUID": 9413,
-     "HUNTER": 9072,
+     "HUNTER": 9071,
      "MAGE": 9243,
      "PALADIN": 9584,
      "PRIEST": 9499,
      "ROGUE": 9413,
-     "SHAMAN": 9414,
+     "SHAMAN": 9413,
      "WARLOCK": 9157,
      "WARRIOR": 9657
     }
    },
    "47": {
-    "seconds": 8702,
-    "min_s": 7953,
-    "max_s": 9591,
-    "reached_s": 214687,
+    "seconds": 8709,
+    "min_s": 7959,
+    "max_s": 9599,
+    "reached_s": 214648,
     "guide": "forever/alliance/40-50/06-searing-gorge",
     "by_class": {
-     "DRUID": 8544,
-     "HUNTER": 8122,
-     "MAGE": 8340,
-     "PALADIN": 8826,
-     "PRIEST": 8853,
-     "ROGUE": 8580,
-     "SHAMAN": 9187,
-     "WARLOCK": 8226,
-     "WARRIOR": 8967
+     "DRUID": 8550,
+     "HUNTER": 8128,
+     "MAGE": 8347,
+     "PALADIN": 8833,
+     "PRIEST": 8860,
+     "ROGUE": 8587,
+     "SHAMAN": 9193,
+     "WARLOCK": 8233,
+     "WARRIOR": 8974
     }
    },
    "48": {
-    "seconds": 7999,
+    "seconds": 8000,
     "min_s": 7455,
     "max_s": 8490,
-    "reached_s": 223989,
+    "reached_s": 223957,
     "guide": "forever/alliance/40-50/07-un-goro-crater",
     "by_class": {
      "DRUID": 8034,
      "HUNTER": 7724,
-     "MAGE": 7888,
+     "MAGE": 7887,
      "PALADIN": 8208,
      "PRIEST": 8134,
      "ROGUE": 8052,
-     "SHAMAN": 7921,
+     "SHAMAN": 7915,
      "WARLOCK": 7818,
      "WARRIOR": 8277
     }
    },
    "49": {
     "seconds": 10121,
-    "min_s": 8630,
-    "max_s": 11605,
-    "reached_s": 231824,
+    "min_s": 8629,
+    "max_s": 11604,
+    "reached_s": 231793,
     "guide": "forever/alliance/50-60/03-winterspring",
     "by_class": {
      "DRUID": 9923,
      "HUNTER": 9646,
      "MAGE": 10672,
-     "PALADIN": 10943,
+     "PALADIN": 10944,
      "PRIEST": 10876,
      "ROGUE": 9917,
      "SHAMAN": 10808,
-     "WARLOCK": 10605,
+     "WARLOCK": 10604,
      "WARRIOR": 10121
     }
    },
    "50": {
     "seconds": 7598,
-    "min_s": 5837,
+    "min_s": 5836,
     "max_s": 8923,
-    "reached_s": 242379,
+    "reached_s": 242347,
     "guide": "forever/alliance/50-60/03-winterspring",
     "by_class": {
      "DRUID": 7763,
      "HUNTER": 7598,
-     "MAGE": 6510,
-     "PALADIN": 6722,
+     "MAGE": 6511,
+     "PALADIN": 6721,
      "PRIEST": 6678,
-     "ROGUE": 7768,
+     "ROGUE": 7769,
      "SHAMAN": 6636,
      "WARLOCK": 6508,
      "WARRIOR": 7896
@@ -966,16 +966,16 @@
    },
    "51": {
     "seconds": 9459,
-    "min_s": 8290,
+    "min_s": 8291,
     "max_s": 10729,
-    "reached_s": 249368,
+    "reached_s": 249337,
     "guide": "forever/alliance/50-60/03-winterspring",
     "by_class": {
-     "DRUID": 9630,
+     "DRUID": 9629,
      "HUNTER": 9011,
      "MAGE": 8939,
      "PALADIN": 10075,
-     "PRIEST": 9229,
+     "PRIEST": 9228,
      "ROGUE": 9587,
      "SHAMAN": 9943,
      "WARLOCK": 9398,
@@ -983,72 +983,72 @@
     }
    },
    "52": {
-    "seconds": 8471,
-    "min_s": 7650,
-    "max_s": 9506,
-    "reached_s": 258597,
+    "seconds": 8472,
+    "min_s": 7649,
+    "max_s": 9505,
+    "reached_s": 258565,
     "guide": "forever/alliance/50-60/01-burning-steppes",
     "by_class": {
-     "DRUID": 8471,
+     "DRUID": 8472,
      "HUNTER": 8223,
      "MAGE": 8843,
-     "PALADIN": 8527,
+     "PALADIN": 8528,
      "PRIEST": 9126,
-     "ROGUE": 8522,
-     "SHAMAN": 8152,
+     "ROGUE": 8523,
+     "SHAMAN": 8151,
      "WARLOCK": 8020,
      "WARRIOR": 8982
     }
    },
    "53": {
     "seconds": 9587,
-    "min_s": 8219,
+    "min_s": 8220,
     "max_s": 11305,
-    "reached_s": 267723,
+    "reached_s": 267691,
     "guide": "forever/alliance/50-60/04-western-plaguelands",
     "by_class": {
-     "DRUID": 9647,
-     "HUNTER": 8469,
-     "MAGE": 8684,
+     "DRUID": 9646,
+     "HUNTER": 8470,
+     "MAGE": 8685,
      "PALADIN": 10468,
      "PRIEST": 9508,
-     "ROGUE": 9650,
+     "ROGUE": 9649,
      "SHAMAN": 10051,
      "WARLOCK": 9083,
-     "WARRIOR": 10463
+     "WARRIOR": 10464
     }
    },
    "54": {
     "seconds": 22196,
-    "min_s": 17769,
+    "min_s": 17768,
     "max_s": 25517,
-    "reached_s": 277231,
+    "reached_s": 277199,
     "guide": "forever/alliance/50-60/04-western-plaguelands",
     "by_class": {
      "DRUID": 22196,
      "HUNTER": 17769,
-     "MAGE": 19983,
-     "PALADIN": 24410,
+     "MAGE": 19982,
+     "PALADIN": 24409,
      "PRIEST": 23303,
      "ROGUE": 22196,
      "SHAMAN": 22196,
      "WARLOCK": 18875,
-     "WARRIOR": 25516
+     "WARRIOR": 25517
     }
    },
    "55": {
     "seconds": 14412,
-    "min_s": 12121,
+    "min_s": 12122,
     "max_s": 16130,
-    "reached_s": 299255,
+    "reached_s": 299223,
     "guide": "forever/alliance/50-60/04-western-plaguelands",
     "by_class": {
      "DRUID": 14412,
      "HUNTER": 12122,
      "MAGE": 13267,
-     "PALADIN": 15557,
+     "PALADIN": 15558,
      "PRIEST": 14985,
-     "ROGUE": 14413,
+     "ROGUE": 14412,
      "SHAMAN": 14412,
      "WARLOCK": 12695,
      "WARRIOR": 16130
@@ -1058,7 +1058,7 @@
     "seconds": 10673,
     "min_s": 10406,
     "max_s": 10914,
-    "reached_s": 313928,
+    "reached_s": 313896,
     "guide": "forever/alliance/50-60/04-western-plaguelands",
     "by_class": {
      "DRUID": 10740,
@@ -1073,17 +1073,17 @@
     }
    },
    "57": {
-    "seconds": 8757,
+    "seconds": 8758,
     "min_s": 8449,
     "max_s": 8989,
-    "reached_s": 324703,
+    "reached_s": 324671,
     "guide": "forever/50-60/mount-hyjal",
     "by_class": {
-     "DRUID": 8757,
+     "DRUID": 8758,
      "HUNTER": 8449,
-     "MAGE": 8603,
+     "MAGE": 8604,
      "PALADIN": 8911,
-     "PRIEST": 8835,
+     "PRIEST": 8834,
      "ROGUE": 8757,
      "SHAMAN": 8757,
      "WARLOCK": 8526,
@@ -1091,33 +1091,33 @@
     }
    },
    "58": {
-    "seconds": 5625,
-    "min_s": 5289,
-    "max_s": 5877,
-    "reached_s": 333537,
+    "seconds": 5669,
+    "min_s": 5333,
+    "max_s": 5921,
+    "reached_s": 333506,
     "guide": "forever/50-60/mount-hyjal",
     "by_class": {
-     "DRUID": 5626,
-     "HUNTER": 5290,
-     "MAGE": 5458,
-     "PALADIN": 5793,
-     "PRIEST": 5709,
-     "ROGUE": 5625,
-     "SHAMAN": 5625,
-     "WARLOCK": 5374,
-     "WARRIOR": 5877
+     "DRUID": 5669,
+     "HUNTER": 5334,
+     "MAGE": 5501,
+     "PALADIN": 5837,
+     "PRIEST": 5753,
+     "ROGUE": 5670,
+     "SHAMAN": 5670,
+     "WARLOCK": 5418,
+     "WARRIOR": 5921
     }
    },
    "59": {
     "seconds": 9117,
-    "min_s": 8496,
+    "min_s": 8495,
     "max_s": 9583,
-    "reached_s": 339246,
+    "reached_s": 339259,
     "guide": "forever/alliance/50-60/06-silithus",
     "by_class": {
      "DRUID": 9117,
      "HUNTER": 8496,
-     "MAGE": 8806,
+     "MAGE": 8807,
      "PALADIN": 9428,
      "PRIEST": 9272,
      "ROGUE": 9117,
@@ -1687,37 +1687,37 @@
     }
    },
    "32": {
-    "seconds": 6500,
-    "min_s": 6032,
-    "max_s": 7011,
+    "seconds": 6499,
+    "min_s": 6030,
+    "max_s": 7010,
     "reached_s": 98304,
     "guide": "forever/horde/30-40/04-dustwallow-marsh",
     "by_class": {
-     "DRUID": 6500,
-     "HUNTER": 6032,
-     "MAGE": 6266,
-     "PALADIN": 6734,
-     "PRIEST": 6617,
-     "ROGUE": 6500,
-     "SHAMAN": 6693,
-     "WARLOCK": 6149,
-     "WARRIOR": 6851
+     "DRUID": 6499,
+     "HUNTER": 6030,
+     "MAGE": 6265,
+     "PALADIN": 6733,
+     "PRIEST": 6616,
+     "ROGUE": 6499,
+     "SHAMAN": 6692,
+     "WARLOCK": 6147,
+     "WARRIOR": 6850
     }
    },
    "33": {
-    "seconds": 8639,
+    "seconds": 8638,
     "min_s": 8451,
     "max_s": 8926,
-    "reached_s": 104997,
+    "reached_s": 104996,
     "guide": "forever/horde/30-40/04-dustwallow-marsh",
     "by_class": {
-     "DRUID": 8638,
-     "HUNTER": 8451,
+     "DRUID": 8639,
+     "HUNTER": 8452,
      "MAGE": 8545,
      "PALADIN": 8732,
      "PRIEST": 8685,
      "ROGUE": 8638,
-     "SHAMAN": 8896,
+     "SHAMAN": 8897,
      "WARLOCK": 8498,
      "WARRIOR": 8778
     }
@@ -1726,12 +1726,12 @@
     "seconds": 6851,
     "min_s": 6564,
     "max_s": 8724,
-    "reached_s": 113800,
+    "reached_s": 113798,
     "guide": "forever/horde/30-40/05-arathi-highlands",
     "by_class": {
-     "DRUID": 6789,
+     "DRUID": 6788,
      "HUNTER": 6564,
-     "MAGE": 6738,
+     "MAGE": 6739,
      "PALADIN": 8723,
      "PRIEST": 6857,
      "ROGUE": 6851,
@@ -1744,16 +1744,16 @@
     "seconds": 8620,
     "min_s": 7848,
     "max_s": 9297,
-    "reached_s": 120894,
+    "reached_s": 120893,
     "guide": "forever/horde/30-40/05-arathi-highlands",
     "by_class": {
      "DRUID": 8620,
-     "HUNTER": 7849,
+     "HUNTER": 7848,
      "MAGE": 8234,
      "PALADIN": 9005,
      "PRIEST": 8812,
      "ROGUE": 8620,
-     "SHAMAN": 8718,
+     "SHAMAN": 8717,
      "WARLOCK": 8041,
      "WARRIOR": 9296
     }
@@ -1762,49 +1762,49 @@
     "seconds": 6083,
     "min_s": 5305,
     "max_s": 6168,
-    "reached_s": 129612,
+    "reached_s": 129611,
     "guide": "forever/horde/40-50/01-stranglethorn-vale",
     "by_class": {
      "DRUID": 6125,
      "HUNTER": 6041,
      "MAGE": 6083,
      "PALADIN": 6168,
-     "PRIEST": 6147,
+     "PRIEST": 6146,
      "ROGUE": 6125,
-     "SHAMAN": 5305,
+     "SHAMAN": 5306,
      "WARLOCK": 6062,
      "WARRIOR": 5378
     }
    },
    "37": {
-    "seconds": 6463,
-    "min_s": 5610,
-    "max_s": 8415,
-    "reached_s": 134918,
+    "seconds": 6471,
+    "min_s": 5618,
+    "max_s": 8422,
+    "reached_s": 134916,
     "guide": "forever/horde/40-50/01-stranglethorn-vale",
     "by_class": {
-     "DRUID": 6414,
-     "HUNTER": 6213,
-     "MAGE": 6314,
-     "PALADIN": 6513,
-     "PRIEST": 6463,
-     "ROGUE": 6413,
-     "SHAMAN": 6497,
-     "WARLOCK": 5809,
-     "WARRIOR": 6773
+     "DRUID": 6421,
+     "HUNTER": 6221,
+     "MAGE": 6321,
+     "PALADIN": 6520,
+     "PRIEST": 6471,
+     "ROGUE": 6421,
+     "SHAMAN": 6504,
+     "WARLOCK": 5816,
+     "WARRIOR": 6780
     }
    },
    "38": {
     "seconds": 8107,
     "min_s": 7908,
     "max_s": 8970,
-    "reached_s": 142149,
+    "reached_s": 142155,
     "guide": "forever/horde/40-50/01b-riverglades",
     "by_class": {
      "DRUID": 8107,
      "HUNTER": 7908,
      "MAGE": 8007,
-     "PALADIN": 8206,
+     "PALADIN": 8205,
      "PRIEST": 8156,
      "ROGUE": 8107,
      "SHAMAN": 8821,
@@ -1816,10 +1816,10 @@
     "seconds": 6457,
     "min_s": 6020,
     "max_s": 6968,
-    "reached_s": 150955,
+    "reached_s": 150961,
     "guide": "forever/horde/40-50/01b-riverglades",
     "by_class": {
-     "DRUID": 6457,
+     "DRUID": 6456,
      "HUNTER": 6021,
      "MAGE": 6238,
      "PALADIN": 6674,
@@ -1831,53 +1831,53 @@
     }
    },
    "40": {
-    "seconds": 6039,
-    "min_s": 5493,
-    "max_s": 7528,
-    "reached_s": 157193,
+    "seconds": 6045,
+    "min_s": 5499,
+    "max_s": 7016,
+    "reached_s": 157199,
     "guide": "forever/horde/40-50/01b-riverglades",
     "by_class": {
-     "DRUID": 6039,
-     "HUNTER": 5764,
-     "MAGE": 5901,
-     "PALADIN": 6177,
-     "PRIEST": 6108,
-     "ROGUE": 6039,
-     "SHAMAN": 5493,
-     "WARLOCK": 6784,
-     "WARRIOR": 5754
+     "DRUID": 6045,
+     "HUNTER": 5770,
+     "MAGE": 5908,
+     "PALADIN": 6183,
+     "PRIEST": 6115,
+     "ROGUE": 6045,
+     "SHAMAN": 5500,
+     "WARLOCK": 6272,
+     "WARRIOR": 5760
     }
    },
    "41": {
-    "seconds": 7630,
-    "min_s": 6242,
-    "max_s": 7894,
-    "reached_s": 163094,
+    "seconds": 6840,
+    "min_s": 5970,
+    "max_s": 7103,
+    "reached_s": 163107,
     "guide": "forever/horde/40-50/02-feralas",
     "by_class": {
-     "DRUID": 7630,
-     "HUNTER": 7327,
-     "MAGE": 7479,
-     "PALADIN": 7782,
-     "PRIEST": 7706,
-     "ROGUE": 7630,
-     "SHAMAN": 7682,
-     "WARLOCK": 6315,
-     "WARRIOR": 7893
+     "DRUID": 6840,
+     "HUNTER": 6537,
+     "MAGE": 6688,
+     "PALADIN": 6991,
+     "PRIEST": 6915,
+     "ROGUE": 6840,
+     "SHAMAN": 6891,
+     "WARLOCK": 6043,
+     "WARRIOR": 7103
     }
    },
    "42": {
     "seconds": 10905,
     "min_s": 9547,
     "max_s": 14275,
-    "reached_s": 170573,
+    "reached_s": 169795,
     "guide": "forever/horde/40-50/02-feralas",
     "by_class": {
      "DRUID": 10585,
      "HUNTER": 10026,
-     "MAGE": 10385,
+     "MAGE": 10384,
      "PALADIN": 10945,
-     "PRIEST": 10937,
+     "PRIEST": 10936,
      "ROGUE": 10802,
      "SHAMAN": 11182,
      "WARLOCK": 9606,
@@ -1887,8 +1887,8 @@
    "43": {
     "seconds": 9399,
     "min_s": 8861,
-    "max_s": 10380,
-    "reached_s": 183260,
+    "max_s": 10381,
+    "reached_s": 182482,
     "guide": "forever/40-50/shendralas",
     "by_class": {
      "DRUID": 9291,
@@ -1906,14 +1906,14 @@
     "seconds": 7124,
     "min_s": 6024,
     "max_s": 7618,
-    "reached_s": 192617,
+    "reached_s": 191839,
     "guide": "forever/horde/40-50/04-tanaris",
     "by_class": {
      "DRUID": 7453,
-     "HUNTER": 6917,
+     "HUNTER": 6916,
      "MAGE": 7003,
      "PALADIN": 7559,
-     "PRIEST": 7180,
+     "PRIEST": 7179,
      "ROGUE": 7124,
      "SHAMAN": 7311,
      "WARLOCK": 6106,
@@ -1924,7 +1924,7 @@
     "seconds": 8024,
     "min_s": 7326,
     "max_s": 8671,
-    "reached_s": 199620,
+    "reached_s": 198842,
     "guide": "forever/horde/40-50/05-the-hinterlands",
     "by_class": {
      "DRUID": 8024,
@@ -1942,7 +1942,7 @@
     "seconds": 8053,
     "min_s": 7144,
     "max_s": 8888,
-    "reached_s": 207295,
+    "reached_s": 206517,
     "guide": "forever/horde/40-50/05-the-hinterlands",
     "by_class": {
      "DRUID": 8053,
@@ -1960,16 +1960,16 @@
     "seconds": 5163,
     "min_s": 4934,
     "max_s": 5504,
-    "reached_s": 214905,
+    "reached_s": 214127,
     "guide": "forever/horde/40-50/05-the-hinterlands",
     "by_class": {
      "DRUID": 5117,
      "HUNTER": 4934,
      "MAGE": 5025,
-     "PALADIN": 5208,
+     "PALADIN": 5209,
      "PRIEST": 5163,
      "ROGUE": 5117,
-     "SHAMAN": 5415,
+     "SHAMAN": 5414,
      "WARLOCK": 5157,
      "WARRIOR": 5503
     }
@@ -1978,16 +1978,16 @@
     "seconds": 5912,
     "min_s": 5702,
     "max_s": 6780,
-    "reached_s": 219930,
+    "reached_s": 219152,
     "guide": "forever/horde/40-50/06-azshara",
     "by_class": {
      "DRUID": 5891,
      "HUNTER": 5807,
      "MAGE": 5912,
-     "PALADIN": 6045,
+     "PALADIN": 6044,
      "PRIEST": 6015,
      "ROGUE": 5907,
-     "SHAMAN": 5703,
+     "SHAMAN": 5704,
      "WARLOCK": 6312,
      "WARRIOR": 5868
     }
@@ -1996,15 +1996,15 @@
     "seconds": 6921,
     "min_s": 5850,
     "max_s": 7678,
-    "reached_s": 225842,
+    "reached_s": 225064,
     "guide": "forever/horde/50-60/01-un-goro-crater",
     "by_class": {
      "DRUID": 7109,
      "HUNTER": 6614,
      "MAGE": 6862,
-     "PALADIN": 7356,
+     "PALADIN": 7357,
      "PRIEST": 7233,
-     "ROGUE": 7110,
+     "ROGUE": 7109,
      "SHAMAN": 6921,
      "WARLOCK": 6009,
      "WARRIOR": 7677
@@ -2014,7 +2014,7 @@
     "seconds": 6469,
     "min_s": 6041,
     "max_s": 7442,
-    "reached_s": 232567,
+    "reached_s": 231789,
     "guide": "forever/horde/50-60/02-felwood",
     "by_class": {
      "DRUID": 6316,
@@ -2031,13 +2031,13 @@
    "51": {
     "seconds": 11754,
     "min_s": 10666,
-    "max_s": 13474,
-    "reached_s": 238878,
+    "max_s": 13475,
+    "reached_s": 238100,
     "guide": "forever/horde/50-60/04-azshara",
     "by_class": {
      "DRUID": 11750,
      "HUNTER": 11042,
-     "MAGE": 11424,
+     "MAGE": 11423,
      "PALADIN": 13474,
      "PRIEST": 11996,
      "ROGUE": 11754,
@@ -2050,7 +2050,7 @@
     "seconds": 10446,
     "min_s": 9562,
     "max_s": 10856,
-    "reached_s": 250301,
+    "reached_s": 249523,
     "guide": "forever/horde/50-60/04-azshara",
     "by_class": {
      "DRUID": 10446,
@@ -2068,12 +2068,12 @@
     "seconds": 6300,
     "min_s": 6039,
     "max_s": 6850,
-    "reached_s": 260725,
+    "reached_s": 259947,
     "guide": "forever/horde/50-60/05-eastern-plaguelands",
     "by_class": {
      "DRUID": 6252,
      "HUNTER": 6039,
-     "MAGE": 6194,
+     "MAGE": 6181,
      "PALADIN": 6429,
      "PRIEST": 6373,
      "ROGUE": 6258,
@@ -2086,11 +2086,11 @@
     "seconds": 11751,
     "min_s": 9495,
     "max_s": 12884,
-    "reached_s": 267098,
+    "reached_s": 266320,
     "guide": "forever/horde/50-60/05-eastern-plaguelands",
     "by_class": {
      "DRUID": 9748,
-     "HUNTER": 11537,
+     "HUNTER": 11536,
      "MAGE": 11764,
      "PALADIN": 10098,
      "PRIEST": 12210,
@@ -2104,13 +2104,13 @@
     "seconds": 8550,
     "min_s": 7915,
     "max_s": 8931,
-    "reached_s": 279309,
+    "reached_s": 278531,
     "guide": "forever/50-60/mount-hyjal",
     "by_class": {
      "DRUID": 8551,
-     "HUNTER": 8054,
+     "HUNTER": 8053,
      "MAGE": 8302,
-     "PALADIN": 8799,
+     "PALADIN": 8798,
      "PRIEST": 8674,
      "ROGUE": 8550,
      "SHAMAN": 8558,
@@ -2119,28 +2119,28 @@
     }
    },
    "56": {
-    "seconds": 6085,
-    "min_s": 5646,
-    "max_s": 6507,
-    "reached_s": 287983,
+    "seconds": 6104,
+    "min_s": 5666,
+    "max_s": 6525,
+    "reached_s": 287205,
     "guide": "forever/50-60/mount-hyjal",
     "by_class": {
-     "DRUID": 6085,
-     "HUNTER": 5647,
-     "MAGE": 5866,
-     "PALADIN": 6304,
-     "PRIEST": 6195,
-     "ROGUE": 6085,
-     "SHAMAN": 6085,
-     "WARLOCK": 5761,
-     "WARRIOR": 6414
+     "DRUID": 6104,
+     "HUNTER": 5666,
+     "MAGE": 5884,
+     "PALADIN": 6323,
+     "PRIEST": 6214,
+     "ROGUE": 6104,
+     "SHAMAN": 6104,
+     "WARLOCK": 5780,
+     "WARRIOR": 6433
     }
    },
    "57": {
-    "seconds": 11587,
+    "seconds": 11586,
     "min_s": 11035,
-    "max_s": 12117,
-    "reached_s": 294178,
+    "max_s": 12118,
+    "reached_s": 293419,
     "guide": "forever/horde/50-60/06-silithus",
     "by_class": {
      "DRUID": 11802,
@@ -2149,7 +2149,7 @@
      "PALADIN": 11782,
      "PRIEST": 11657,
      "ROGUE": 11533,
-     "SHAMAN": 11533,
+     "SHAMAN": 11532,
      "WARLOCK": 11407,
      "WARRIOR": 11906
     }
@@ -2350,9 +2350,9 @@
     57,
     59
    ],
-   "seconds": 13404,
-   "min_s": 12543,
-   "max_s": 14338,
+   "seconds": 13448,
+   "min_s": 12587,
+   "max_s": 14357,
    "level_start": 56,
    "level_end": 58,
    "runs": 90,
@@ -2794,13 +2794,13 @@
     ],
     [
      88,
-     67,
-     "Eluneth and the veteran"
+     25,
+     "Hyjal Silphium"
     ],
     [
      89,
-     44,
-     "Hyjal Silphium"
+     79,
+     "Eluneth and the veteran"
     ],
     [
      90,
@@ -2824,7 +2824,7 @@
     ],
     [
      94,
-     99,
+     70,
      "Elderwild"
     ],
     [
@@ -2979,7 +2979,7 @@
     ],
     [
      125,
-     538,
+     537,
      "The Deadwood camps"
     ],
     [
@@ -2989,7 +2989,7 @@
     ],
     [
      127,
-     61,
+     105,
      "Deadwood Den"
     ],
     [
@@ -8539,9 +8539,9 @@
     42,
     45
    ],
-   "seconds": 16839,
-   "min_s": 15850,
-   "max_s": 17488,
+   "seconds": 16800,
+   "min_s": 15812,
+   "max_s": 17450,
    "level_start": 40,
    "level_end": 43,
    "runs": 45,
@@ -8748,12 +8748,12 @@
     ],
     [
      41,
-     143,
+     136,
      "Sunnyglade"
     ],
     [
      42,
-     1101,
+     1065,
      "The Twilight cult"
     ],
     [
@@ -8908,12 +8908,12 @@
     ],
     [
      73,
-     102,
+     109,
      "Rotflesh Mushrooms"
     ],
     [
      74,
-     81,
+     77,
      "Bolder'ok"
     ],
     [
@@ -9108,7 +9108,7 @@
     ],
     [
      113,
-     51,
+     52,
      "Train before the Badlands"
     ],
     [
@@ -9731,141 +9731,136 @@
     ],
     [
      25,
-     0,
-     "Challenge of the Desert Wolf"
-    ],
-    [
-     26,
      127,
      "The Broken Pillar"
     ],
     [
-     27,
+     26,
      98,
      "Dunemaul Compound"
     ],
     [
-     28,
+     27,
      115,
      "Thistleshrub Dew Collectors"
     ],
     [
-     29,
+     28,
      21,
      "Tooga"
     ],
     [
-     30,
+     29,
      621,
      "Tooga's escort"
     ],
     [
-     31,
+     30,
      14,
      "Steamwheedle Port"
     ],
     [
-     32,
+     31,
      74,
      "Caliph Scorpidsting"
     ],
     [
-     33,
+     32,
      138,
      "Gadgetzan"
     ],
     [
-     34,
+     33,
      426,
      "Fly to Talrendis Point"
     ],
     [
-     35,
+     34,
      1722,
      "Fly to Astranaar"
     ],
     [
-     36,
+     35,
      414,
      "Into Azshara"
     ],
     [
-     37,
+     36,
      43,
      "Shadowsong Shrine"
     ],
     [
-     38,
+     37,
      12,
      "Sisters In Duty"
     ],
     [
-     39,
+     38,
      386,
      "Highborne ghosts"
     ],
     [
-     40,
+     39,
      41,
      "Mosshoof Runners"
     ],
     [
-     41,
+     40,
      305,
      "Azshara: kill these as you meet them"
     ],
     [
-     42,
+     41,
      624,
      "The western shore"
     ],
     [
-     43,
+     42,
      148,
      "Talrendis Point"
     ],
     [
-     44,
+     43,
      20,
      "Shadowsong Shrine"
     ],
     [
-     45,
+     44,
      328,
      "Fly to Auberdine"
     ],
     [
-     46,
+     45,
      32,
      "Boat to Menethil Harbor"
     ],
     [
-     47,
+     46,
      488,
      "Fly to Southshore"
     ],
     [
-     48,
+     47,
      0,
      "Southshore"
     ],
     [
-     49,
+     48,
      0,
      "Loremaster Dibbs"
     ],
     [
-     50,
+     49,
      164,
      "Orphan Matron Aria"
     ],
     [
-     51,
+     50,
      277,
      "Hinterlands"
     ],
     [
-     52,
+     51,
      174,
      "Aerie Peak"
     ]
@@ -9878,9 +9873,9 @@
     48,
     49
    ],
-   "seconds": 6534,
-   "min_s": 6375,
-   "max_s": 6687,
+   "seconds": 6541,
+   "min_s": 6381,
+   "max_s": 6694,
    "level_start": 46,
    "level_end": 47,
    "runs": 45,
@@ -9992,7 +9987,7 @@
     ],
     [
      22,
-     49,
+     53,
      "Booty Bay"
     ],
     [
@@ -10087,7 +10082,7 @@
     ],
     [
      41,
-     134,
+     136,
      "Booty Bay"
     ],
     [
@@ -19510,9 +19505,9 @@
     32,
     34
    ],
-   "seconds": 6266,
-   "min_s": 6033,
-   "max_s": 6665,
+   "seconds": 6265,
+   "min_s": 6031,
+   "max_s": 6664,
    "level_start": 31,
    "level_end": 32,
    "runs": 45,
@@ -19629,46 +19624,41 @@
     ],
     [
      23,
-     4,
-     "Bloodscalp Scavengers"
-    ],
-    [
-     24,
-     69,
+     72,
      "The Savage Coast: Crystal Spine Basilisks"
     ],
     [
-     25,
+     24,
      99,
      "Zimmix Sputterspark"
     ],
     [
-     26,
+     25,
      290,
      "Escort Zimmix Sputterspark"
     ],
     [
-     27,
+     26,
      96,
      "The Vile Reef"
     ],
     [
-     28,
+     27,
      128,
      "Grom'gol"
     ],
     [
-     29,
+     28,
      115,
      "Fly to Booty Bay"
     ],
     [
-     30,
+     29,
      114,
      "Booty Bay"
     ],
     [
-     31,
+     30,
      6,
      "Boat to Ratchet"
     ]
@@ -19710,7 +19700,7 @@
     ],
     [
      5,
-     420,
+     421,
      "Fly to Gadgetzan"
     ],
     [
@@ -20086,7 +20076,7 @@
     ],
     [
      13,
-     99,
+     100,
      "Alterac Mountains"
     ],
     [
@@ -20474,9 +20464,9 @@
     38,
     40
    ],
-   "seconds": 12164,
-   "min_s": 10795,
-   "max_s": 14188,
+   "seconds": 12172,
+   "min_s": 10802,
+   "max_s": 14195,
    "level_start": 36,
    "level_end": 38,
    "runs": 45,
@@ -20638,7 +20628,7 @@
     ],
     [
      32,
-     14,
+     15,
      "Grom'gol: Enemies in the Water"
     ],
     [
@@ -20713,7 +20703,7 @@
     ],
     [
      47,
-     154,
+     162,
      "Booty Bay"
     ],
     [
@@ -20753,7 +20743,7 @@
     ],
     [
      55,
-     246,
+     247,
      "Booty Bay"
     ],
     [
@@ -21020,9 +21010,9 @@
     40,
     42
    ],
-   "seconds": 20394,
-   "min_s": 19464,
-   "max_s": 21138,
+   "seconds": 19606,
+   "min_s": 18676,
+   "max_s": 20350,
    "level_start": 38,
    "level_end": 41,
    "runs": 45,
@@ -21434,7 +21424,7 @@
     ],
     [
      82,
-     104,
+     106,
      "Rotflesh Mushrooms"
     ],
     [
@@ -21444,7 +21434,7 @@
     ],
     [
      84,
-     147,
+     152,
      "Powderfuse Port"
     ],
     [
@@ -21509,17 +21499,17 @@
     ],
     [
      97,
-     1396,
+     1257,
      "The Twilight camps"
     ],
     [
      98,
-     509,
+     275,
      "The ogre mine"
     ],
     [
      99,
-     161,
+     14,
      "Crag'rog"
     ],
     [
@@ -21529,17 +21519,17 @@
     ],
     [
      101,
-     333,
+     109,
      "Bring Me His Head"
     ],
     [
      102,
-     176,
+     33,
      "Twilight's Shroud"
     ],
     [
      103,
-     105,
+     197,
      "Kargath"
     ],
     [
@@ -21576,9 +21566,9 @@
     42,
     45
    ],
-   "seconds": 20148,
-   "min_s": 18573,
-   "max_s": 23380,
+   "seconds": 20152,
+   "min_s": 18576,
+   "max_s": 23383,
    "level_start": 41,
    "level_end": 43,
    "runs": 45,
@@ -21730,12 +21720,12 @@
     ],
     [
      30,
-     18,
+     20,
      "Privateer Bloads"
     ],
     [
      31,
-     31,
+     34,
      "Booty Bay"
     ],
     [
@@ -24715,7 +24705,7 @@
     55,
     57
    ],
-   "seconds": 18372,
+   "seconds": 18359,
    "min_s": 16510,
    "max_s": 19679,
    "level_start": 53,
@@ -28483,7 +28473,7 @@
    "race": "Dwarf",
    "class": "DRUID",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 350978,
+   "total_s": 350990,
    "level_end": 60,
    "dings": [
     [
@@ -28652,79 +28642,79 @@
     ],
     [
      42,
-     174587
+     174545
     ],
     [
      43,
-     179141
+     179102
     ],
     [
      44,
-     185286
+     185248
     ],
     [
      45,
-     196840
+     196801
     ],
     [
      46,
-     208640
+     208602
     ],
     [
      47,
-     218053
+     218015
     ],
     [
      48,
-     226597
+     226565
     ],
     [
      49,
-     234631
+     234599
     ],
     [
      50,
-     244553
+     244522
     ],
     [
      51,
-     252322
+     252291
     ],
     [
      52,
-     261951
+     261920
     ],
     [
      53,
-     270423
+     270392
     ],
     [
      54,
-     280070
+     280038
     ],
     [
      55,
-     302266
+     302234
     ],
     [
      56,
-     316678
+     316646
     ],
     [
      57,
-     327418
+     327386
     ],
     [
      58,
-     336175
+     336144
     ],
     [
      59,
-     341801
+     341813
     ],
     [
      60,
-     350918
+     350930
     ]
    ]
   },
@@ -28733,7 +28723,7 @@
    "race": "Dwarf",
    "class": "HUNTER",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 324603,
+   "total_s": 324615,
    "level_end": 60,
    "dings": [
     [
@@ -28902,79 +28892,79 @@
     ],
     [
      42,
-     161713
+     161671
     ],
     [
      43,
-     165918
+     165880
     ],
     [
      44,
-     171897
+     171859
     ],
     [
      45,
-     182968
+     182930
     ],
     [
      46,
-     194348
+     194310
     ],
     [
      47,
-     203408
+     203370
     ],
     [
      48,
-     211529
+     211498
     ],
     [
      49,
-     219254
+     219222
     ],
     [
      50,
-     228899
+     228867
     ],
     [
      51,
-     236497
+     236466
     ],
     [
      52,
-     245206
+     245174
     ],
     [
      53,
-     253721
+     253689
     ],
     [
      54,
-     262011
+     261979
     ],
     [
      55,
-     279780
+     279748
     ],
     [
      56,
-     291901
+     291870
     ],
     [
      57,
-     302308
+     302276
     ],
     [
      58,
-     310757
+     310725
     ],
     [
      59,
-     316047
+     316059
     ],
     [
      60,
-     324543
+     324555
     ]
    ]
   },
@@ -28983,7 +28973,7 @@
    "race": "Dwarf",
    "class": "MAGE",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 334471,
+   "total_s": 334483,
    "level_end": 60,
    "dings": [
     [
@@ -29152,79 +29142,79 @@
     ],
     [
      42,
-     164727
+     164684
     ],
     [
      43,
-     169169
+     169130
     ],
     [
      44,
-     175122
+     175083
     ],
     [
      45,
-     186434
+     186396
     ],
     [
      46,
-     198021
+     197982
     ],
     [
      47,
-     207263
+     207225
     ],
     [
      48,
-     215603
+     215572
     ],
     [
      49,
-     223491
+     223459
     ],
     [
      50,
-     233271
+     233240
     ],
     [
      51,
-     240955
+     240923
     ],
     [
      52,
-     250287
+     250256
     ],
     [
      53,
-     258657
+     258625
     ],
     [
      54,
-     267738
+     267706
     ],
     [
      55,
-     287720
+     287688
     ],
     [
      56,
-     300987
+     300955
     ],
     [
      57,
-     311543
+     311512
     ],
     [
      58,
-     320147
+     320115
     ],
     [
      59,
-     325604
+     325617
     ],
     [
      60,
-     334411
+     334423
     ]
    ]
   },
@@ -29233,7 +29223,7 @@
    "race": "Dwarf",
    "class": "PALADIN",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 354334,
+   "total_s": 354346,
    "level_end": 60,
    "dings": [
     [
@@ -29402,79 +29392,79 @@
     ],
     [
      42,
-     171703
+     171660
     ],
     [
      43,
-     176562
+     176523
     ],
     [
      44,
-     182711
+     182673
     ],
     [
      45,
-     194297
+     194258
     ],
     [
      46,
-     206774
+     206736
     ],
     [
      47,
-     215604
+     215565
     ],
     [
      48,
-     225195
+     225164
     ],
     [
      49,
-     233274
+     233242
     ],
     [
      50,
-     242379
+     242347
     ],
     [
      51,
-     251302
+     251270
     ],
     [
      52,
-     260331
+     260299
     ],
     [
      53,
-     269720
+     269688
     ],
     [
      54,
-     279326
+     279294
     ],
     [
      55,
-     303735
+     303703
     ],
     [
      56,
-     319293
+     319261
     ],
     [
      57,
-     330142
+     330110
     ],
     [
      58,
-     339053
+     339021
     ],
     [
      59,
-     344846
+     344859
     ],
     [
      60,
-     354274
+     354286
     ]
    ]
   },
@@ -29483,7 +29473,7 @@
    "race": "Dwarf",
    "class": "PRIEST",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 348579,
+   "total_s": 348591,
    "level_end": 60,
    "dings": [
     [
@@ -29652,79 +29642,79 @@
     ],
     [
      42,
-     170123
+     170080
     ],
     [
      43,
-     174731
+     174693
     ],
     [
      44,
-     180911
+     180873
     ],
     [
      45,
-     192585
+     192547
     ],
     [
      46,
-     204481
+     204443
     ],
     [
      47,
-     213980
+     213941
     ],
     [
      48,
-     222682
+     222650
     ],
     [
      49,
-     230816
+     230784
     ],
     [
      50,
-     240800
+     240768
     ],
     [
      51,
-     248612
+     248580
     ],
     [
      52,
-     257131
+     257099
     ],
     [
      53,
-     266420
+     266389
     ],
     [
      54,
-     275640
+     275608
     ],
     [
      55,
-     298943
+     298911
     ],
     [
      56,
-     313928
+     313896
     ],
     [
      57,
-     324703
+     324671
     ],
     [
      58,
-     333537
+     333506
     ],
     [
      59,
-     339246
+     339259
     ],
     [
      60,
-     348519
+     348531
     ]
    ]
   },
@@ -29733,7 +29723,7 @@
    "race": "Dwarf",
    "class": "ROGUE",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 344440,
+   "total_s": 344453,
    "level_end": 60,
    "dings": [
     [
@@ -29902,79 +29892,79 @@
     ],
     [
      42,
-     168470
+     168428
     ],
     [
      43,
-     172972
+     172934
     ],
     [
      44,
-     179054
+     179016
     ],
     [
      45,
-     190597
+     190559
     ],
     [
      46,
-     202507
+     202468
     ],
     [
      47,
-     211908
+     211869
     ],
     [
      48,
-     220488
+     220456
     ],
     [
      49,
-     228540
+     228508
     ],
     [
      50,
-     238457
+     238425
     ],
     [
      51,
-     246225
+     246194
     ],
     [
      52,
-     255363
+     255332
     ],
     [
      53,
-     264185
+     264154
     ],
     [
      54,
-     273599
+     273567
     ],
     [
      55,
-     295795
+     295763
     ],
     [
      56,
-     310207
+     310176
     ],
     [
      57,
-     320881
+     320849
     ],
     [
      58,
-     329638
+     329606
     ],
     [
      59,
-     335263
+     335276
     ],
     [
      60,
-     344380
+     344393
     ]
    ]
   },
@@ -29983,7 +29973,7 @@
    "race": "Dwarf",
    "class": "SHAMAN",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 345820,
+   "total_s": 345733,
    "level_end": 60,
    "dings": [
     [
@@ -30152,79 +30142,79 @@
     ],
     [
      42,
-     169432
+     169390
     ],
     [
      43,
-     174180
+     174142
     ],
     [
      44,
-     180562
+     180524
     ],
     [
      45,
-     191944
+     191906
     ],
     [
      46,
-     204179
+     204141
     ],
     [
      47,
-     213193
+     212800
     ],
     [
      48,
-     222525
+     222145
     ],
     [
      49,
-     230446
+     230060
     ],
     [
      50,
-     239415
+     239029
     ],
     [
      51,
-     248253
+     247867
     ],
     [
      52,
-     256860
+     256664
     ],
     [
      53,
-     266185
+     265811
     ],
     [
      54,
-     275010
+     274879
     ],
     [
      55,
-     297206
+     297075
     ],
     [
      56,
-     311618
+     311487
     ],
     [
      57,
-     322260
+     322129
     ],
     [
      58,
-     331018
+     330886
     ],
     [
      59,
-     336643
+     336556
     ],
     [
      60,
-     345760
+     345673
     ]
    ]
   },
@@ -30233,7 +30223,7 @@
    "race": "Dwarf",
    "class": "WARLOCK",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 329954,
+   "total_s": 329966,
    "level_end": 60,
    "dings": [
     [
@@ -30402,79 +30392,79 @@
     ],
     [
      42,
-     163270
+     163228
     ],
     [
      43,
-     167656
+     167618
     ],
     [
      44,
-     173575
+     173537
     ],
     [
      45,
-     185011
+     184973
     ],
     [
      46,
-     196495
+     196456
     ],
     [
      47,
-     205652
+     205613
     ],
     [
      48,
-     213872
+     213840
     ],
     [
      49,
-     221684
+     221652
     ],
     [
      50,
-     231397
+     231365
     ],
     [
      51,
-     239038
+     239006
     ],
     [
      52,
-     248203
+     248172
     ],
     [
      53,
-     256482
+     256451
     ],
     [
      54,
-     265263
+     265231
     ],
     [
      55,
-     284138
+     284106
     ],
     [
      56,
-     296833
+     296801
     ],
     [
      57,
-     307343
+     307311
     ],
     [
      58,
-     315869
+     315838
     ],
     [
      59,
-     321243
+     321255
     ],
     [
      60,
-     329894
+     329906
     ]
    ]
   },
@@ -30483,7 +30473,7 @@
    "race": "Dwarf",
    "class": "WARRIOR",
    "start": "forever/alliance/dwarf/01-dun-morogh",
-   "total_s": 360356,
+   "total_s": 360368,
    "level_end": 60,
    "dings": [
     [
@@ -30652,79 +30642,79 @@
     ],
     [
      42,
-     174212
+     174169
     ],
     [
      43,
-     178806
+     178768
     ],
     [
      44,
-     185230
+     185191
     ],
     [
      45,
-     197145
+     197107
     ],
     [
      46,
-     209248
+     209209
     ],
     [
      47,
-     218905
+     218866
     ],
     [
      48,
-     227872
+     227840
     ],
     [
      49,
-     236149
+     236118
     ],
     [
      50,
-     246270
+     246238
     ],
     [
      51,
-     254166
+     254135
     ],
     [
      52,
-     263848
+     263816
     ],
     [
      53,
-     272831
+     272799
     ],
     [
      54,
-     283288
+     283256
     ],
     [
      55,
-     308804
+     308772
     ],
     [
      56,
-     324934
+     324902
     ],
     [
      57,
-     335847
+     335816
     ],
     [
      58,
-     344836
+     344804
     ],
     [
      59,
-     350713
+     350725
     ],
     [
      60,
-     360296
+     360308
     ]
    ]
   },
@@ -30733,7 +30723,7 @@
    "race": "Gnome",
    "class": "DRUID",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 351047,
+   "total_s": 351059,
    "level_end": 60,
    "dings": [
     [
@@ -30902,79 +30892,79 @@
     ],
     [
      42,
-     174656
+     174614
     ],
     [
      43,
-     179210
+     179171
     ],
     [
      44,
-     185355
+     185317
     ],
     [
      45,
-     196909
+     196870
     ],
     [
      46,
-     208709
+     208671
     ],
     [
      47,
-     218122
+     218084
     ],
     [
      48,
-     226666
+     226634
     ],
     [
      49,
-     234700
+     234668
     ],
     [
      50,
-     244623
+     244591
     ],
     [
      51,
-     252391
+     252360
     ],
     [
      52,
-     262021
+     261989
     ],
     [
      53,
-     270492
+     270461
     ],
     [
      54,
-     280139
+     280107
     ],
     [
      55,
-     302335
+     302303
     ],
     [
      56,
-     316747
+     316715
     ],
     [
      57,
-     327487
+     327455
     ],
     [
      58,
-     336245
+     336213
     ],
     [
      59,
-     341870
+     341882
     ],
     [
      60,
-     350987
+     350999
     ]
    ]
   },
@@ -30983,7 +30973,7 @@
    "race": "Gnome",
    "class": "HUNTER",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 324890,
+   "total_s": 324902,
    "level_end": 60,
    "dings": [
     [
@@ -31152,79 +31142,79 @@
     ],
     [
      42,
-     161845
+     161803
     ],
     [
      43,
-     166176
+     166137
     ],
     [
      44,
-     171995
+     171956
     ],
     [
      45,
-     183066
+     183027
     ],
     [
      46,
-     194446
+     194408
     ],
     [
      47,
-     203518
+     203479
     ],
     [
      48,
-     211627
+     211595
     ],
     [
      49,
-     219351
+     219320
     ],
     [
      50,
-     228997
+     228965
     ],
     [
      51,
-     236595
+     236563
     ],
     [
      52,
-     245606
+     245574
     ],
     [
      53,
-     253829
+     253797
     ],
     [
      54,
-     262298
+     262267
     ],
     [
      55,
-     280067
+     280035
     ],
     [
      56,
-     292189
+     292157
     ],
     [
      57,
-     302595
+     302564
     ],
     [
      58,
-     311045
+     311013
     ],
     [
      59,
-     316334
+     316347
     ],
     [
      60,
-     324830
+     324842
     ]
    ]
   },
@@ -31233,7 +31223,7 @@
    "race": "Gnome",
    "class": "MAGE",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 333734,
+   "total_s": 333747,
    "level_end": 60,
    "dings": [
     [
@@ -31402,79 +31392,79 @@
     ],
     [
      42,
-     165000
+     164958
     ],
     [
      43,
-     169442
+     169404
     ],
     [
      44,
-     175395
+     175357
     ],
     [
      45,
-     186708
+     186669
     ],
     [
      46,
-     198294
+     198256
     ],
     [
      47,
-     207537
+     207498
     ],
     [
      48,
-     215877
+     215845
     ],
     [
      49,
-     223770
+     223738
     ],
     [
      50,
-     233551
+     233519
     ],
     [
      51,
-     241235
+     241203
     ],
     [
      52,
-     249525
+     249494
     ],
     [
      53,
-     258476
+     258444
     ],
     [
      54,
-     267001
+     266969
     ],
     [
      55,
-     286983
+     286952
     ],
     [
      56,
-     300251
+     300219
     ],
     [
      57,
-     310807
+     310775
     ],
     [
      58,
-     319410
+     319379
     ],
     [
      59,
-     324868
+     324880
     ],
     [
      60,
-     333674
+     333687
     ]
    ]
   },
@@ -31483,7 +31473,7 @@
    "race": "Gnome",
    "class": "PALADIN",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 354865,
+   "total_s": 354877,
    "level_end": 60,
    "dings": [
     [
@@ -31652,79 +31642,79 @@
     ],
     [
      42,
-     171721
+     171678
     ],
     [
      43,
-     176385
+     176347
     ],
     [
      44,
-     182635
+     182596
     ],
     [
      45,
-     194430
+     194391
     ],
     [
      46,
-     206429
+     206391
     ],
     [
      47,
-     216013
+     215974
     ],
     [
      48,
-     224839
+     224807
     ],
     [
      49,
-     233047
+     233015
     ],
     [
      50,
-     243099
+     243068
     ],
     [
      51,
-     250953
+     250922
     ],
     [
      52,
-     260892
+     260860
     ],
     [
      53,
-     269549
+     269517
     ],
     [
      54,
-     279857
+     279825
     ],
     [
      55,
-     304267
+     304235
     ],
     [
      56,
-     319824
+     319792
     ],
     [
      57,
-     330673
+     330641
     ],
     [
      58,
-     339584
+     339553
     ],
     [
      59,
-     345377
+     345390
     ],
     [
      60,
-     354805
+     354817
     ]
    ]
   },
@@ -31733,7 +31723,7 @@
    "race": "Gnome",
    "class": "PRIEST",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 348512,
+   "total_s": 348525,
    "level_end": 60,
    "dings": [
     [
@@ -31902,79 +31892,79 @@
     ],
     [
      42,
-     170071
+     170029
     ],
     [
      43,
-     174554
+     174516
     ],
     [
      44,
-     180894
+     180856
     ],
     [
      45,
-     192568
+     192530
     ],
     [
      46,
-     204465
+     204426
     ],
     [
      47,
-     213951
+     213912
     ],
     [
      48,
-     222665
+     222633
     ],
     [
      49,
-     230799
+     230767
     ],
     [
      50,
-     240783
+     240752
     ],
     [
      51,
-     248595
+     248563
     ],
     [
      52,
-     257114
+     257083
     ],
     [
      53,
-     266403
+     266372
     ],
     [
      54,
-     275574
+     275542
     ],
     [
      55,
-     298877
+     298845
     ],
     [
      56,
-     313862
+     313830
     ],
     [
      57,
-     324637
+     324605
     ],
     [
      58,
-     333471
+     333439
     ],
     [
      59,
-     339180
+     339193
     ],
     [
      60,
-     348452
+     348465
     ]
    ]
   },
@@ -31983,7 +31973,7 @@
    "race": "Gnome",
    "class": "ROGUE",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 344509,
+   "total_s": 344522,
    "level_end": 60,
    "dings": [
     [
@@ -32152,79 +32142,79 @@
     ],
     [
      42,
-     168539
+     168497
     ],
     [
      43,
-     173041
+     173003
     ],
     [
      44,
-     179123
+     179085
     ],
     [
      45,
-     190666
+     190628
     ],
     [
      46,
-     202576
+     202537
     ],
     [
      47,
-     211977
+     211938
     ],
     [
      48,
-     220557
+     220525
     ],
     [
      49,
-     228609
+     228577
     ],
     [
      50,
-     238526
+     238494
     ],
     [
      51,
-     246294
+     246263
     ],
     [
      52,
-     255432
+     255401
     ],
     [
      53,
-     264254
+     264223
     ],
     [
      54,
-     273668
+     273637
     ],
     [
      55,
-     295864
+     295833
     ],
     [
      56,
-     310277
+     310245
     ],
     [
      57,
-     320950
+     320918
     ],
     [
      58,
-     329707
+     329675
     ],
     [
      59,
-     335332
+     335345
     ],
     [
      60,
-     344449
+     344462
     ]
    ]
   },
@@ -32233,7 +32223,7 @@
    "race": "Gnome",
    "class": "SHAMAN",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 345865,
+   "total_s": 345877,
    "level_end": 60,
    "dings": [
     [
@@ -32402,79 +32392,79 @@
     ],
     [
      42,
-     169744
+     169701
     ],
     [
      43,
-     174204
+     174166
     ],
     [
      44,
-     180780
+     180742
     ],
     [
      45,
-     192078
+     192039
     ],
     [
      46,
-     204207
+     204169
     ],
     [
      47,
-     212866
+     212828
     ],
     [
      48,
-     222205
+     222173
     ],
     [
      49,
-     230186
+     230155
     ],
     [
      50,
-     239088
+     239056
     ],
     [
      51,
-     247926
+     247894
     ],
     [
      52,
-     256837
+     256805
     ],
     [
      53,
-     265877
+     265846
     ],
     [
      54,
-     275055
+     275023
     ],
     [
      55,
-     297251
+     297219
     ],
     [
      56,
-     311663
+     311631
     ],
     [
      57,
-     322305
+     322273
     ],
     [
      58,
-     331062
+     331031
     ],
     [
      59,
-     336688
+     336700
     ],
     [
      60,
-     345805
+     345817
     ]
    ]
   },
@@ -32483,7 +32473,7 @@
    "race": "Gnome",
    "class": "WARLOCK",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 330579,
+   "total_s": 330591,
    "level_end": 60,
    "dings": [
     [
@@ -32652,79 +32642,79 @@
     ],
     [
      42,
-     164268
+     164226
     ],
     [
      43,
-     168603
+     168565
     ],
     [
      44,
-     174574
+     174535
     ],
     [
      45,
-     185893
+     185854
     ],
     [
      46,
-     197626
+     197587
     ],
     [
      47,
-     206788
+     206750
     ],
     [
      48,
-     215014
+     214983
     ],
     [
      49,
-     222832
+     222801
     ],
     [
      50,
-     231462
+     231430
     ],
     [
      51,
-     240172
+     240141
     ],
     [
      52,
-     248762
+     248730
     ],
     [
      53,
-     257462
+     257430
     ],
     [
      54,
-     265887
+     265856
     ],
     [
      55,
-     284763
+     284731
     ],
     [
      56,
-     297457
+     297426
     ],
     [
      57,
-     307968
+     307936
     ],
     [
      58,
-     316494
+     316462
     ],
     [
      59,
-     321868
+     321880
     ],
     [
      60,
-     330519
+     330531
     ]
    ]
   },
@@ -32733,7 +32723,7 @@
    "race": "Gnome",
    "class": "WARRIOR",
    "start": "forever/alliance/gnome/01-dun-morogh",
-   "total_s": 360411,
+   "total_s": 360424,
    "level_end": 60,
    "dings": [
     [
@@ -32902,79 +32892,79 @@
     ],
     [
      42,
-     174267
+     174225
     ],
     [
      43,
-     178862
+     178824
     ],
     [
      44,
-     185285
+     185247
     ],
     [
      45,
-     197201
+     197162
     ],
     [
      46,
-     209303
+     209265
     ],
     [
      47,
-     218960
+     218922
     ],
     [
      48,
-     227927
+     227896
     ],
     [
      49,
-     236205
+     236173
     ],
     [
      50,
-     246325
+     246294
     ],
     [
      51,
-     254222
+     254190
     ],
     [
      52,
-     263904
+     263872
     ],
     [
      53,
-     272886
+     272854
     ],
     [
      54,
-     283343
+     283311
     ],
     [
      55,
-     308859
+     308828
     ],
     [
      56,
-     324989
+     324958
     ],
     [
      57,
-     335903
+     335871
     ],
     [
      58,
-     344891
+     344860
     ],
     [
      59,
-     350768
+     350781
     ],
     [
      60,
-     360351
+     360364
     ]
    ]
   },
@@ -32983,7 +32973,7 @@
    "race": "Human",
    "class": "DRUID",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 351451,
+   "total_s": 351463,
    "level_end": 60,
    "dings": [
     [
@@ -33152,79 +33142,79 @@
     ],
     [
      42,
-     174807
+     174765
     ],
     [
      43,
-     178792
+     178753
     ],
     [
      44,
-     185890
+     185852
     ],
     [
      45,
-     197059
+     197020
     ],
     [
      46,
-     208301
+     208262
     ],
     [
      47,
-     217725
+     217687
     ],
     [
      48,
-     226882
+     226850
     ],
     [
      49,
-     234605
+     234573
     ],
     [
      50,
-     245928
+     245897
     ],
     [
      51,
-     252044
+     252013
     ],
     [
      52,
-     262351
+     262319
     ],
     [
      53,
-     270160
+     270128
     ],
     [
      54,
-     280542
+     280511
     ],
     [
      55,
-     302738
+     302707
     ],
     [
      56,
-     317151
+     317119
     ],
     [
      57,
-     327891
+     327859
     ],
     [
      58,
-     336648
+     336617
     ],
     [
      59,
-     342274
+     342286
     ],
     [
      60,
-     351391
+     351403
     ]
    ]
   },
@@ -33233,7 +33223,7 @@
    "race": "Human",
    "class": "HUNTER",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 326029,
+   "total_s": 326041,
    "level_end": 60,
    "dings": [
     [
@@ -33402,79 +33392,79 @@
     ],
     [
      42,
-     162978
+     162936
     ],
     [
      43,
-     166792
+     166754
     ],
     [
      44,
-     173551
+     173512
     ],
     [
      45,
-     183828
+     183789
     ],
     [
      46,
-     195071
+     195032
     ],
     [
      47,
-     204154
+     204116
     ],
     [
      48,
-     212631
+     212600
     ],
     [
      49,
-     220273
+     220241
     ],
     [
      50,
-     231319
+     231287
     ],
     [
      51,
-     237265
+     237233
     ],
     [
      52,
-     246724
+     246692
     ],
     [
      53,
-     254499
+     254468
     ],
     [
      54,
-     263437
+     263405
     ],
     [
      55,
-     281206
+     281174
     ],
     [
      56,
-     293328
+     293296
     ],
     [
      57,
-     303734
+     303702
     ],
     [
      58,
-     312183
+     312152
     ],
     [
      59,
-     317473
+     317485
     ],
     [
      60,
-     325969
+     325981
     ]
    ]
   },
@@ -33483,7 +33473,7 @@
    "race": "Human",
    "class": "MAGE",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 335512,
+   "total_s": 335525,
    "level_end": 60,
    "dings": [
     [
@@ -33652,79 +33642,79 @@
     ],
     [
      42,
-     166556
+     166514
     ],
     [
      43,
-     170455
+     170417
     ],
     [
      44,
-     177355
+     177316
     ],
     [
      45,
-     188289
+     188250
     ],
     [
      46,
-     199316
+     199278
     ],
     [
      47,
-     208570
+     208532
     ],
     [
      48,
-     217443
+     217411
     ],
     [
      49,
-     225100
+     225068
     ],
     [
      50,
-     236282
+     236250
     ],
     [
      51,
-     242313
+     242281
     ],
     [
      52,
-     251252
+     251220
     ],
     [
      53,
-     260095
+     260063
     ],
     [
      54,
-     268779
+     268748
     ],
     [
      55,
-     288762
+     288730
     ],
     [
      56,
-     302029
+     301997
     ],
     [
      57,
-     312585
+     312553
     ],
     [
      58,
-     321188
+     321157
     ],
     [
      59,
-     326646
+     326658
     ],
     [
      60,
-     335452
+     335465
     ]
    ]
   },
@@ -33733,7 +33723,7 @@
    "race": "Human",
    "class": "PALADIN",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 355875,
+   "total_s": 355887,
    "level_end": 60,
    "dings": [
     [
@@ -33902,79 +33892,79 @@
     ],
     [
      42,
-     172563
+     172521
     ],
     [
      43,
-     177227
+     177189
     ],
     [
      44,
-     183477
+     183438
     ],
     [
      45,
-     195367
+     195328
     ],
     [
      46,
-     207271
+     207233
     ],
     [
      47,
-     216855
+     216817
     ],
     [
      48,
-     225681
+     225649
     ],
     [
      49,
-     234171
+     234139
     ],
     [
      50,
-     245115
+     245083
     ],
     [
      51,
-     251796
+     251764
     ],
     [
      52,
-     261871
+     261839
     ],
     [
      53,
-     270398
+     270367
     ],
     [
      54,
-     280866
+     280835
     ],
     [
      55,
-     305276
+     305244
     ],
     [
      56,
-     320833
+     320802
     ],
     [
      57,
-     331682
+     331651
     ],
     [
      58,
-     340594
+     340562
     ],
     [
      59,
-     346387
+     346399
     ],
     [
      60,
-     355815
+     355827
     ]
    ]
   },
@@ -33983,7 +33973,7 @@
    "race": "Human",
    "class": "PRIEST",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 350169,
+   "total_s": 350182,
    "level_end": 60,
    "dings": [
     [
@@ -34152,79 +34142,79 @@
     ],
     [
      42,
-     171390
+     171348
     ],
     [
      43,
-     175417
+     175379
     ],
     [
      44,
-     182553
+     182515
     ],
     [
      45,
-     193840
+     193801
     ],
     [
      46,
-     205177
+     205138
     ],
     [
      47,
-     214687
+     214648
     ],
     [
      48,
-     223989
+     223957
     ],
     [
      49,
-     231824
+     231793
     ],
     [
      50,
-     243210
+     243178
     ],
     [
      51,
-     249368
+     249337
     ],
     [
      52,
-     258597
+     258565
     ],
     [
      53,
-     267723
+     267691
     ],
     [
      54,
-     277231
+     277199
     ],
     [
      55,
-     300534
+     300502
     ],
     [
      56,
-     315518
+     315487
     ],
     [
      57,
-     326293
+     326262
     ],
     [
      58,
-     335128
+     335096
     ],
     [
      59,
-     340837
+     340849
     ],
     [
      60,
-     350109
+     350122
     ]
    ]
   },
@@ -34233,7 +34223,7 @@
    "race": "Human",
    "class": "ROGUE",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 346427,
+   "total_s": 346439,
    "level_end": 60,
    "dings": [
     [
@@ -34402,79 +34392,79 @@
     ],
     [
      42,
-     169981
+     169938
     ],
     [
      43,
-     174140
+     174102
     ],
     [
      44,
-     180474
+     180436
     ],
     [
      45,
-     191872
+     191834
     ],
     [
      46,
-     203528
+     203490
     ],
     [
      47,
-     212953
+     212914
     ],
     [
      48,
-     221787
+     221755
     ],
     [
      49,
-     229853
+     229821
     ],
     [
      50,
-     241021
+     240989
     ],
     [
      51,
-     247286
+     247254
     ],
     [
      52,
-     257376
+     257344
     ],
     [
      53,
-     265400
+     265369
     ],
     [
      54,
-     275585
+     275554
     ],
     [
      55,
-     297781
+     297750
     ],
     [
      56,
-     312194
+     312162
     ],
     [
      57,
-     322867
+     322835
     ],
     [
      58,
-     331624
+     331593
     ],
     [
      59,
-     337250
+     337262
     ],
     [
      60,
-     346367
+     346379
     ]
    ]
   },
@@ -34483,7 +34473,7 @@
    "race": "Human",
    "class": "SHAMAN",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 355123,
+   "total_s": 355136,
    "level_end": 60,
    "dings": [
     [
@@ -34652,79 +34642,79 @@
     ],
     [
      42,
-     178163
+     178121
     ],
     [
      43,
-     182148
+     182110
     ],
     [
      44,
-     189584
+     189545
     ],
     [
      45,
-     200753
+     200714
     ],
     [
      46,
-     211987
+     211948
     ],
     [
      47,
-     221411
+     221373
     ],
     [
      48,
-     230598
+     230566
     ],
     [
      49,
-     238331
+     238299
     ],
     [
      50,
-     249648
+     249617
     ],
     [
      51,
-     255764
+     255733
     ],
     [
      52,
-     266071
+     266039
     ],
     [
      53,
-     273894
+     273863
     ],
     [
      54,
-     284314
+     284282
     ],
     [
      55,
-     306510
+     306478
     ],
     [
      56,
-     320922
+     320890
     ],
     [
      57,
-     331564
+     331532
     ],
     [
      58,
-     340321
+     340289
     ],
     [
      59,
-     345946
+     345959
     ],
     [
      60,
-     355063
+     355076
     ]
    ]
   },
@@ -34733,7 +34723,7 @@
    "race": "Human",
    "class": "WARLOCK",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 333441,
+   "total_s": 333454,
    "level_end": 60,
    "dings": [
     [
@@ -34902,79 +34892,79 @@
     ],
     [
      42,
-     166440
+     166398
     ],
     [
      43,
-     170558
+     170520
     ],
     [
      44,
-     176477
+     176439
     ],
     [
      45,
-     188270
+     188232
     ],
     [
      46,
-     199659
+     199621
     ],
     [
      47,
-     208816
+     208778
     ],
     [
      48,
-     217170
+     217139
     ],
     [
      49,
-     225136
+     225105
     ],
     [
      50,
-     235741
+     235709
     ],
     [
      51,
-     242249
+     242217
     ],
     [
      52,
-     251647
+     251615
     ],
     [
      53,
-     259667
+     259635
     ],
     [
      54,
-     268750
+     268718
     ],
     [
      55,
-     287625
+     287594
     ],
     [
      56,
-     300320
+     300288
     ],
     [
      57,
-     310830
+     310799
     ],
     [
      58,
-     319357
+     319325
     ],
     [
      59,
-     324730
+     324743
     ],
     [
      60,
-     333381
+     333394
     ]
    ]
   },
@@ -34983,7 +34973,7 @@
    "race": "Human",
    "class": "WARRIOR",
    "start": "forever/alliance/human/01-elwynn-forest",
-   "total_s": 362402,
+   "total_s": 362415,
    "level_end": 60,
    "dings": [
     [
@@ -35152,79 +35142,79 @@
     ],
     [
      42,
-     175962
+     175920
     ],
     [
      43,
-     180075
+     180037
     ],
     [
      44,
-     186927
+     186888
     ],
     [
      45,
-     198401
+     198363
     ],
     [
      46,
-     210366
+     210328
     ],
     [
      47,
-     220047
+     220009
     ],
     [
      48,
-     229410
+     229379
     ],
     [
      49,
-     237569
+     237538
     ],
     [
      50,
-     249090
+     249059
     ],
     [
      51,
-     255334
+     255303
     ],
     [
      52,
-     265951
+     265919
     ],
     [
      53,
-     274152
+     274120
     ],
     [
      54,
-     285334
+     285302
     ],
     [
      55,
-     310850
+     310819
     ],
     [
      56,
-     326980
+     326949
     ],
     [
      57,
-     337894
+     337862
     ],
     [
      58,
-     346882
+     346851
     ],
     [
      59,
-     352759
+     352772
     ],
     [
      60,
-     362342
+     362355
     ]
    ]
   },
@@ -35233,7 +35223,7 @@
    "race": "NightElf",
    "class": "DRUID",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 360158,
+   "total_s": 360170,
    "level_end": 60,
    "dings": [
     [
@@ -35402,79 +35392,79 @@
     ],
     [
      42,
-     183644
+     183602
     ],
     [
      43,
-     188197
+     188159
     ],
     [
      44,
-     194343
+     194304
     ],
     [
      45,
-     205991
+     205953
     ],
     [
      46,
-     217697
+     217659
     ],
     [
      47,
-     227110
+     227072
     ],
     [
      48,
-     235653
+     235622
     ],
     [
      49,
-     243969
+     243938
     ],
     [
      50,
-     253616
+     253584
     ],
     [
      51,
-     261379
+     261347
     ],
     [
      52,
-     271093
+     271061
     ],
     [
      53,
-     279485
+     279453
     ],
     [
      54,
-     289250
+     289218
     ],
     [
      55,
-     311446
+     311414
     ],
     [
      56,
-     325858
+     325826
     ],
     [
      57,
-     336598
+     336566
     ],
     [
      58,
-     345355
+     345324
     ],
     [
      59,
-     350981
+     350993
     ],
     [
      60,
-     360098
+     360110
     ]
    ]
   },
@@ -35483,7 +35473,7 @@
    "race": "NightElf",
    "class": "HUNTER",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 327204,
+   "total_s": 327217,
    "level_end": 60,
    "dings": [
     [
@@ -35652,79 +35642,79 @@
     ],
     [
      42,
-     164166
+     164124
     ],
     [
      43,
-     167980
+     167941
     ],
     [
      44,
-     174739
+     174700
     ],
     [
      45,
-     185016
+     184977
     ],
     [
      46,
-     196259
+     196220
     ],
     [
      47,
-     205342
+     205303
     ],
     [
      48,
-     213819
+     213787
     ],
     [
      49,
-     221461
+     221429
     ],
     [
      50,
-     232507
+     232475
     ],
     [
      51,
-     238453
+     238421
     ],
     [
      52,
-     247912
+     247880
     ],
     [
      53,
-     255687
+     255656
     ],
     [
      54,
-     264612
+     264581
     ],
     [
      55,
-     282381
+     282349
     ],
     [
      56,
-     294503
+     294471
     ],
     [
      57,
-     304909
+     304878
     ],
     [
      58,
-     313359
+     313327
     ],
     [
      59,
-     318648
+     318661
     ],
     [
      60,
-     327144
+     327157
     ]
    ]
   },
@@ -35733,7 +35723,7 @@
    "race": "NightElf",
    "class": "MAGE",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 336901,
+   "total_s": 336914,
    "level_end": 60,
    "dings": [
     [
@@ -35902,79 +35892,79 @@
     ],
     [
      42,
-     166826
+     166783
     ],
     [
      43,
-     171022
+     170983
     ],
     [
      44,
-     177620
+     177582
     ],
     [
      45,
-     188554
+     188516
     ],
     [
      46,
-     199582
+     199543
     ],
     [
      47,
-     209763
+     209725
     ],
     [
      48,
-     217866
+     217834
     ],
     [
      49,
-     225369
+     225338
     ],
     [
      50,
-     236702
+     236671
     ],
     [
      51,
-     242582
+     242550
     ],
     [
      52,
-     252583
+     252552
     ],
     [
      53,
-     260295
+     260263
     ],
     [
      54,
-     270168
+     270137
     ],
     [
      55,
-     290151
+     290119
     ],
     [
      56,
-     303418
+     303386
     ],
     [
      57,
-     313974
+     313942
     ],
     [
      58,
-     322577
+     322546
     ],
     [
      59,
-     328035
+     328047
     ],
     [
      60,
-     336841
+     336854
     ]
    ]
   },
@@ -35983,7 +35973,7 @@
    "race": "NightElf",
    "class": "PALADIN",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 383807,
+   "total_s": 383820,
    "level_end": 60,
    "dings": [
     [
@@ -36152,79 +36142,79 @@
     ],
     [
      42,
-     200184
+     200142
     ],
     [
      43,
-     204557
+     204518
     ],
     [
      44,
-     211460
+     211422
     ],
     [
      45,
-     222864
+     222825
     ],
     [
      46,
-     234304
+     234266
     ],
     [
      47,
-     244829
+     244791
     ],
     [
      48,
-     253534
+     253503
     ],
     [
      49,
-     261249
+     261218
     ],
     [
      50,
-     272854
+     272822
     ],
     [
      51,
-     278904
+     278872
     ],
     [
      52,
-     289633
+     289601
     ],
     [
      53,
-     297518
+     297486
     ],
     [
      54,
-     308799
+     308767
     ],
     [
      55,
-     333209
+     333177
     ],
     [
      56,
-     348766
+     348734
     ],
     [
      57,
-     359615
+     359583
     ],
     [
      58,
-     368526
+     368495
     ],
     [
      59,
-     374320
+     374332
     ],
     [
      60,
-     383747
+     383760
     ]
    ]
   },
@@ -36233,7 +36223,7 @@
    "race": "NightElf",
    "class": "PRIEST",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 352007,
+   "total_s": 352020,
    "level_end": 60,
    "dings": [
     [
@@ -36402,79 +36392,79 @@
     ],
     [
      42,
-     173133
+     173091
     ],
     [
      43,
-     177267
+     177229
     ],
     [
      44,
-     184290
+     184252
     ],
     [
      45,
-     195577
+     195538
     ],
     [
      46,
-     206914
+     206875
     ],
     [
      47,
-     216424
+     216386
     ],
     [
      48,
-     225800
+     225768
     ],
     [
      49,
-     233566
+     233534
     ],
     [
      50,
-     244951
+     244920
     ],
     [
      51,
-     251110
+     251078
     ],
     [
      52,
-     260414
+     260382
     ],
     [
      53,
-     269482
+     269450
     ],
     [
      54,
-     279069
+     279037
     ],
     [
      55,
-     302371
+     302340
     ],
     [
      56,
-     317356
+     317325
     ],
     [
      57,
-     328131
+     328100
     ],
     [
      58,
-     336966
+     336934
     ],
     [
      59,
-     342675
+     342687
     ],
     [
      60,
-     351947
+     351960
     ]
    ]
   },
@@ -36483,7 +36473,7 @@
    "race": "NightElf",
    "class": "ROGUE",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 347406,
+   "total_s": 347419,
    "level_end": 60,
    "dings": [
     [
@@ -36652,79 +36642,79 @@
     ],
     [
      42,
-     171152
+     171110
     ],
     [
      43,
-     175137
+     175099
     ],
     [
      44,
-     181705
+     181667
     ],
     [
      45,
-     192866
+     192827
     ],
     [
      46,
-     204521
+     204483
     ],
     [
      47,
-     213946
+     213908
     ],
     [
      48,
-     222851
+     222819
     ],
     [
      49,
-     230850
+     230819
     ],
     [
      50,
-     242168
+     242136
     ],
     [
      51,
-     248284
+     248252
     ],
     [
      52,
-     258321
+     258289
     ],
     [
      53,
-     266396
+     266364
     ],
     [
      54,
-     276565
+     276534
     ],
     [
      55,
-     298761
+     298730
     ],
     [
      56,
-     313174
+     313142
     ],
     [
      57,
-     323847
+     323815
     ],
     [
      58,
-     332604
+     332573
     ],
     [
      59,
-     338229
+     338242
     ],
     [
      60,
-     347346
+     347359
     ]
    ]
   },
@@ -36733,7 +36723,7 @@
    "race": "NightElf",
    "class": "SHAMAN",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 361743,
+   "total_s": 361755,
    "level_end": 60,
    "dings": [
     [
@@ -36902,79 +36892,79 @@
     ],
     [
      42,
-     184627
+     184585
     ],
     [
      43,
-     188911
+     188873
     ],
     [
      44,
-     196044
+     196005
     ],
     [
      45,
-     207212
+     207174
     ],
     [
      46,
-     218446
+     218408
     ],
     [
      47,
-     228790
+     228751
     ],
     [
      48,
-     237194
+     237162
     ],
     [
      49,
-     244799
+     244768
     ],
     [
      50,
-     256268
+     256236
     ],
     [
      51,
-     262233
+     262201
     ],
     [
      52,
-     272592
+     272560
     ],
     [
      53,
-     280363
+     280332
     ],
     [
      54,
-     290933
+     290901
     ],
     [
      55,
-     313129
+     313097
     ],
     [
      56,
-     327541
+     327509
     ],
     [
      57,
-     338183
+     338151
     ],
     [
      58,
-     346940
+     346909
     ],
     [
      59,
-     352565
+     352578
     ],
     [
      60,
-     361683
+     361695
     ]
    ]
   },
@@ -36983,7 +36973,7 @@
    "race": "NightElf",
    "class": "WARLOCK",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 345071,
+   "total_s": 345084,
    "level_end": 60,
    "dings": [
     [
@@ -37152,79 +37142,79 @@
     ],
     [
      42,
-     178092
+     178050
     ],
     [
      43,
-     182244
+     182206
     ],
     [
      44,
-     188806
+     188768
     ],
     [
      45,
-     199867
+     199828
     ],
     [
      46,
-     210791
+     210753
     ],
     [
      47,
-     220888
+     220850
     ],
     [
      48,
-     228841
+     228809
     ],
     [
      49,
-     236296
+     236264
     ],
     [
      50,
-     247561
+     247530
     ],
     [
      51,
-     253398
+     253366
     ],
     [
      52,
-     263202
+     263171
     ],
     [
      53,
-     270852
+     270820
     ],
     [
      54,
-     280380
+     280348
     ],
     [
      55,
-     299255
+     299223
     ],
     [
      56,
-     311950
+     311918
     ],
     [
      57,
-     322460
+     322428
     ],
     [
      58,
-     330986
+     330955
     ],
     [
      59,
-     336360
+     336372
     ],
     [
      60,
-     345011
+     345024
     ]
    ]
   },
@@ -37233,7 +37223,7 @@
    "race": "NightElf",
    "class": "WARRIOR",
    "start": "forever/alliance/nightelf/01-teldrassil",
-   "total_s": 363022,
+   "total_s": 363035,
    "level_end": 60,
    "dings": [
     [
@@ -37402,79 +37392,79 @@
     ],
     [
      42,
-     176445
+     176403
     ],
     [
      43,
-     180558
+     180520
     ],
     [
      44,
-     187785
+     187746
     ],
     [
      45,
-     198884
+     198846
     ],
     [
      46,
-     210850
+     210811
     ],
     [
      47,
-     220530
+     220492
     ],
     [
      48,
-     230012
+     229981
     ],
     [
      49,
-     238060
+     238029
     ],
     [
      50,
-     249581
+     249550
     ],
     [
      51,
-     255825
+     255794
     ],
     [
      52,
-     266539
+     266508
     ],
     [
      53,
-     274649
+     274617
     ],
     [
      54,
-     285954
+     285922
     ],
     [
      55,
-     311471
+     311439
     ],
     [
      56,
-     327601
+     327569
     ],
     [
      57,
-     338514
+     338482
     ],
     [
      58,
-     347503
+     347471
     ],
     [
      59,
-     353379
+     353392
     ],
     [
      60,
-     362962
+     362975
     ]
    ]
   },
@@ -37483,7 +37473,7 @@
    "race": "Skyborne",
    "class": "DRUID",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 353625,
+   "total_s": 353637,
    "level_end": 60,
    "dings": [
     [
@@ -37652,79 +37642,79 @@
     ],
     [
      42,
-     177629
+     177587
     ],
     [
      43,
-     182132
+     182093
     ],
     [
      44,
-     188328
+     188290
     ],
     [
      45,
-     199808
+     199769
     ],
     [
      46,
-     211787
+     211748
     ],
     [
      47,
-     221187
+     221149
     ],
     [
      48,
-     229737
+     229705
     ],
     [
      49,
-     237777
+     237745
     ],
     [
      50,
-     247700
+     247668
     ],
     [
      51,
-     255454
+     255423
     ],
     [
      52,
-     264509
+     264477
     ],
     [
      53,
-     273412
+     273381
     ],
     [
      54,
-     282717
+     282685
     ],
     [
      55,
-     304913
+     304881
     ],
     [
      56,
-     319325
+     319293
     ],
     [
      57,
-     330065
+     330033
     ],
     [
      58,
-     338822
+     338791
     ],
     [
      59,
-     344448
+     344460
     ],
     [
      60,
-     353565
+     353577
     ]
    ]
   },
@@ -37733,7 +37723,7 @@
    "race": "Skyborne",
    "class": "HUNTER",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 323894,
+   "total_s": 323906,
    "level_end": 60,
    "dings": [
     [
@@ -37902,79 +37892,79 @@
     ],
     [
      42,
-     160900
+     160858
     ],
     [
      43,
-     165105
+     165067
     ],
     [
      44,
-     171084
+     171046
     ],
     [
      45,
-     182155
+     182117
     ],
     [
      46,
-     193536
+     193497
     ],
     [
      47,
-     202595
+     202557
     ],
     [
      48,
-     210717
+     210685
     ],
     [
      49,
-     218441
+     218409
     ],
     [
      50,
-     228086
+     228055
     ],
     [
      51,
-     235685
+     235653
     ],
     [
      52,
-     244485
+     244454
     ],
     [
      53,
-     252914
+     252882
     ],
     [
      54,
-     261302
+     261270
     ],
     [
      55,
-     279071
+     279039
     ],
     [
      56,
-     291193
+     291161
     ],
     [
      57,
-     301599
+     301567
     ],
     [
      58,
-     310048
+     310017
     ],
     [
      59,
-     315338
+     315350
     ],
     [
      60,
-     323834
+     323846
     ]
    ]
   },
@@ -37983,7 +37973,7 @@
    "race": "Skyborne",
    "class": "MAGE",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 332866,
+   "total_s": 332878,
    "level_end": 60,
    "dings": [
     [
@@ -38152,79 +38142,79 @@
     ],
     [
      42,
-     163882
+     163840
     ],
     [
      43,
-     168324
+     168285
     ],
     [
      44,
-     174277
+     174238
     ],
     [
      45,
-     185684
+     185646
     ],
     [
      46,
-     197176
+     197138
     ],
     [
      47,
-     206418
+     206380
     ],
     [
      48,
-     214759
+     214727
     ],
     [
      49,
-     222934
+     222902
     ],
     [
      50,
-     233606
+     233574
     ],
     [
      51,
-     240116
+     240085
     ],
     [
      52,
-     248407
+     248376
     ],
     [
      53,
-     257913
+     257881
     ],
     [
      54,
-     266132
+     266101
     ],
     [
      55,
-     286115
+     286083
     ],
     [
      56,
-     299382
+     299350
     ],
     [
      57,
-     309938
+     309907
     ],
     [
      58,
-     318542
+     318510
     ],
     [
      59,
-     323999
+     324011
     ],
     [
      60,
-     332806
+     332818
     ]
    ]
   },
@@ -38233,7 +38223,7 @@
    "race": "Skyborne",
    "class": "PALADIN",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 379487,
+   "total_s": 379499,
    "level_end": 60,
    "dings": [
     [
@@ -38402,79 +38392,79 @@
     ],
     [
      42,
-     196164
+     196122
     ],
     [
      43,
-     200578
+     200539
     ],
     [
      44,
-     206827
+     206789
     ],
     [
      45,
-     218717
+     218678
     ],
     [
      46,
-     230622
+     230583
     ],
     [
      47,
-     240205
+     240167
     ],
     [
      48,
-     249187
+     249155
     ],
     [
      49,
-     257529
+     257497
     ],
     [
      50,
-     268472
+     268441
     ],
     [
      51,
-     275194
+     275162
     ],
     [
      52,
-     285476
+     285444
     ],
     [
      53,
-     293770
+     293738
     ],
     [
      54,
-     304478
+     304447
     ],
     [
      55,
-     328888
+     328856
     ],
     [
      56,
-     344446
+     344414
     ],
     [
      57,
-     355295
+     355263
     ],
     [
      58,
-     364206
+     364174
     ],
     [
      59,
-     369999
+     370011
     ],
     [
      60,
-     379427
+     379439
     ]
    ]
   },
@@ -38483,7 +38473,7 @@
    "race": "Skyborne",
    "class": "PRIEST",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 374486,
+   "total_s": 374498,
    "level_end": 60,
    "dings": [
     [
@@ -38652,79 +38642,79 @@
     ],
     [
      42,
-     194538
+     194495
     ],
     [
      43,
-     198903
+     198864
     ],
     [
      44,
-     205082
+     205044
     ],
     [
      45,
-     216851
+     216813
     ],
     [
      46,
-     228653
+     228614
     ],
     [
      47,
-     238151
+     238113
     ],
     [
      48,
-     247004
+     246973
     ],
     [
      49,
-     255269
+     255237
     ],
     [
      50,
-     266145
+     266113
     ],
     [
      51,
-     272823
+     272791
     ],
     [
      52,
-     282936
+     282904
     ],
     [
      53,
-     291169
+     291137
     ],
     [
      54,
-     301547
+     301516
     ],
     [
      55,
-     324850
+     324819
     ],
     [
      56,
-     339835
+     339803
     ],
     [
      57,
-     350610
+     350578
     ],
     [
      58,
-     359445
+     359413
     ],
     [
      59,
-     365154
+     365166
     ],
     [
      60,
-     374426
+     374438
     ]
    ]
   },
@@ -38733,7 +38723,7 @@
    "race": "Skyborne",
    "class": "ROGUE",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 344106,
+   "total_s": 344119,
    "level_end": 60,
    "dings": [
     [
@@ -38902,79 +38892,79 @@
     ],
     [
      42,
-     167857
+     167814
     ],
     [
      43,
-     172410
+     172372
     ],
     [
      44,
-     178441
+     178402
     ],
     [
      45,
-     189994
+     189956
     ],
     [
      46,
-     201787
+     201749
     ],
     [
      47,
-     211200
+     211162
     ],
     [
      48,
-     219775
+     219743
     ],
     [
      49,
-     227820
+     227789
     ],
     [
      50,
-     237737
+     237705
     ],
     [
      51,
-     245506
+     245474
     ],
     [
      52,
-     255093
+     255061
     ],
     [
      53,
-     263615
+     263584
     ],
     [
      54,
-     273265
+     273233
     ],
     [
      55,
-     295461
+     295429
     ],
     [
      56,
-     309873
+     309842
     ],
     [
      57,
-     320547
+     320515
     ],
     [
      58,
-     329304
+     329272
     ],
     [
      59,
-     334929
+     334942
     ],
     [
      60,
-     344046
+     344059
     ]
    ]
   },
@@ -38983,7 +38973,7 @@
    "race": "Skyborne",
    "class": "SHAMAN",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 370111,
+   "total_s": 370124,
    "level_end": 60,
    "dings": [
     [
@@ -39152,79 +39142,79 @@
     ],
     [
      42,
-     193248
+     193205
     ],
     [
      43,
-     197564
+     197526
     ],
     [
      44,
-     204047
+     204008
     ],
     [
      45,
-     215695
+     215657
     ],
     [
      46,
-     227393
+     227355
     ],
     [
      47,
-     236807
+     236768
     ],
     [
      48,
-     245527
+     245495
     ],
     [
      49,
-     253712
+     253681
     ],
     [
      50,
-     264520
+     264489
     ],
     [
      51,
-     271156
+     271125
     ],
     [
      52,
-     281099
+     281068
     ],
     [
      53,
-     289251
+     289219
     ],
     [
      54,
-     299302
+     299270
     ],
     [
      55,
-     321498
+     321466
     ],
     [
      56,
-     335910
+     335878
     ],
     [
      57,
-     346552
+     346520
     ],
     [
      58,
-     355309
+     355277
     ],
     [
      59,
-     360934
+     360947
     ],
     [
      60,
-     370051
+     370064
     ]
    ]
   },
@@ -39233,7 +39223,7 @@
    "race": "Skyborne",
    "class": "WARLOCK",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 354757,
+   "total_s": 354770,
    "level_end": 60,
    "dings": [
     [
@@ -39402,79 +39392,79 @@
     ],
     [
      42,
-     187957
+     187915
     ],
     [
      43,
-     192128
+     192090
     ],
     [
      44,
-     198047
+     198009
     ],
     [
      45,
-     209578
+     209539
     ],
     [
      46,
-     220967
+     220928
     ],
     [
      47,
-     230124
+     230085
     ],
     [
      48,
-     238478
+     238446
     ],
     [
      49,
-     246443
+     246412
     ],
     [
      50,
-     257048
+     257016
     ],
     [
      51,
-     263556
+     263524
     ],
     [
      52,
-     272990
+     272958
     ],
     [
      53,
-     280976
+     280945
     ],
     [
      54,
-     290066
+     290034
     ],
     [
      55,
-     308941
+     308910
     ],
     [
      56,
-     321636
+     321604
     ],
     [
      57,
-     332146
+     332115
     ],
     [
      58,
-     340673
+     340641
     ],
     [
      59,
-     346046
+     346059
     ],
     [
      60,
-     354697
+     354710
     ]
    ]
   },
@@ -39483,7 +39473,7 @@
    "race": "Skyborne",
    "class": "WARRIOR",
    "start": "forever/alliance/skyborne/01-zephras-isle",
-   "total_s": 359797,
+   "total_s": 359809,
    "level_end": 60,
    "dings": [
     [
@@ -39652,79 +39642,79 @@
     ],
     [
      42,
-     173508
+     173466
     ],
     [
      43,
-     178103
+     178065
     ],
     [
      44,
-     184526
+     184488
     ],
     [
      45,
-     196442
+     196403
     ],
     [
      46,
-     208544
+     208506
     ],
     [
      47,
-     218201
+     218163
     ],
     [
      48,
-     227168
+     227137
     ],
     [
      49,
-     235446
+     235414
     ],
     [
      50,
-     245566
+     245535
     ],
     [
      51,
-     253463
+     253431
     ],
     [
      52,
-     263274
+     263242
     ],
     [
      53,
-     272265
+     272233
     ],
     [
      54,
-     282728
+     282697
     ],
     [
      55,
-     308245
+     308213
     ],
     [
      56,
-     324375
+     324343
     ],
     [
      57,
-     335288
+     335256
     ],
     [
      58,
-     344277
+     344245
     ],
     [
      59,
-     350154
+     350166
     ],
     [
      60,
-     359737
+     359749
     ]
    ]
   },
@@ -39733,7 +39723,7 @@
    "race": "Orc",
    "class": "DRUID",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 312512,
+   "total_s": 311753,
    "level_end": 58,
    "dings": [
     [
@@ -39866,107 +39856,107 @@
     ],
     [
      33,
-     109744
+     109742
     ],
     [
      34,
-     118382
+     118381
     ],
     [
      35,
-     125170
+     125169
     ],
     [
      36,
-     133790
+     133789
     ],
     [
      37,
-     139915
+     139914
     ],
     [
      38,
-     146329
+     146335
     ],
     [
      39,
-     154435
+     154441
     ],
     [
      40,
-     160891
+     160897
     ],
     [
      41,
-     166930
+     166943
     ],
     [
      42,
-     174560
+     173782
     ],
     [
      43,
-     185129
+     184351
     ],
     [
      44,
-     194421
+     193643
     ],
     [
      45,
-     201874
+     201095
     ],
     [
      46,
-     209897
+     209119
     ],
     [
      47,
-     217950
+     217172
     ],
     [
      48,
-     223067
+     222289
     ],
     [
      49,
-     228958
+     228180
     ],
     [
      50,
-     236068
+     235290
     ],
     [
      51,
-     242383
+     241605
     ],
     [
      52,
-     254134
+     253356
     ],
     [
      53,
-     264579
+     263801
     ],
     [
      54,
-     270831
+     270053
     ],
     [
      55,
-     280579
+     279801
     ],
     [
      56,
-     289129
+     288351
     ],
     [
      57,
-     295214
+     294455
     ],
     [
      58,
-     307016
+     306257
     ]
    ]
   },
@@ -39975,7 +39965,7 @@
    "race": "Orc",
    "class": "HUNTER",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 292596,
+   "total_s": 291837,
    "level_end": 58,
    "dings": [
     [
@@ -40108,107 +40098,107 @@
     ],
     [
      33,
-     98401
+     98399
     ],
     [
      34,
-     106852
+     106851
     ],
     [
      35,
-     113416
+     113415
     ],
     [
      36,
-     121265
+     121263
     ],
     [
      37,
-     127306
+     127304
     ],
     [
      38,
-     133519
+     133525
     ],
     [
      39,
-     141427
+     141433
     ],
     [
      40,
-     147448
+     147454
     ],
     [
      41,
-     153211
+     153224
     ],
     [
      42,
-     160539
+     159761
     ],
     [
      43,
-     170531
+     169753
     ],
     [
      44,
-     179392
+     178614
     ],
     [
      45,
-     186309
+     185531
     ],
     [
      46,
-     193635
+     192857
     ],
     [
      47,
-     200801
+     200023
     ],
     [
      48,
-     205735
+     204957
     ],
     [
      49,
-     211542
+     210764
     ],
     [
      50,
-     218156
+     217378
     ],
     [
      51,
-     224197
+     223419
     ],
     [
      52,
-     235239
+     234461
     ],
     [
      53,
-     244921
+     244143
     ],
     [
      54,
-     250960
+     250182
     ],
     [
      55,
-     262497
+     261719
     ],
     [
      56,
-     270551
+     269772
     ],
     [
      57,
-     276197
+     275438
     ],
     [
      58,
-     287232
+     286473
     ]
    ]
   },
@@ -40217,7 +40207,7 @@
    "race": "Orc",
    "class": "MAGE",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 299735,
+   "total_s": 298962,
    "level_end": 58,
    "dings": [
     [
@@ -40350,107 +40340,107 @@
     ],
     [
      33,
-     100139
+     100137
     ],
     [
      34,
-     108683
+     108682
     ],
     [
      35,
-     115422
+     115421
     ],
     [
      36,
-     123656
+     123655
     ],
     [
      37,
-     129739
+     129738
     ],
     [
      38,
-     136053
+     136059
     ],
     [
      39,
-     144060
+     144066
     ],
     [
      40,
-     150298
+     150304
     ],
     [
      41,
-     156199
+     156212
     ],
     [
      42,
-     163678
+     162900
     ],
     [
      43,
-     174048
+     173270
     ],
     [
      44,
-     183125
+     182347
     ],
     [
      45,
-     190128
+     189350
     ],
     [
      46,
-     197803
+     197025
     ],
     [
      47,
-     205413
+     204635
     ],
     [
      48,
-     210438
+     209660
     ],
     [
      49,
-     216350
+     215572
     ],
     [
      50,
-     223212
+     222434
     ],
     [
      51,
-     229386
+     228608
     ],
     [
      52,
-     240810
+     240031
     ],
     [
      53,
-     250873
+     250095
     ],
     [
      54,
-     257067
+     256276
     ],
     [
      55,
-     268831
+     268040
     ],
     [
      56,
-     277133
+     276342
     ],
     [
      57,
-     282999
+     282226
     ],
     [
      58,
-     294283
+     293510
     ]
    ]
   },
@@ -40459,7 +40449,7 @@
    "race": "Orc",
    "class": "PALADIN",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 328044,
+   "total_s": 327285,
    "level_end": 58,
    "dings": [
     [
@@ -40592,107 +40582,107 @@
     ],
     [
      33,
-     115545
+     115544
     ],
     [
      34,
-     124277
+     124276
     ],
     [
      35,
-     133000
+     132999
     ],
     [
      36,
-     142005
+     142004
     ],
     [
      37,
-     148173
+     148172
     ],
     [
      38,
-     154686
+     154692
     ],
     [
      39,
-     162891
+     162898
     ],
     [
      40,
-     169566
+     169572
     ],
     [
      41,
-     175742
+     175755
     ],
     [
      42,
-     183524
+     182746
     ],
     [
      43,
-     194453
+     193675
     ],
     [
      44,
-     203959
+     203181
     ],
     [
      45,
-     211519
+     210741
     ],
     [
      46,
-     219891
+     219113
     ],
     [
      47,
-     228387
+     227609
     ],
     [
      48,
-     233596
+     232818
     ],
     [
      49,
-     239640
+     238862
     ],
     [
      50,
-     246997
+     246219
     ],
     [
      51,
-     253503
+     252725
     ],
     [
      52,
-     266977
+     266199
     ],
     [
      53,
-     277805
+     277027
     ],
     [
      54,
-     284235
+     283456
     ],
     [
      55,
-     294332
+     293554
     ],
     [
      56,
-     303131
+     302353
     ],
     [
      57,
-     309435
+     308676
     ],
     [
      58,
-     321217
+     320458
     ]
    ]
   },
@@ -40701,7 +40691,7 @@
    "race": "Orc",
    "class": "PRIEST",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 311449,
+   "total_s": 310690,
    "level_end": 58,
    "dings": [
     [
@@ -40834,107 +40824,107 @@
     ],
     [
      33,
-     103741
+     103740
     ],
     [
      34,
-     112426
+     112425
     ],
     [
      35,
-     119283
+     119282
     ],
     [
      36,
-     128095
+     128094
     ],
     [
      37,
-     134242
+     134240
     ],
     [
      38,
-     140705
+     140711
     ],
     [
      39,
-     148861
+     148867
     ],
     [
      40,
-     155426
+     155432
     ],
     [
      41,
-     161533
+     161546
     ],
     [
      42,
-     169239
+     168461
     ],
     [
      43,
-     180162
+     179384
     ],
     [
      44,
-     189561
+     188783
     ],
     [
      45,
-     196741
+     195962
     ],
     [
      46,
-     204939
+     204161
     ],
     [
      47,
-     213213
+     212435
     ],
     [
      48,
-     218376
+     217598
     ],
     [
      49,
-     224391
+     223613
     ],
     [
      50,
-     231624
+     230846
     ],
     [
      51,
-     238093
+     237315
     ],
     [
      52,
-     250089
+     249311
     ],
     [
      53,
-     260725
+     259947
     ],
     [
      54,
-     267098
+     266320
     ],
     [
      55,
-     279309
+     278531
     ],
     [
      56,
-     287983
+     287205
     ],
     [
      57,
-     294178
+     293419
     ],
     [
      58,
-     305835
+     305076
     ]
    ]
   },
@@ -40943,7 +40933,7 @@
    "race": "Orc",
    "class": "ROGUE",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 306784,
+   "total_s": 306025,
    "level_end": 58,
    "dings": [
     [
@@ -41076,107 +41066,107 @@
     ],
     [
      33,
-     101992
+     101991
     ],
     [
      34,
-     110631
+     110629
     ],
     [
      35,
-     117482
+     117480
     ],
     [
      36,
-     126101
+     126100
     ],
     [
      37,
-     132227
+     132225
     ],
     [
      38,
-     138640
+     138646
     ],
     [
      39,
-     146746
+     146752
     ],
     [
      40,
-     153202
+     153209
     ],
     [
      41,
-     159241
+     159254
     ],
     [
      42,
-     166871
+     166093
     ],
     [
      43,
-     177657
+     176879
     ],
     [
      44,
-     186949
+     186171
     ],
     [
      45,
-     194072
+     193294
     ],
     [
      46,
-     202096
+     201318
     ],
     [
      47,
-     210149
+     209371
     ],
     [
      48,
-     215266
+     214488
     ],
     [
      49,
-     221173
+     220395
     ],
     [
      50,
-     228282
+     227504
     ],
     [
      51,
-     234621
+     233843
     ],
     [
      52,
-     246376
+     245598
     ],
     [
      53,
-     256821
+     256043
     ],
     [
      54,
-     263079
+     262301
     ],
     [
      55,
-     275107
+     274329
     ],
     [
      56,
-     283657
+     282879
     ],
     [
      57,
-     289743
+     288983
     ],
     [
      58,
-     301276
+     300516
     ]
    ]
   },
@@ -41185,7 +41175,7 @@
    "race": "Orc",
    "class": "SHAMAN",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 307959,
+   "total_s": 307199,
    "level_end": 58,
    "dings": [
     [
@@ -41318,107 +41308,107 @@
     ],
     [
      33,
-     102673
+     102672
     ],
     [
      34,
-     111570
+     111569
     ],
     [
      35,
-     118570
+     118569
     ],
     [
      36,
-     127288
+     127287
     ],
     [
      37,
-     132593
+     132592
     ],
     [
      38,
-     139090
+     139096
     ],
     [
      39,
-     147911
+     147917
     ],
     [
      40,
-     154386
+     154393
     ],
     [
      41,
-     159879
+     159892
     ],
     [
      42,
-     167562
+     166784
     ],
     [
      43,
-     178744
+     177966
     ],
     [
      44,
-     187886
+     187108
     ],
     [
      45,
-     195197
+     194419
     ],
     [
      46,
-     202745
+     201967
     ],
     [
      47,
-     210947
+     210169
     ],
     [
      48,
-     216362
+     215584
     ],
     [
      49,
-     222065
+     221287
     ],
     [
      50,
-     228986
+     228208
     ],
     [
      51,
-     235658
+     234880
     ],
     [
      52,
-     247506
+     246728
     ],
     [
      53,
-     257795
+     257017
     ],
     [
      54,
-     263835
+     263057
     ],
     [
      55,
-     276245
+     275467
     ],
     [
      56,
-     284803
+     284025
     ],
     [
      57,
-     290888
+     290129
     ],
     [
      58,
-     302421
+     301661
     ]
    ]
   },
@@ -41427,7 +41417,7 @@
    "race": "Orc",
    "class": "WARLOCK",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 295704,
+   "total_s": 294945,
    "level_end": 58,
    "dings": [
     [
@@ -41560,107 +41550,107 @@
     ],
     [
      33,
-     99855
+     99854
     ],
     [
      34,
-     108353
+     108352
     ],
     [
      35,
-     115107
+     115106
     ],
     [
      36,
-     123148
+     123147
     ],
     [
      37,
-     129210
+     129209
     ],
     [
      38,
-     135019
+     135025
     ],
     [
      39,
-     143107
+     143114
     ],
     [
      40,
-     149289
+     149295
     ],
     [
      41,
-     156073
+     155567
     ],
     [
      42,
-     162388
+     161610
     ],
     [
      43,
-     171994
+     171216
     ],
     [
      44,
-     181802
+     181024
     ],
     [
      45,
-     187908
+     187130
     ],
     [
      46,
-     195547
+     194769
     ],
     [
      47,
-     202896
+     202118
     ],
     [
      48,
-     208053
+     207275
     ],
     [
      49,
-     214365
+     213587
     ],
     [
      50,
-     220374
+     219596
     ],
     [
      51,
-     227217
+     226439
     ],
     [
      52,
-     238094
+     237316
     ],
     [
      53,
-     247847
+     247069
     ],
     [
      54,
-     254183
+     253405
     ],
     [
      55,
-     265486
+     264708
     ],
     [
      56,
-     273524
+     272746
     ],
     [
      57,
-     279285
+     278526
     ],
     [
      58,
-     290692
+     289933
     ]
    ]
   },
@@ -41669,7 +41659,7 @@
    "race": "Orc",
    "class": "WARRIOR",
    "start": "forever/horde/orc/01-durotar",
-   "total_s": 320204,
+   "total_s": 319445,
    "level_end": 58,
    "dings": [
     [
@@ -41802,107 +41792,107 @@
     ],
     [
      33,
-     106394
+     106392
     ],
     [
      34,
-     115172
+     115171
     ],
     [
      35,
-     122705
+     122703
     ],
     [
      36,
-     132001
+     132000
     ],
     [
      37,
-     137379
+     137378
     ],
     [
      38,
-     144015
+     144021
     ],
     [
      39,
-     152985
+     152991
     ],
     [
      40,
-     159787
+     159793
     ],
     [
      41,
-     165540
+     165553
     ],
     [
      42,
-     173434
+     172656
     ],
     [
      43,
-     185112
+     184334
     ],
     [
      44,
-     194577
+     193799
     ],
     [
      45,
-     202038
+     201260
     ],
     [
      46,
-     210139
+     209361
     ],
     [
      47,
-     219027
+     218249
     ],
     [
      48,
-     224530
+     223752
     ],
     [
      49,
-     230398
+     229620
     ],
     [
      50,
-     238075
+     237297
     ],
     [
      51,
-     244709
+     243931
     ],
     [
      52,
-     257175
+     256397
     ],
     [
      53,
-     268031
+     267253
     ],
     [
      54,
-     274331
+     273553
     ],
     [
      55,
-     287215
+     286437
     ],
     [
      56,
-     296145
+     295367
     ],
     [
      57,
-     302559
+     301800
     ],
     [
      58,
-     314465
+     313706
     ]
    ]
   },
@@ -41911,7 +41901,7 @@
    "race": "Tauren",
    "class": "DRUID",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 325152,
+   "total_s": 324393,
    "level_end": 58,
    "dings": [
     [
@@ -42044,107 +42034,107 @@
     ],
     [
      33,
-     119965
+     119964
     ],
     [
      34,
-     128846
+     128844
     ],
     [
      35,
-     135832
+     135831
     ],
     [
      36,
-     144550
+     144549
     ],
     [
      37,
-     149876
+     149875
     ],
     [
      38,
-     158131
+     158137
     ],
     [
      39,
-     166952
+     166958
     ],
     [
      40,
-     173427
+     173433
     ],
     [
      41,
-     179031
+     179043
     ],
     [
      42,
-     186664
+     185886
     ],
     [
      43,
-     197807
+     197029
     ],
     [
      44,
-     206949
+     206171
     ],
     [
      45,
-     214567
+     213789
     ],
     [
      46,
-     222154
+     221376
     ],
     [
      47,
-     230375
+     229597
     ],
     [
      48,
-     235735
+     234957
     ],
     [
      49,
-     241437
+     240659
     ],
     [
      50,
-     248370
+     247592
     ],
     [
      51,
-     254965
+     254187
     ],
     [
      52,
-     266793
+     266015
     ],
     [
      53,
-     277081
+     276303
     ],
     [
      54,
-     283158
+     282380
     ],
     [
      55,
-     293211
+     292433
     ],
     [
      56,
-     301769
+     300991
     ],
     [
      57,
-     307854
+     307095
     ],
     [
      58,
-     319656
+     318897
     ]
    ]
   },
@@ -42153,7 +42143,7 @@
    "race": "Tauren",
    "class": "HUNTER",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 299078,
+   "total_s": 298318,
    "level_end": 58,
    "dings": [
     [
@@ -42286,107 +42276,107 @@
     ],
     [
      33,
-     100490
+     100488
     ],
     [
      34,
-     108941
+     108940
     ],
     [
      35,
-     115505
+     115504
     ],
     [
      36,
-     123353
+     123352
     ],
     [
      37,
-     129395
+     129393
     ],
     [
      38,
-     137387
+     137393
     ],
     [
      39,
-     145295
+     145301
     ],
     [
      40,
-     151315
+     151322
     ],
     [
      41,
-     157079
+     157091
     ],
     [
      42,
-     164406
+     163628
     ],
     [
      43,
-     177013
+     176235
     ],
     [
      44,
-     185874
+     185096
     ],
     [
      45,
-     192790
+     192012
     ],
     [
      46,
-     200117
+     199338
     ],
     [
      47,
-     207283
+     206505
     ],
     [
      48,
-     212217
+     211439
     ],
     [
      49,
-     218024
+     217246
     ],
     [
      50,
-     224638
+     223860
     ],
     [
      51,
-     230679
+     229901
     ],
     [
      52,
-     241721
+     240943
     ],
     [
      53,
-     251403
+     250625
     ],
     [
      54,
-     257442
+     256664
     ],
     [
      55,
-     268978
+     268200
     ],
     [
      56,
-     277032
+     276254
     ],
     [
      57,
-     282679
+     281920
     ],
     [
      58,
-     293714
+     292955
     ]
    ]
   },
@@ -42395,7 +42385,7 @@
    "race": "Tauren",
    "class": "MAGE",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 309227,
+   "total_s": 308454,
    "level_end": 58,
    "dings": [
     [
@@ -42528,107 +42518,107 @@
     ],
     [
      33,
-     105255
+     105254
     ],
     [
      34,
-     113800
+     113798
     ],
     [
      35,
-     120538
+     120537
     ],
     [
      36,
-     128772
+     128771
     ],
     [
      37,
-     134855
+     134854
     ],
     [
      38,
-     142948
+     142954
     ],
     [
      39,
-     150955
+     150961
     ],
     [
      40,
-     157193
+     157199
     ],
     [
      41,
-     163094
+     163107
     ],
     [
      42,
-     170573
+     169795
     ],
     [
      43,
-     183540
+     182762
     ],
     [
      44,
-     192617
+     191839
     ],
     [
      45,
-     199620
+     198842
     ],
     [
      46,
-     207295
+     206517
     ],
     [
      47,
-     214905
+     214127
     ],
     [
      48,
-     219930
+     219152
     ],
     [
      49,
-     225842
+     225064
     ],
     [
      50,
-     232704
+     231926
     ],
     [
      51,
-     238878
+     238100
     ],
     [
      52,
-     250301
+     249523
     ],
     [
      53,
-     260365
+     259587
     ],
     [
      54,
-     266559
+     265768
     ],
     [
      55,
-     278323
+     277531
     ],
     [
      56,
-     286625
+     285833
     ],
     [
      57,
-     292491
+     291718
     ],
     [
      58,
-     303774
+     303002
     ]
    ]
   },
@@ -42637,7 +42627,7 @@
    "race": "Tauren",
    "class": "PALADIN",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 328566,
+   "total_s": 327807,
    "level_end": 58,
    "dings": [
     [
@@ -42770,107 +42760,107 @@
     ],
     [
      33,
-     114058
+     114057
     ],
     [
      34,
-     122789
+     122788
     ],
     [
      35,
-     131513
+     131512
     ],
     [
      36,
-     140518
+     140517
     ],
     [
      37,
-     146685
+     146684
     ],
     [
      38,
-     154977
+     154984
     ],
     [
      39,
-     163183
+     163189
     ],
     [
      40,
-     169857
+     169863
     ],
     [
      41,
-     176033
+     176046
     ],
     [
      42,
-     183815
+     183037
     ],
     [
      43,
-     194974
+     194196
     ],
     [
      44,
-     204481
+     203703
     ],
     [
      45,
-     212041
+     211263
     ],
     [
      46,
-     220413
+     219635
     ],
     [
      47,
-     228909
+     228131
     ],
     [
      48,
-     234117
+     233339
     ],
     [
      49,
-     240162
+     239384
     ],
     [
      50,
-     247518
+     246740
     ],
     [
      51,
-     254025
+     253247
     ],
     [
      52,
-     267499
+     266721
     ],
     [
      53,
-     278327
+     277549
     ],
     [
      54,
-     284756
+     283978
     ],
     [
      55,
-     294854
+     294076
     ],
     [
      56,
-     303653
+     302875
     ],
     [
      57,
-     309957
+     309198
     ],
     [
      58,
-     321739
+     320979
     ]
    ]
   },
@@ -42879,7 +42869,7 @@
    "race": "Tauren",
    "class": "PRIEST",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 321015,
+   "total_s": 320256,
    "level_end": 58,
    "dings": [
     [
@@ -43012,107 +43002,107 @@
     ],
     [
      33,
-     108932
+     108930
     ],
     [
      34,
-     117616
+     117615
     ],
     [
      35,
-     124473
+     124472
     ],
     [
      36,
-     133286
+     133284
     ],
     [
      37,
-     139432
+     139431
     ],
     [
      38,
-     147674
+     147680
     ],
     [
      39,
-     155830
+     155836
     ],
     [
      40,
-     162395
+     162401
     ],
     [
      41,
-     168503
+     168516
     ],
     [
      42,
-     176209
+     175431
     ],
     [
      43,
-     189728
+     188950
     ],
     [
      44,
-     199127
+     198349
     ],
     [
      45,
-     206307
+     205529
     ],
     [
      46,
-     214505
+     213727
     ],
     [
      47,
-     222779
+     222001
     ],
     [
      48,
-     227942
+     227164
     ],
     [
      49,
-     233957
+     233179
     ],
     [
      50,
-     241190
+     240412
     ],
     [
      51,
-     247659
+     246881
     ],
     [
      52,
-     259655
+     258877
     ],
     [
      53,
-     270292
+     269514
     ],
     [
      54,
-     276665
+     275887
     ],
     [
      55,
-     288875
+     288097
     ],
     [
      56,
-     297549
+     296771
     ],
     [
      57,
-     303744
+     302985
     ],
     [
      58,
-     315401
+     314642
     ]
    ]
   },
@@ -43121,7 +43111,7 @@
    "race": "Tauren",
    "class": "ROGUE",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 322897,
+   "total_s": 322138,
    "level_end": 58,
    "dings": [
     [
@@ -43254,107 +43244,107 @@
     ],
     [
      33,
-     113730
+     113729
     ],
     [
      34,
-     122368
+     122367
     ],
     [
      35,
-     129219
+     129218
     ],
     [
      36,
-     137839
+     137838
     ],
     [
      37,
-     143964
+     143963
     ],
     [
      38,
-     152156
+     152163
     ],
     [
      39,
-     160263
+     160269
     ],
     [
      40,
-     166719
+     166725
     ],
     [
      41,
-     172758
+     172770
     ],
     [
      42,
-     180388
+     179610
     ],
     [
      43,
-     193771
+     192993
     ],
     [
      44,
-     203062
+     202284
     ],
     [
      45,
-     210186
+     209408
     ],
     [
      46,
-     218210
+     217432
     ],
     [
      47,
-     226262
+     225484
     ],
     [
      48,
-     231379
+     230601
     ],
     [
      49,
-     237286
+     236508
     ],
     [
      50,
-     244396
+     243618
     ],
     [
      51,
-     250735
+     249957
     ],
     [
      52,
-     262489
+     261711
     ],
     [
      53,
-     272935
+     272157
     ],
     [
      54,
-     279193
+     278415
     ],
     [
      55,
-     291221
+     290443
     ],
     [
      56,
-     299771
+     298993
     ],
     [
      57,
-     305856
+     305097
     ],
     [
      58,
-     317389
+     316630
     ]
    ]
   },
@@ -43363,7 +43353,7 @@
    "race": "Tauren",
    "class": "SHAMAN",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 314920,
+   "total_s": 314160,
    "level_end": 58,
    "dings": [
     [
@@ -43496,107 +43486,107 @@
     ],
     [
      33,
-     105250
+     105248
     ],
     [
      34,
-     114146
+     114145
     ],
     [
      35,
-     121147
+     121146
     ],
     [
      36,
-     129865
+     129863
     ],
     [
      37,
-     135170
+     135169
     ],
     [
      38,
-     143445
+     143452
     ],
     [
      39,
-     152267
+     152273
     ],
     [
      40,
-     158742
+     158748
     ],
     [
      41,
-     164235
+     164248
     ],
     [
      42,
-     171917
+     171139
     ],
     [
      43,
-     185705
+     184927
     ],
     [
      44,
-     194847
+     194069
     ],
     [
      45,
-     202158
+     201380
     ],
     [
      46,
-     209706
+     208928
     ],
     [
      47,
-     217908
+     217130
     ],
     [
      48,
-     223323
+     222545
     ],
     [
      49,
-     229026
+     228248
     ],
     [
      50,
-     235947
+     235169
     ],
     [
      51,
-     242619
+     241841
     ],
     [
      52,
-     254467
+     253689
     ],
     [
      53,
-     264756
+     263978
     ],
     [
      54,
-     270796
+     270018
     ],
     [
      55,
-     283206
+     282428
     ],
     [
      56,
-     291764
+     290986
     ],
     [
      57,
-     297849
+     297090
     ],
     [
      58,
-     309382
+     308622
     ]
    ]
   },
@@ -43605,7 +43595,7 @@
    "race": "Tauren",
    "class": "WARLOCK",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 312317,
+   "total_s": 311558,
    "level_end": 58,
    "dings": [
     [
@@ -43738,107 +43728,107 @@
     ],
     [
      33,
-     111380
+     111378
     ],
     [
      34,
-     119878
+     119876
     ],
     [
      35,
-     126631
+     126630
     ],
     [
      36,
-     134673
+     134671
     ],
     [
      37,
-     140735
+     140734
     ],
     [
      38,
-     148777
+     148783
     ],
     [
      39,
-     156735
+     156741
     ],
     [
      40,
-     162864
+     162870
     ],
     [
      41,
-     168696
+     168709
     ],
     [
      42,
-     176100
+     175322
     ],
     [
      43,
-     188683
+     187905
     ],
     [
      44,
-     197652
+     196874
     ],
     [
      45,
-     204610
+     203832
     ],
     [
      46,
-     212111
+     211333
     ],
     [
      47,
-     219499
+     218721
     ],
     [
      48,
-     224479
+     223701
     ],
     [
      49,
-     230279
+     229501
     ],
     [
      50,
-     237017
+     236239
     ],
     [
      51,
-     243081
+     242303
     ],
     [
      52,
-     254266
+     253488
     ],
     [
      53,
-     264138
+     263360
     ],
     [
      54,
-     270265
+     269487
     ],
     [
      55,
-     281869
+     281091
     ],
     [
      56,
-     290047
+     289269
     ],
     [
      57,
-     295803
+     295044
     ],
     [
      58,
-     306963
+     306204
     ]
    ]
   },
@@ -43847,7 +43837,7 @@
    "race": "Tauren",
    "class": "WARRIOR",
    "start": "forever/horde/tauren/01-mulgore",
-   "total_s": 326890,
+   "total_s": 326131,
    "level_end": 58,
    "dings": [
     [
@@ -43980,107 +43970,107 @@
     ],
     [
      33,
-     108704
+     108703
     ],
     [
      34,
-     117482
+     117481
     ],
     [
      35,
-     125015
+     125014
     ],
     [
      36,
-     134311
+     134310
     ],
     [
      37,
-     139689
+     139688
     ],
     [
      38,
-     148104
+     148110
     ],
     [
      39,
-     157074
+     157080
     ],
     [
      40,
-     163876
+     163882
     ],
     [
      41,
-     169630
+     169642
     ],
     [
      42,
-     177523
+     176745
     ],
     [
      43,
-     191798
+     191020
     ],
     [
      44,
-     201263
+     200485
     ],
     [
      45,
-     208724
+     207946
     ],
     [
      46,
-     216825
+     216047
     ],
     [
      47,
-     225713
+     224934
     ],
     [
      48,
-     231216
+     230438
     ],
     [
      49,
-     237084
+     236306
     ],
     [
      50,
-     244761
+     243983
     ],
     [
      51,
-     251395
+     250617
     ],
     [
      52,
-     263861
+     263083
     ],
     [
      53,
-     274716
+     273938
     ],
     [
      54,
-     281017
+     280239
     ],
     [
      55,
-     293901
+     293123
     ],
     [
      56,
-     302831
+     302053
     ],
     [
      57,
-     309245
+     308486
     ],
     [
      58,
-     321151
+     320392
     ]
    ]
   },
@@ -44089,7 +44079,7 @@
    "race": "Troll",
    "class": "DRUID",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 313545,
+   "total_s": 312785,
    "level_end": 58,
    "dings": [
     [
@@ -44222,107 +44212,107 @@
     ],
     [
      33,
-     109717
+     109716
     ],
     [
      34,
-     118355
+     118354
     ],
     [
      35,
-     125144
+     125142
     ],
     [
      36,
-     133763
+     133762
     ],
     [
      37,
-     139889
+     139887
     ],
     [
      38,
-     146826
+     146833
     ],
     [
      39,
-     154933
+     154939
     ],
     [
      40,
-     161389
+     161395
     ],
     [
      41,
-     167428
+     167440
     ],
     [
      42,
-     175058
+     174280
     ],
     [
      43,
-     186162
+     185384
     ],
     [
      44,
-     195453
+     194675
     ],
     [
      45,
-     202906
+     202128
     ],
     [
      46,
-     210930
+     210152
     ],
     [
      47,
-     218983
+     218205
     ],
     [
      48,
-     224100
+     223322
     ],
     [
      49,
-     229991
+     229213
     ],
     [
      50,
-     237100
+     236322
     ],
     [
      51,
-     243416
+     242638
     ],
     [
      52,
-     255166
+     254388
     ],
     [
      53,
-     265612
+     264834
     ],
     [
      54,
-     271864
+     271086
     ],
     [
      55,
-     281612
+     280834
     ],
     [
      56,
-     290162
+     289384
     ],
     [
      57,
-     296247
+     295488
     ],
     [
      58,
-     308049
+     307290
     ]
    ]
   },
@@ -44331,7 +44321,7 @@
    "race": "Troll",
    "class": "HUNTER",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 293630,
+   "total_s": 292871,
    "level_end": 58,
    "dings": [
     [
@@ -44464,107 +44454,107 @@
     ],
     [
      33,
-     98358
+     98357
     ],
     [
      34,
-     106809
+     106808
     ],
     [
      35,
-     113373
+     113372
     ],
     [
      36,
-     121222
+     121221
     ],
     [
      37,
-     127263
+     127262
     ],
     [
      38,
-     134001
+     134007
     ],
     [
      39,
-     141909
+     141915
     ],
     [
      40,
-     147930
+     147936
     ],
     [
      41,
-     153693
+     153706
     ],
     [
      42,
-     161021
+     160243
     ],
     [
      43,
-     171565
+     170787
     ],
     [
      44,
-     180426
+     179648
     ],
     [
      45,
-     187343
+     186565
     ],
     [
      46,
-     194669
+     193891
     ],
     [
      47,
-     201835
+     201057
     ],
     [
      48,
-     206769
+     205991
     ],
     [
      49,
-     212576
+     211798
     ],
     [
      50,
-     219190
+     218412
     ],
     [
      51,
-     225231
+     224453
     ],
     [
      52,
-     236273
+     235495
     ],
     [
      53,
-     245955
+     245177
     ],
     [
      54,
-     251994
+     251216
     ],
     [
      55,
-     263531
+     262753
     ],
     [
      56,
-     271585
+     270806
     ],
     [
      57,
-     277231
+     276472
     ],
     [
      58,
-     288266
+     287507
     ]
    ]
   },
@@ -44573,7 +44563,7 @@
    "race": "Troll",
    "class": "MAGE",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 300745,
+   "total_s": 299972,
    "level_end": 58,
    "dings": [
     [
@@ -44706,107 +44696,107 @@
     ],
     [
      33,
-     100089
+     100088
     ],
     [
      34,
-     108634
+     108633
     ],
     [
      35,
-     115372
+     115371
     ],
     [
      36,
-     123606
+     123605
     ],
     [
      37,
-     129690
+     129688
     ],
     [
      38,
-     136528
+     136534
     ],
     [
      39,
-     144535
+     144541
     ],
     [
      40,
-     150773
+     150779
     ],
     [
      41,
-     156674
+     156687
     ],
     [
      42,
-     164153
+     163375
     ],
     [
      43,
-     175058
+     174280
     ],
     [
      44,
-     184135
+     183357
     ],
     [
      45,
-     191138
+     190360
     ],
     [
      46,
-     198813
+     198035
     ],
     [
      47,
-     206423
+     205645
     ],
     [
      48,
-     211448
+     210670
     ],
     [
      49,
-     217360
+     216582
     ],
     [
      50,
-     224222
+     223444
     ],
     [
      51,
-     230396
+     229618
     ],
     [
      52,
-     241820
+     241042
     ],
     [
      53,
-     251883
+     251105
     ],
     [
      54,
-     258077
+     257286
     ],
     [
      55,
-     269841
+     269050
     ],
     [
      56,
-     278143
+     277352
     ],
     [
      57,
-     284009
+     283236
     ],
     [
      58,
-     295293
+     294520
     ]
    ]
   },
@@ -44815,7 +44805,7 @@
    "race": "Troll",
    "class": "PALADIN",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 329079,
+   "total_s": 328320,
    "level_end": 58,
    "dings": [
     [
@@ -44948,107 +44938,107 @@
     ],
     [
      33,
-     115520
+     115519
     ],
     [
      34,
-     124252
+     124251
     ],
     [
      35,
-     132975
+     132974
     ],
     [
      36,
-     141980
+     141979
     ],
     [
      37,
-     148148
+     148147
     ],
     [
      38,
-     155186
+     155192
     ],
     [
      39,
-     163391
+     163397
     ],
     [
      40,
-     170065
+     170072
     ],
     [
      41,
-     176242
+     176255
     ],
     [
      42,
-     184024
+     183245
     ],
     [
      43,
-     195487
+     194709
     ],
     [
      44,
-     204994
+     204216
     ],
     [
      45,
-     212553
+     211775
     ],
     [
      46,
-     220926
+     220148
     ],
     [
      47,
-     229422
+     228644
     ],
     [
      48,
-     234630
+     233852
     ],
     [
      49,
-     240675
+     239896
     ],
     [
      50,
-     248031
+     247253
     ],
     [
      51,
-     254538
+     253760
     ],
     [
      52,
-     268012
+     267234
     ],
     [
      53,
-     278840
+     278062
     ],
     [
      54,
-     285269
+     284491
     ],
     [
      55,
-     295367
+     294589
     ],
     [
      56,
-     304166
+     303387
     ],
     [
      57,
-     310470
+     309711
     ],
     [
      58,
-     322252
+     321492
     ]
    ]
   },
@@ -45057,7 +45047,7 @@
    "race": "Troll",
    "class": "PRIEST",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 312393,
+   "total_s": 311633,
    "level_end": 58,
    "dings": [
     [
@@ -45190,107 +45180,107 @@
     ],
     [
      33,
-     103625
+     103623
     ],
     [
      34,
-     112310
+     112308
     ],
     [
      35,
-     119167
+     119165
     ],
     [
      36,
-     127979
+     127978
     ],
     [
      37,
-     134125
+     134124
     ],
     [
      38,
-     141113
+     141119
     ],
     [
      39,
-     149269
+     149275
     ],
     [
      40,
-     155834
+     155840
     ],
     [
      41,
-     161942
+     161955
     ],
     [
      42,
-     169648
+     168870
     ],
     [
      43,
-     181105
+     180327
     ],
     [
      44,
-     190504
+     189726
     ],
     [
      45,
-     197684
+     196906
     ],
     [
      46,
-     205882
+     205104
     ],
     [
      47,
-     214156
+     213378
     ],
     [
      48,
-     219319
+     218541
     ],
     [
      49,
-     225334
+     224556
     ],
     [
      50,
-     232567
+     231789
     ],
     [
      51,
-     239036
+     238258
     ],
     [
      52,
-     251032
+     250254
     ],
     [
      53,
-     261669
+     260891
     ],
     [
      54,
-     268042
+     267264
     ],
     [
      55,
-     280252
+     279474
     ],
     [
      56,
-     288927
+     288148
     ],
     [
      57,
-     295121
+     294362
     ],
     [
      58,
-     306779
+     306019
     ]
    ]
   },
@@ -45299,7 +45289,7 @@
    "race": "Troll",
    "class": "ROGUE",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 307787,
+   "total_s": 307028,
    "level_end": 58,
    "dings": [
     [
@@ -45432,107 +45422,107 @@
     ],
     [
      33,
-     101936
+     101935
     ],
     [
      34,
-     110574
+     110573
     ],
     [
      35,
-     117425
+     117424
     ],
     [
      36,
-     126045
+     126044
     ],
     [
      37,
-     132170
+     132169
     ],
     [
      38,
-     139108
+     139114
     ],
     [
      39,
-     147215
+     147221
     ],
     [
      40,
-     153671
+     153677
     ],
     [
      41,
-     159710
+     159722
     ],
     [
      42,
-     167340
+     166562
     ],
     [
      43,
-     178661
+     177883
     ],
     [
      44,
-     187952
+     187174
     ],
     [
      45,
-     195076
+     194298
     ],
     [
      46,
-     203100
+     202322
     ],
     [
      47,
-     211152
+     210374
     ],
     [
      48,
-     216269
+     215491
     ],
     [
      49,
-     222176
+     221398
     ],
     [
      50,
-     229286
+     228508
     ],
     [
      51,
-     235625
+     234847
     ],
     [
      52,
-     247379
+     246601
     ],
     [
      53,
-     257825
+     257047
     ],
     [
      54,
-     264083
+     263305
     ],
     [
      55,
-     276111
+     275333
     ],
     [
      56,
-     284661
+     283883
     ],
     [
      57,
-     290746
+     289987
     ],
     [
      58,
-     302279
+     301520
     ]
    ]
   },
@@ -45541,7 +45531,7 @@
    "race": "Troll",
    "class": "SHAMAN",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 308966,
+   "total_s": 308206,
    "level_end": 58,
    "dings": [
     [
@@ -45674,107 +45664,107 @@
     ],
     [
      33,
-     102612
+     102610
     ],
     [
      34,
-     111508
+     111507
     ],
     [
      35,
-     118509
+     118508
     ],
     [
      36,
-     127227
+     127225
     ],
     [
      37,
-     132532
+     132531
     ],
     [
      38,
-     139553
+     139559
     ],
     [
      39,
-     148374
+     148381
     ],
     [
      40,
-     154850
+     154856
     ],
     [
      41,
-     160343
+     160355
     ],
     [
      42,
-     168025
+     167247
     ],
     [
      43,
-     179751
+     178973
     ],
     [
      44,
-     188893
+     188115
     ],
     [
      45,
-     196204
+     195426
     ],
     [
      46,
-     203752
+     202974
     ],
     [
      47,
-     211954
+     211176
     ],
     [
      48,
-     217369
+     216590
     ],
     [
      49,
-     223072
+     222294
     ],
     [
      50,
-     229993
+     229215
     ],
     [
      51,
-     236665
+     235887
     ],
     [
      52,
-     248513
+     247735
     ],
     [
      53,
-     258802
+     258024
     ],
     [
      54,
-     264842
+     264064
     ],
     [
      55,
-     277252
+     276474
     ],
     [
      56,
-     285810
+     285032
     ],
     [
      57,
-     291895
+     291136
     ],
     [
      58,
-     303428
+     302668
     ]
    ]
   },
@@ -45783,7 +45773,7 @@
    "race": "Troll",
    "class": "WARLOCK",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 295650,
+   "total_s": 294891,
    "level_end": 58,
    "dings": [
     [
@@ -45916,107 +45906,107 @@
     ],
     [
      33,
-     99801
+     99800
     ],
     [
      34,
-     108299
+     108298
     ],
     [
      35,
-     115053
+     115052
     ],
     [
      36,
-     123094
+     123093
     ],
     [
      37,
-     129157
+     129155
     ],
     [
      38,
-     134965
+     134971
     ],
     [
      39,
-     143054
+     143060
     ],
     [
      40,
-     149235
+     149242
     ],
     [
      41,
-     156019
+     155513
     ],
     [
      42,
-     162334
+     161556
     ],
     [
      43,
-     171940
+     171162
     ],
     [
      44,
-     181748
+     180970
     ],
     [
      45,
-     187855
+     187076
     ],
     [
      46,
-     195494
+     194716
     ],
     [
      47,
-     202843
+     202065
     ],
     [
      48,
-     208000
+     207222
     ],
     [
      49,
-     214311
+     213533
     ],
     [
      50,
-     220320
+     219542
     ],
     [
      51,
-     227163
+     226385
     ],
     [
      52,
-     238040
+     237262
     ],
     [
      53,
-     247794
+     247016
     ],
     [
      54,
-     254130
+     253351
     ],
     [
      55,
-     265432
+     264654
     ],
     [
      56,
-     273470
+     272692
     ],
     [
      57,
-     279232
+     278472
     ],
     [
      58,
-     290639
+     289879
     ]
    ]
   },
@@ -46025,7 +46015,7 @@
    "race": "Troll",
    "class": "WARRIOR",
    "start": "forever/horde/troll/01-durotar",
-   "total_s": 321223,
+   "total_s": 320464,
    "level_end": 58,
    "dings": [
     [
@@ -46158,107 +46148,107 @@
     ],
     [
      33,
-     106353
+     106352
     ],
     [
      34,
-     115131
+     115130
     ],
     [
      35,
-     122664
+     122663
     ],
     [
      36,
-     131960
+     131959
     ],
     [
      37,
-     137339
+     137337
     ],
     [
      38,
-     144499
+     144505
     ],
     [
      39,
-     153469
+     153475
     ],
     [
      40,
-     160271
+     160277
     ],
     [
      41,
-     166025
+     166037
     ],
     [
      42,
-     173918
+     173140
     ],
     [
      43,
-     186131
+     185353
     ],
     [
      44,
-     195596
+     194818
     ],
     [
      45,
-     203057
+     202279
     ],
     [
      46,
-     211159
+     210380
     ],
     [
      47,
-     220046
+     219268
     ],
     [
      48,
-     225549
+     224771
     ],
     [
      49,
-     231417
+     230639
     ],
     [
      50,
-     239094
+     238316
     ],
     [
      51,
-     245728
+     244950
     ],
     [
      52,
-     258194
+     257416
     ],
     [
      53,
-     269050
+     268272
     ],
     [
      54,
-     275350
+     274572
     ],
     [
      55,
-     288234
+     287456
     ],
     [
      56,
-     297164
+     296386
     ],
     [
      57,
-     303578
+     302819
     ],
     [
      58,
-     315485
+     314725
     ]
    ]
   },
@@ -46267,7 +46257,7 @@
    "race": "Scourge",
    "class": "DRUID",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 324877,
+   "total_s": 324117,
    "level_end": 58,
    "dings": [
     [
@@ -46400,107 +46390,107 @@
     ],
     [
      33,
-     122252
+     122251
     ],
     [
      34,
-     130890
+     130889
     ],
     [
      35,
-     137679
+     137677
     ],
     [
      36,
-     146298
+     146297
     ],
     [
      37,
-     152424
+     152422
     ],
     [
      38,
-     158677
+     158683
     ],
     [
      39,
-     166783
+     166790
     ],
     [
      40,
-     173240
+     173246
     ],
     [
      41,
-     179279
+     179291
     ],
     [
      42,
-     186909
+     186131
     ],
     [
      43,
-     197494
+     196716
     ],
     [
      44,
-     206785
+     206007
     ],
     [
      45,
-     214238
+     213460
     ],
     [
      46,
-     222262
+     221484
     ],
     [
      47,
-     230315
+     229537
     ],
     [
      48,
-     235432
+     234653
     ],
     [
      49,
-     241323
+     240545
     ],
     [
      50,
-     248432
+     247654
     ],
     [
      51,
-     254748
+     253970
     ],
     [
      52,
-     266498
+     265720
     ],
     [
      53,
-     276944
+     276166
     ],
     [
      54,
-     283196
+     282417
     ],
     [
      55,
-     292943
+     292165
     ],
     [
      56,
-     301494
+     300716
     ],
     [
      57,
-     307579
+     306820
     ],
     [
      58,
-     319381
+     318621
     ]
    ]
   },
@@ -46509,7 +46499,7 @@
    "race": "Scourge",
    "class": "HUNTER",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 306963,
+   "total_s": 306203,
    "level_end": 58,
    "dings": [
     [
@@ -46642,107 +46632,107 @@
     ],
     [
      33,
-     112894
+     112893
     ],
     [
      34,
-     121345
+     121344
     ],
     [
      35,
-     127909
+     127908
     ],
     [
      36,
-     135758
+     135757
     ],
     [
      37,
-     141799
+     141798
     ],
     [
      38,
-     147853
+     147859
     ],
     [
      39,
-     155761
+     155767
     ],
     [
      40,
-     161781
+     161787
     ],
     [
      41,
-     167545
+     167557
     ],
     [
      42,
-     174872
+     174094
     ],
     [
      43,
-     184898
+     184120
     ],
     [
      44,
-     193759
+     192981
     ],
     [
      45,
-     200676
+     199897
     ],
     [
      46,
-     208002
+     207224
     ],
     [
      47,
-     215168
+     214390
     ],
     [
      48,
-     220102
+     219324
     ],
     [
      49,
-     225909
+     225131
     ],
     [
      50,
-     232523
+     231745
     ],
     [
      51,
-     238564
+     237786
     ],
     [
      52,
-     249606
+     248828
     ],
     [
      53,
-     259288
+     258510
     ],
     [
      54,
-     265327
+     264549
     ],
     [
      55,
-     276864
+     276085
     ],
     [
      56,
-     284917
+     284139
     ],
     [
      57,
-     290564
+     289805
     ],
     [
      58,
-     301599
+     300840
     ]
    ]
   },
@@ -46751,7 +46741,7 @@
    "race": "Scourge",
    "class": "MAGE",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 298299,
+   "total_s": 297526,
    "level_end": 58,
    "dings": [
     [
@@ -46884,107 +46874,107 @@
     ],
     [
      33,
-     98848
+     98847
     ],
     [
      34,
-     107393
+     107392
     ],
     [
      35,
-     114132
+     114130
     ],
     [
      36,
-     122366
+     122364
     ],
     [
      37,
-     128449
+     128448
     ],
     [
      38,
-     134603
+     134609
     ],
     [
      39,
-     142610
+     142616
     ],
     [
      40,
-     148848
+     148854
     ],
     [
      41,
-     154749
+     154762
     ],
     [
      42,
-     162228
+     161450
     ],
     [
      43,
-     172613
+     171834
     ],
     [
      44,
-     181689
+     180911
     ],
     [
      45,
-     188693
+     187914
     ],
     [
      46,
-     196368
+     195589
     ],
     [
      47,
-     203977
+     203199
     ],
     [
      48,
-     209003
+     208224
     ],
     [
      49,
-     214914
+     214136
     ],
     [
      50,
-     221776
+     220998
     ],
     [
      51,
-     227950
+     227172
     ],
     [
      52,
-     239374
+     238596
     ],
     [
      53,
-     249437
+     248659
     ],
     [
      54,
-     255632
+     254840
     ],
     [
      55,
-     267395
+     266604
     ],
     [
      56,
-     275697
+     274906
     ],
     [
      57,
-     281563
+     280790
     ],
     [
      58,
-     292847
+     292074
     ]
    ]
   },
@@ -46993,7 +46983,7 @@
    "race": "Scourge",
    "class": "PALADIN",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 319958,
+   "total_s": 319199,
    "level_end": 58,
    "dings": [
     [
@@ -47126,107 +47116,107 @@
     ],
     [
      33,
-     107602
+     107601
     ],
     [
      34,
-     116334
+     116333
     ],
     [
      35,
-     125057
+     125056
     ],
     [
      36,
-     134062
+     134061
     ],
     [
      37,
-     140230
+     140229
     ],
     [
      38,
-     146583
+     146590
     ],
     [
      39,
-     154789
+     154795
     ],
     [
      40,
-     161463
+     161469
     ],
     [
      41,
-     167640
+     167652
     ],
     [
      42,
-     175421
+     174643
     ],
     [
      43,
-     186366
+     185588
     ],
     [
      44,
-     195873
+     195095
     ],
     [
      45,
-     203432
+     202654
     ],
     [
      46,
-     211805
+     211027
     ],
     [
      47,
-     220301
+     219522
     ],
     [
      48,
-     225509
+     224731
     ],
     [
      49,
-     231553
+     230775
     ],
     [
      50,
-     238910
+     238132
     ],
     [
      51,
-     245417
+     244638
     ],
     [
      52,
-     258891
+     258113
     ],
     [
      53,
-     269719
+     268940
     ],
     [
      54,
-     276148
+     275370
     ],
     [
      55,
-     286246
+     285468
     ],
     [
      56,
-     295044
+     294266
     ],
     [
      57,
-     301349
+     300589
     ],
     [
      58,
-     313130
+     312371
     ]
    ]
   },
@@ -47235,7 +47225,7 @@
    "race": "Scourge",
    "class": "PRIEST",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 309761,
+   "total_s": 309002,
    "level_end": 58,
    "dings": [
     [
@@ -47368,107 +47358,107 @@
     ],
     [
      33,
-     102198
+     102197
     ],
     [
      34,
-     110883
+     110882
     ],
     [
      35,
-     117740
+     117739
     ],
     [
      36,
-     126552
+     126551
     ],
     [
      37,
-     132699
+     132698
     ],
     [
      38,
-     139002
+     139009
     ],
     [
      39,
-     147158
+     147164
     ],
     [
      40,
-     153723
+     153730
     ],
     [
      41,
-     159831
+     159844
     ],
     [
      42,
-     167537
+     166759
     ],
     [
      43,
-     178474
+     177695
     ],
     [
      44,
-     187873
+     187095
     ],
     [
      45,
-     195052
+     194274
     ],
     [
      46,
-     203250
+     202472
     ],
     [
      47,
-     211524
+     210746
     ],
     [
      48,
-     216687
+     215909
     ],
     [
      49,
-     222702
+     221924
     ],
     [
      50,
-     229935
+     229157
     ],
     [
      51,
-     236404
+     235626
     ],
     [
      52,
-     248400
+     247622
     ],
     [
      53,
-     259037
+     258259
     ],
     [
      54,
-     265410
+     264632
     ],
     [
      55,
-     277620
+     276842
     ],
     [
      56,
-     286295
+     285517
     ],
     [
      57,
-     292490
+     291730
     ],
     [
      58,
-     304147
+     303388
     ]
    ]
   },
@@ -47477,7 +47467,7 @@
    "race": "Scourge",
    "class": "ROGUE",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 305230,
+   "total_s": 304471,
    "level_end": 58,
    "dings": [
     [
@@ -47610,107 +47600,107 @@
     ],
     [
      33,
-     100582
+     100581
     ],
     [
      34,
-     109221
+     109219
     ],
     [
      35,
-     116072
+     116070
     ],
     [
      36,
-     124691
+     124690
     ],
     [
      37,
-     130817
+     130815
     ],
     [
      38,
-     137070
+     137076
     ],
     [
      39,
-     145176
+     145183
     ],
     [
      40,
-     151633
+     151639
     ],
     [
      41,
-     157671
+     157684
     ],
     [
      42,
-     165302
+     164524
     ],
     [
      43,
-     176104
+     175326
     ],
     [
      44,
-     185395
+     184617
     ],
     [
      45,
-     192519
+     191741
     ],
     [
      46,
-     200542
+     199764
     ],
     [
      47,
-     208595
+     207817
     ],
     [
      48,
-     213712
+     212934
     ],
     [
      49,
-     219619
+     218841
     ],
     [
      50,
-     226729
+     225950
     ],
     [
      51,
-     233068
+     232290
     ],
     [
      52,
-     244822
+     244044
     ],
     [
      53,
-     255268
+     254490
     ],
     [
      54,
-     261526
+     260747
     ],
     [
      55,
-     273553
+     272775
     ],
     [
      56,
-     282104
+     281326
     ],
     [
      57,
-     288189
+     287430
     ],
     [
      58,
-     299722
+     298962
     ]
    ]
   },
@@ -47719,7 +47709,7 @@
    "race": "Scourge",
    "class": "SHAMAN",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 322173,
+   "total_s": 321414,
    "level_end": 58,
    "dings": [
     [
@@ -47852,107 +47842,107 @@
     ],
     [
      33,
-     117507
+     117506
     ],
     [
      34,
-     126145
+     126144
     ],
     [
      35,
-     132905
+     132904
     ],
     [
      36,
-     141525
+     141524
     ],
     [
      37,
-     147650
+     147649
     ],
     [
      38,
-     153904
+     153910
     ],
     [
      39,
-     162010
+     162016
     ],
     [
      40,
-     168467
+     168473
     ],
     [
      41,
-     174505
+     174518
     ],
     [
      42,
-     182136
+     181358
     ],
     [
      43,
-     192915
+     192137
     ],
     [
      44,
-     202206
+     201428
     ],
     [
      45,
-     209352
+     208574
     ],
     [
      46,
-     217376
+     216598
     ],
     [
      47,
-     225428
+     224650
     ],
     [
      48,
-     230545
+     229767
     ],
     [
      49,
-     236438
+     235660
     ],
     [
      50,
-     243548
+     242770
     ],
     [
      51,
-     249928
+     249150
     ],
     [
      52,
-     261699
+     260921
     ],
     [
      53,
-     272145
+     271367
     ],
     [
      54,
-     278396
+     277618
     ],
     [
      55,
-     290467
+     289689
     ],
     [
      56,
-     299017
+     298239
     ],
     [
      57,
-     305102
+     304343
     ],
     [
      58,
-     316635
+     315876
     ]
    ]
   },
@@ -47961,7 +47951,7 @@
    "race": "Scourge",
    "class": "WARLOCK",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 294064,
+   "total_s": 293304,
    "level_end": 58,
    "dings": [
     [
@@ -48094,107 +48084,107 @@
     ],
     [
      33,
-     98215
+     98213
     ],
     [
      34,
-     106713
+     106711
     ],
     [
      35,
-     113467
+     113465
     ],
     [
      36,
-     121508
+     121507
     ],
     [
      37,
-     127570
+     127569
     ],
     [
      38,
-     133378
+     133385
     ],
     [
      39,
-     141467
+     141473
     ],
     [
      40,
-     147649
+     147655
     ],
     [
      41,
-     154433
+     153927
     ],
     [
      42,
-     160748
+     159970
     ],
     [
      43,
-     170353
+     169575
     ],
     [
      44,
-     180162
+     179384
     ],
     [
      45,
-     186268
+     185490
     ],
     [
      46,
-     193907
+     193129
     ],
     [
      47,
-     201256
+     200478
     ],
     [
      48,
-     206413
+     205635
     ],
     [
      49,
-     212725
+     211947
     ],
     [
      50,
-     218733
+     217955
     ],
     [
      51,
-     225577
+     224799
     ],
     [
      52,
-     236454
+     235676
     ],
     [
      53,
-     246207
+     245429
     ],
     [
      54,
-     252543
+     251765
     ],
     [
      55,
-     263846
+     263068
     ],
     [
      56,
-     271884
+     271106
     ],
     [
      57,
-     277645
+     276886
     ],
     [
      58,
-     289052
+     288293
     ]
    ]
   },
@@ -48203,7 +48193,7 @@
    "race": "Scourge",
    "class": "WARRIOR",
    "start": "forever/horde/undead/01-tirisfal-glades",
-   "total_s": 318352,
+   "total_s": 317593,
    "level_end": 58,
    "dings": [
     [
@@ -48336,107 +48326,107 @@
     ],
     [
      33,
-     104687
+     104686
     ],
     [
      34,
-     113466
+     113464
     ],
     [
      35,
-     120998
+     120997
     ],
     [
      36,
-     130295
+     130293
     ],
     [
      37,
-     135673
+     135672
     ],
     [
      38,
-     142149
+     142155
     ],
     [
      39,
-     151119
+     151125
     ],
     [
      40,
-     157921
+     157927
     ],
     [
      41,
-     163674
+     163687
     ],
     [
      42,
-     171568
+     170790
     ],
     [
      43,
-     183260
+     182482
     ],
     [
      44,
-     192725
+     191947
     ],
     [
      45,
-     200186
+     199408
     ],
     [
      46,
-     208287
+     207509
     ],
     [
      47,
-     217174
+     216396
     ],
     [
      48,
-     222678
+     221900
     ],
     [
      49,
-     228545
+     227767
     ],
     [
      50,
-     236223
+     235445
     ],
     [
      51,
-     242857
+     242079
     ],
     [
      52,
-     255323
+     254545
     ],
     [
      53,
-     266178
+     265400
     ],
     [
      54,
-     272479
+     271701
     ],
     [
      55,
-     285362
+     284584
     ],
     [
      56,
-     294293
+     293515
     ],
     [
      57,
-     300707
+     299948
     ],
     [
      58,
-     312613
+     311854
     ]
    ]
   },
@@ -48445,7 +48435,7 @@
    "race": "Skyborne",
    "class": "DRUID",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 316590,
+   "total_s": 315831,
    "level_end": 58,
    "dings": [
     [
@@ -48578,107 +48568,107 @@
     ],
     [
      33,
-     114176
+     114175
     ],
     [
      34,
-     123102
+     123101
     ],
     [
      35,
-     130131
+     130130
     ],
     [
      36,
-     138849
+     138848
     ],
     [
      37,
-     144154
+     144153
     ],
     [
      38,
-     150365
+     150371
     ],
     [
      39,
-     158614
+     158620
     ],
     [
      40,
-     165255
+     165262
     ],
     [
      41,
-     171446
+     171459
     ],
     [
      42,
-     179097
+     178319
     ],
     [
      43,
-     189177
+     188399
     ],
     [
      44,
-     198587
+     197809
     ],
     [
      45,
-     205908
+     205130
     ],
     [
      46,
-     214048
+     213270
     ],
     [
      47,
-     222085
+     221307
     ],
     [
      48,
-     227392
+     226614
     ],
     [
      49,
-     233350
+     232572
     ],
     [
      50,
-     240140
+     239362
     ],
     [
      51,
-     246512
+     245734
     ],
     [
      52,
-     258190
+     257412
     ],
     [
      53,
-     268654
+     267876
     ],
     [
      54,
-     275162
+     274384
     ],
     [
      55,
-     284657
+     283879
     ],
     [
      56,
-     293213
+     292435
     ],
     [
      57,
-     299391
+     298632
     ],
     [
      58,
-     311248
+     310489
     ]
    ]
   },
@@ -48687,7 +48677,7 @@
    "race": "Skyborne",
    "class": "HUNTER",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 293792,
+   "total_s": 293033,
    "level_end": 58,
    "dings": [
     [
@@ -48820,107 +48810,107 @@
     ],
     [
      33,
-     100502
+     100500
     ],
     [
      34,
-     108953
+     108952
     ],
     [
      35,
-     115517
+     115516
     ],
     [
      36,
-     123366
+     123364
     ],
     [
      37,
-     129407
+     129405
     ],
     [
      38,
-     135017
+     135023
     ],
     [
      39,
-     143046
+     143052
     ],
     [
      40,
-     149128
+     149134
     ],
     [
      41,
-     155824
+     155318
     ],
     [
      42,
-     162066
+     161288
     ],
     [
      43,
-     171650
+     170872
     ],
     [
      44,
-     181385
+     180607
     ],
     [
      45,
-     187409
+     186631
     ],
     [
      46,
-     194871
+     194093
     ],
     [
      47,
-     202015
+     201237
     ],
     [
      48,
-     207108
+     206330
     ],
     [
      49,
-     213467
+     212689
     ],
     [
      50,
-     219317
+     218539
     ],
     [
      51,
-     226208
+     225430
     ],
     [
      52,
-     236874
+     236096
     ],
     [
      53,
-     246436
+     245658
     ],
     [
      54,
-     252704
+     251926
     ],
     [
      55,
-     263920
+     263142
     ],
     [
      56,
-     271835
+     271057
     ],
     [
      57,
-     277487
+     276727
     ],
     [
      58,
-     288808
+     288049
     ]
    ]
   },
@@ -48929,7 +48919,7 @@
    "race": "Skyborne",
    "class": "MAGE",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 301218,
+   "total_s": 300446,
    "level_end": 58,
    "dings": [
     [
@@ -49062,107 +49052,107 @@
     ],
     [
      33,
-     102526
+     102525
     ],
     [
      34,
-     111071
+     111069
     ],
     [
      35,
-     117809
+     117808
     ],
     [
      36,
-     126043
+     126042
     ],
     [
      37,
-     132127
+     132125
     ],
     [
      38,
-     137837
+     137843
     ],
     [
      39,
-     145986
+     145992
     ],
     [
      40,
-     152267
+     152273
     ],
     [
      41,
-     159138
+     158632
     ],
     [
      42,
-     165527
+     164749
     ],
     [
      43,
-     175443
+     174665
     ],
     [
      44,
-     185393
+     184614
     ],
     [
      45,
-     191504
+     190726
     ],
     [
      46,
-     199321
+     198543
     ],
     [
      47,
-     206902
+     206124
     ],
     [
      48,
-     212095
+     211317
     ],
     [
      49,
-     218620
+     217842
     ],
     [
      50,
-     224653
+     223875
     ],
     [
      51,
-     231706
+     230928
     ],
     [
      52,
-     242725
+     241947
     ],
     [
      53,
-     252670
+     251891
     ],
     [
      54,
-     259157
+     258366
     ],
     [
      55,
-     270544
+     269752
     ],
     [
      56,
-     278704
+     277913
     ],
     [
      57,
-     284575
+     283803
     ],
     [
      58,
-     296162
+     295389
     ]
    ]
   },
@@ -49171,7 +49161,7 @@
    "race": "Skyborne",
    "class": "PALADIN",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 327241,
+   "total_s": 326481,
    "level_end": 58,
    "dings": [
     [
@@ -49304,107 +49294,107 @@
     ],
     [
      33,
-     115609
+     115608
     ],
     [
      34,
-     124340
+     124339
     ],
     [
      35,
-     133064
+     133063
     ],
     [
      36,
-     142069
+     142068
     ],
     [
      37,
-     148237
+     148235
     ],
     [
      38,
-     154147
+     154153
     ],
     [
      39,
-     162536
+     162542
     ],
     [
      40,
-     169214
+     169220
     ],
     [
      41,
-     176436
+     175930
     ],
     [
      42,
-     183119
+     182341
     ],
     [
      43,
-     193536
+     192757
     ],
     [
      44,
-     203916
+     203138
     ],
     [
      45,
-     210583
+     209805
     ],
     [
      46,
-     219109
+     218331
     ],
     [
      47,
-     227566
+     226788
     ],
     [
      48,
-     232958
+     232180
     ],
     [
      49,
-     239738
+     238960
     ],
     [
      50,
-     246136
+     245358
     ],
     [
      51,
-     253578
+     252800
     ],
     [
      52,
-     266593
+     265815
     ],
     [
      53,
-     277302
+     276524
     ],
     [
      54,
-     284152
+     283374
     ],
     [
      55,
-     293763
+     292985
     ],
     [
      56,
-     302413
+     301635
     ],
     [
      57,
-     308723
+     307963
     ],
     [
      58,
-     320840
+     320081
     ]
    ]
   },
@@ -49413,7 +49403,7 @@
    "race": "Skyborne",
    "class": "PRIEST",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 317473,
+   "total_s": 316713,
    "level_end": 58,
    "dings": [
     [
@@ -49546,107 +49536,107 @@
     ],
     [
      33,
-     110641
+     110640
     ],
     [
      34,
-     119326
+     119324
     ],
     [
      35,
-     126183
+     126181
     ],
     [
      36,
-     134995
+     134994
     ],
     [
      37,
-     141142
+     141140
     ],
     [
      38,
-     147002
+     147008
     ],
     [
      39,
-     155331
+     155337
     ],
     [
      40,
-     161910
+     161916
     ],
     [
      41,
-     169044
+     168538
     ],
     [
      42,
-     175653
+     174875
     ],
     [
      43,
-     186078
+     185300
     ],
     [
      44,
-     196351
+     195573
     ],
     [
      45,
-     202638
+     201860
     ],
     [
      46,
-     210987
+     210209
     ],
     [
      47,
-     219224
+     218446
     ],
     [
      48,
-     224567
+     223789
     ],
     [
      49,
-     231287
+     230509
     ],
     [
      50,
-     237594
+     236816
     ],
     [
      51,
-     244984
+     244206
     ],
     [
      52,
-     256535
+     255757
     ],
     [
      53,
-     267052
+     266274
     ],
     [
      54,
-     273814
+     273036
     ],
     [
      55,
-     285565
+     284787
     ],
     [
      56,
-     294093
+     293315
     ],
     [
      57,
-     300293
+     299534
     ],
     [
      58,
-     312278
+     311518
     ]
    ]
   },
@@ -49655,7 +49645,7 @@
    "race": "Skyborne",
    "class": "ROGUE",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 307612,
+   "total_s": 306853,
    "level_end": 58,
    "dings": [
     [
@@ -49788,107 +49778,107 @@
     ],
     [
      33,
-     103706
+     103705
     ],
     [
      34,
-     112344
+     112343
     ],
     [
      35,
-     119195
+     119194
     ],
     [
      36,
-     127815
+     127814
     ],
     [
      37,
-     133940
+     133939
     ],
     [
      38,
-     139751
+     139757
     ],
     [
      39,
-     148020
+     148026
     ],
     [
      40,
-     154499
+     154505
     ],
     [
      41,
-     161546
+     161040
     ],
     [
      42,
-     168082
+     167304
     ],
     [
      43,
-     178384
+     177606
     ],
     [
      44,
-     188549
+     187771
     ],
     [
      45,
-     194781
+     194003
     ],
     [
      46,
-     202952
+     202174
     ],
     [
      47,
-     210971
+     210193
     ],
     [
      48,
-     216264
+     215486
     ],
     [
      49,
-     222845
+     222067
     ],
     [
      50,
-     229061
+     228283
     ],
     [
      51,
-     236307
+     235529
     ],
     [
      52,
-     247630
+     246852
     ],
     [
      53,
-     257956
+     257178
     ],
     [
      54,
-     264571
+     263793
     ],
     [
      55,
-     276167
+     275389
     ],
     [
      56,
-     284573
+     283795
     ],
     [
      57,
-     290663
+     289903
     ],
     [
      58,
-     302515
+     301756
     ]
    ]
   },
@@ -49897,7 +49887,7 @@
    "race": "Skyborne",
    "class": "SHAMAN",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 309425,
+   "total_s": 308665,
    "level_end": 58,
    "dings": [
     [
@@ -50030,107 +50020,107 @@
     ],
     [
      33,
-     104997
+     104996
     ],
     [
      34,
-     113894
+     113893
     ],
     [
      35,
-     120894
+     120893
     ],
     [
      36,
-     129612
+     129611
     ],
     [
      37,
-     134918
+     134916
     ],
     [
      38,
-     141128
+     141134
     ],
     [
      39,
-     149377
+     149384
     ],
     [
      40,
-     156019
+     156025
     ],
     [
      41,
-     162225
+     162237
     ],
     [
      42,
-     169861
+     169083
     ],
     [
      43,
-     180135
+     179357
     ],
     [
      44,
-     189545
+     188767
     ],
     [
      45,
-     196559
+     195781
     ],
     [
      46,
-     204698
+     203920
     ],
     [
      47,
-     212736
+     211958
     ],
     [
      48,
-     218043
+     217264
     ],
     [
      49,
-     224026
+     223248
     ],
     [
      50,
-     230794
+     230016
     ],
     [
      51,
-     237230
+     236452
     ],
     [
      52,
-     248929
+     248151
     ],
     [
      53,
-     259393
+     258615
     ],
     [
      54,
-     265901
+     265122
     ],
     [
      55,
-     277718
+     276940
     ],
     [
      56,
-     286275
+     285496
     ],
     [
      57,
-     292453
+     291693
     ],
     [
      58,
-     304040
+     303281
     ]
    ]
   },
@@ -50139,7 +50129,7 @@
    "race": "Skyborne",
    "class": "WARLOCK",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 297292,
+   "total_s": 296532,
    "level_end": 58,
    "dings": [
     [
@@ -50272,107 +50262,107 @@
     ],
     [
      33,
-     101495
+     101494
     ],
     [
      34,
-     109993
+     109992
     ],
     [
      35,
-     116747
+     116745
     ],
     [
      36,
-     124788
+     124787
     ],
     [
      37,
-     130850
+     130849
     ],
     [
      38,
-     136659
+     136665
     ],
     [
      39,
-     144747
+     144753
     ],
     [
      40,
-     150929
+     150935
     ],
     [
      41,
-     157713
+     157207
     ],
     [
      42,
-     164028
+     163250
     ],
     [
      43,
-     173575
+     172797
     ],
     [
      44,
-     183417
+     182639
     ],
     [
      45,
-     189483
+     188705
     ],
     [
      46,
-     197122
+     196344
     ],
     [
      47,
-     204485
+     203707
     ],
     [
      48,
-     209628
+     208850
     ],
     [
      49,
-     216011
+     215233
     ],
     [
      50,
-     221953
+     221175
     ],
     [
      51,
-     228881
+     228103
     ],
     [
      52,
-     239676
+     238898
     ],
     [
      53,
-     249429
+     248651
     ],
     [
      54,
-     255817
+     255039
     ],
     [
      55,
-     267072
+     266294
     ],
     [
      56,
-     275110
+     274332
     ],
     [
      57,
-     280871
+     280112
     ],
     [
      58,
-     292325
+     291566
     ]
    ]
   },
@@ -50381,7 +50371,7 @@
    "race": "Skyborne",
    "class": "WARRIOR",
    "start": "forever/horde/skyborne/01-zephras-isle",
-   "total_s": 320785,
+   "total_s": 320026,
    "level_end": 58,
    "dings": [
     [
@@ -50514,107 +50504,107 @@
     ],
     [
      33,
-     107824
+     107822
     ],
     [
      34,
-     116602
+     116601
     ],
     [
      35,
-     124135
+     124133
     ],
     [
      36,
-     133431
+     133430
     ],
     [
      37,
-     138809
+     138808
     ],
     [
      38,
-     145582
+     145588
     ],
     [
      39,
-     153557
+     153563
     ],
     [
      40,
-     160525
+     160531
     ],
     [
      41,
-     168053
+     167547
     ],
     [
      42,
-     174851
+     174073
     ],
     [
      43,
-     185605
+     184827
     ],
     [
      44,
-     195339
+     194561
     ],
     [
      45,
-     202503
+     201725
     ],
     [
      46,
-     211174
+     210396
     ],
     [
      47,
-     219868
+     219090
     ],
     [
      48,
-     225324
+     224546
     ],
     [
      49,
-     231600
+     230822
     ],
     [
      50,
-     238615
+     237837
     ],
     [
      51,
-     245389
+     244611
     ],
     [
      52,
-     258185
+     257407
     ],
     [
      53,
-     268774
+     267996
     ],
     [
      54,
-     275585
+     274807
     ],
     [
      55,
-     287803
+     287025
     ],
     [
      56,
-     296732
+     295954
     ],
     [
      57,
-     303239
+     302479
     ],
     [
      58,
-     315200
+     314440
     ]
    ]
   }
@@ -50979,7 +50969,7 @@
    ],
    [
     90865,
-    88,
+    89,
     57,
     0
    ],
@@ -56836,116 +56826,110 @@
     0
    ],
    [
-    95753,
+    3445,
     25,
     46,
     0
    ],
    [
-    3445,
-    26,
-    46,
-    0
-   ],
-   [
     3161,
-    26,
+    25,
     46,
     0
    ],
    [
     1560,
-    30,
+    29,
     46,
     0
    ],
    [
     97540,
-    30,
+    29,
     46,
     0
    ],
    [
     97530,
-    31,
+    30,
     46,
     0
    ],
    [
     2781,
-    33,
+    32,
     46,
     0
    ],
    [
     2605,
-    33,
+    32,
     46,
     0
    ],
    [
     2606,
-    33,
+    32,
     46,
     0
    ],
    [
     98096,
-    38,
+    37,
     46,
     0
    ],
    [
     88807,
-    43,
+    42,
     46,
     0
    ],
    [
     88857,
-    43,
+    42,
     46,
     0
    ],
    [
     89001,
-    43,
+    42,
     46,
     0
    ],
    [
     5535,
-    44,
+    43,
     46,
     0
    ],
    [
     5536,
-    44,
+    43,
     46,
     0
    ],
    [
     1052,
-    48,
+    47,
     46,
     0
    ],
    [
     95786,
-    49,
+    48,
     46,
     0
    ],
    [
     1449,
-    52,
+    51,
     46,
     0
    ],
    [
     1450,
-    52,
+    51,
     46,
     0
    ]
@@ -71467,61 +71451,61 @@
    ],
    [
     97329,
-    25,
+    24,
     32,
     0
    ],
    [
     581,
-    28,
+    27,
     32,
     0
    ],
    [
     629,
-    28,
+    27,
     32,
     0
    ],
    [
     575,
-    30,
+    29,
     32,
     0
    ],
    [
     605,
-    30,
+    29,
     32,
     0
    ],
    [
     213,
-    30,
+    29,
     32,
     0
    ],
    [
     189,
-    30,
+    29,
     32,
     0
    ],
    [
     201,
-    30,
+    29,
     32,
     0
    ],
    [
     97328,
-    30,
+    29,
     32,
     0
    ],
    [
     97331,
-    30,
+    29,
     32,
     0
    ]
@@ -80570,12 +80554,6 @@
     0
    ],
    [
-    8080,
-    3,
-    null,
-    0
-   ],
-   [
     8105,
     3,
     null,
@@ -80595,12 +80573,6 @@
    ],
    [
     8438,
-    13,
-    null,
-    0
-   ],
-   [
-    8123,
     13,
     null,
     0
@@ -81355,271 +81327,271 @@
   "forever/reputation/centaur-clans": [
    [
     93224,
-    2,
+    4,
     null,
     0
    ],
    [
     93225,
-    2,
+    4,
     null,
     0
    ],
    [
     1382,
-    5,
-    null,
-    0
-   ],
-   [
-    1368,
-    5,
-    null,
-    0
-   ],
-   [
-    93227,
-    5,
-    null,
-    0
-   ],
-   [
-    94873,
-    5,
-    null,
-    0
-   ],
-   [
-    1384,
-    6,
-    null,
-    0
-   ],
-   [
-    1370,
-    8,
-    null,
-    0
-   ],
-   [
-    1373,
-    8,
-    null,
-    0
-   ],
-   [
-    92812,
     9,
     null,
     0
    ],
    [
-    93034,
-    11,
+    1368,
+    9,
     null,
     0
    ],
    [
-    93035,
-    13,
+    93227,
+    9,
     null,
     0
    ],
    [
-    93037,
-    13,
+    94873,
+    9,
     null,
     0
    ],
    [
-    93041,
-    14,
+    1384,
+    10,
+    null,
+    0
+   ],
+   [
+    1370,
+    12,
+    null,
+    0
+   ],
+   [
+    1373,
+    12,
     null,
     0
    ],
    [
     92812,
-    14,
+    13,
     null,
     0
    ],
    [
-    93044,
+    93034,
     15,
     null,
     0
    ],
    [
-    93045,
-    16,
+    93035,
+    17,
     null,
     0
    ],
    [
-    93058,
+    93037,
+    17,
+    null,
+    0
+   ],
+   [
+    93041,
     18,
-    null,
-    0
-   ],
-   [
-    93062,
-    18,
-    null,
-    0
-   ],
-   [
-    93122,
-    20,
-    null,
-    0
-   ],
-   [
-    93125,
-    20,
-    null,
-    0
-   ],
-   [
-    93128,
-    21,
     null,
     0
    ],
    [
     92812,
+    18,
+    null,
+    0
+   ],
+   [
+    93044,
+    19,
+    null,
+    0
+   ],
+   [
+    93045,
+    20,
+    null,
+    0
+   ],
+   [
+    93058,
     22,
     null,
     0
    ],
    [
-    1385,
+    93062,
+    22,
+    null,
+    0
+   ],
+   [
+    93122,
     24,
     null,
     0
    ],
    [
-    1367,
+    93125,
     24,
     null,
     0
    ],
    [
-    93226,
-    24,
-    null,
-    0
-   ],
-   [
-    94872,
-    24,
-    null,
-    0
-   ],
-   [
-    1386,
+    93128,
     25,
     null,
     0
    ],
    [
-    1369,
+    92812,
     26,
     null,
     0
    ],
    [
-    1371,
-    27,
-    null,
-    0
-   ],
-   [
-    92743,
+    1385,
     28,
     null,
     0
    ],
    [
-    92811,
+    1367,
     28,
     null,
     0
    ],
    [
-    92841,
+    93226,
+    28,
+    null,
+    0
+   ],
+   [
+    94872,
+    28,
+    null,
+    0
+   ],
+   [
+    1386,
+    29,
+    null,
+    0
+   ],
+   [
+    1369,
     30,
     null,
     0
    ],
    [
-    92844,
+    1371,
+    31,
+    null,
+    0
+   ],
+   [
+    92743,
     32,
-    null,
-    0
-   ],
-   [
-    92846,
-    32,
-    null,
-    0
-   ],
-   [
-    92847,
-    33,
-    null,
-    0
-   ],
-   [
-    92873,
-    34,
-    null,
-    0
-   ],
-   [
-    92893,
-    36,
-    null,
-    0
-   ],
-   [
-    92894,
-    36,
-    null,
-    0
-   ],
-   [
-    93066,
-    38,
-    null,
-    0
-   ],
-   [
-    93072,
-    40,
-    null,
-    0
-   ],
-   [
-    93129,
-    40,
-    null,
-    0
-   ],
-   [
-    93188,
-    41,
-    null,
-    0
-   ],
-   [
-    93196,
-    42,
     null,
     0
    ],
    [
     92811,
-    43,
+    32,
+    null,
+    0
+   ],
+   [
+    92841,
+    34,
+    null,
+    0
+   ],
+   [
+    92844,
+    36,
+    null,
+    0
+   ],
+   [
+    92846,
+    36,
+    null,
+    0
+   ],
+   [
+    92847,
+    37,
+    null,
+    0
+   ],
+   [
+    92873,
+    38,
+    null,
+    0
+   ],
+   [
+    92893,
+    40,
+    null,
+    0
+   ],
+   [
+    92894,
+    40,
+    null,
+    0
+   ],
+   [
+    93066,
+    42,
+    null,
+    0
+   ],
+   [
+    93072,
+    44,
+    null,
+    0
+   ],
+   [
+    93129,
+    44,
+    null,
+    0
+   ],
+   [
+    93188,
+    45,
+    null,
+    0
+   ],
+   [
+    93196,
+    46,
+    null,
+    0
+   ],
+   [
+    92811,
+    47,
     null,
     0
    ]
@@ -86219,270 +86191,264 @@
    ],
    [
     3902,
-    5,
+    6,
     null,
     0
    ],
    [
     380,
-    5,
+    6,
     null,
     0
    ],
    [
     6395,
-    5,
+    6,
     null,
     0
    ],
    [
     98389,
-    5,
+    6,
     null,
     0
    ],
    [
     381,
-    6,
-    null,
-    0
-   ],
-   [
-    382,
-    6,
-    null,
-    0
-   ],
-   [
-    383,
     7,
     null,
     0
    ],
    [
+    382,
+    7,
+    null,
+    0
+   ],
+   [
+    383,
+    8,
+    null,
+    0
+   ],
+   [
     99134,
-    11,
-    null,
-    0
-   ],
-   [
-    99141,
-    11,
-    null,
-    0
-   ],
-   [
-    358,
-    11,
-    null,
-    0
-   ],
-   [
-    367,
-    11,
-    null,
-    0
-   ],
-   [
-    404,
-    11,
-    null,
-    0
-   ],
-   [
-    362,
-    11,
-    null,
-    0
-   ],
-   [
-    354,
-    11,
-    null,
-    0
-   ],
-   [
-    86784,
-    11,
-    null,
-    0
-   ],
-   [
-    426,
     12,
     null,
     0
    ],
    [
-    7813,
+    99141,
+    12,
+    null,
+    0
+   ],
+   [
+    358,
+    12,
+    null,
+    0
+   ],
+   [
+    367,
+    12,
+    null,
+    0
+   ],
+   [
+    404,
+    12,
+    null,
+    0
+   ],
+   [
+    362,
+    12,
+    null,
+    0
+   ],
+   [
+    354,
+    12,
+    null,
+    0
+   ],
+   [
+    86784,
+    12,
+    null,
+    0
+   ],
+   [
+    426,
     13,
     null,
     0
    ],
    [
-    7814,
+    7813,
     14,
     null,
     0
    ],
    [
-    7817,
+    7814,
     15,
     null,
     0
    ],
    [
-    7818,
+    7817,
     16,
     null,
     0
    ],
    [
+    7818,
+    17,
+    null,
+    0
+   ],
+   [
     5094,
-    18,
+    19,
     null,
     0
    ],
    [
     5096,
-    19,
-    null,
-    0
-   ],
-   [
-    5228,
-    19,
-    null,
-    0
-   ],
-   [
-    5229,
     20,
     null,
     0
    ],
    [
+    5228,
+    20,
+    null,
+    0
+   ],
+   [
+    5229,
+    21,
+    null,
+    0
+   ],
+   [
     5230,
-    21,
-    null,
-    0
-   ],
-   [
-    5098,
-    21,
-    null,
-    0
-   ],
-   [
-    5231,
     22,
     null,
     0
    ],
    [
-    5232,
+    5098,
+    22,
+    null,
+    0
+   ],
+   [
+    5231,
     23,
     null,
     0
    ],
    [
-    5233,
+    5232,
     24,
     null,
     0
    ],
    [
-    5234,
+    5233,
     25,
     null,
     0
    ],
    [
-    5235,
+    5234,
     26,
     null,
     0
    ],
    [
-    5236,
+    5235,
     27,
     null,
     0
    ],
    [
-    5961,
+    5236,
     28,
     null,
     0
    ],
    [
+    5961,
+    29,
+    null,
+    0
+   ],
+   [
     6042,
-    30,
+    31,
     null,
     0
    ],
    [
     6022,
-    30,
+    31,
     null,
     0
    ],
    [
     6133,
-    30,
+    31,
     null,
     0
    ],
    [
     6135,
-    31,
+    32,
     null,
     0
    ],
    [
     6136,
-    31,
+    32,
     null,
     0
    ],
    [
     2933,
-    33,
+    34,
     null,
     0
    ],
    [
     2934,
-    35,
+    36,
     null,
     0
    ],
    [
     2935,
-    35,
+    36,
     null,
     0
    ],
    [
     2936,
-    37,
+    38,
     null,
     0
    ],
    [
     2937,
-    39,
+    40,
     null,
     0
    ],
    [
     2938,
-    39,
-    null,
-    0
-   ],
-   [
-    7819,
     40,
     null,
     0
@@ -86496,6 +86462,12 @@
    [
     7819,
     42,
+    null,
+    0
+   ],
+   [
+    7819,
+    43,
     null,
     0
    ]
@@ -89267,8 +89239,8 @@
    ],
    "2494": [
     1434,
-    27.4,
-    77
+    26.8,
+    76.4
    ],
    "2495": [
     1434,
@@ -93296,8 +93268,8 @@
    ],
    "10260": [
     1428,
-    65.8,
-    22
+    65.9,
+    21.9
    ],
    "10266": [
     1454,
@@ -94927,7 +94899,7 @@
    ],
    "15022": [
     1417,
-    73.4,
+    73.5,
     29.8
    ],
    "15070": [
@@ -95720,8 +95692,8 @@
    ],
    "16032": [
     1444,
-    59.2,
-    45.1
+    60.3,
+    30.1
    ],
    "16073": [
     1427,
@@ -103486,7 +103458,8 @@
      1446,
      3528,
      3373,
-     8733
+     8733,
+     96088
     ],
     "tours": {
      "A": {
@@ -124799,6 +124772,31 @@
       1304,
       3,
       "n253471"
+     ]
+    ]
+   },
+   "96088": {
+    "level": 60,
+    "min": 60,
+    "xp": null,
+    "obj": 3,
+    "obj_s": 90,
+    "g": [
+     [
+      0,
+      -14396,
+      401,
+      3,
+      "n227853"
+     ]
+    ],
+    "e": [
+     [
+      0,
+      -14396,
+      401,
+      3,
+      "n227853"
      ]
     ]
    },
