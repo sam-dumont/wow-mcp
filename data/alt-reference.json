@@ -2,7 +2,7 @@
  "schema": 1,
  "source": {
   "client": {
-   "build": "1.60.1.71542",
+   "build": "1.60.1.71619",
    "product": "wowf",
    "tables": [
     "CharBaseInfo",
