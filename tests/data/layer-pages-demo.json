@@ -452,7 +452,7 @@
    "recent": [
     {
      "level": null,
-     "t": "2026-11-18T19:36:40.100Z",
+     "t": "2026-11-18T19:55:07.900Z",
      "zone": "Tanaris"
     },
     {
@@ -746,12 +746,12 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-18T19:43:27Z",
+    "at": "2026-11-18T20:06:19Z",
     "basis": "quest turn-in",
-    "copper": 5000,
+    "copper": 6000,
     "kind": "quest reward",
-    "name": "Stoley's Shipment",
-    "ref_id": 2873
+    "name": "Wastewander Justice",
+    "ref_id": 1690
    },
    {
     "at": "2026-11-18T19:36:40Z",
@@ -762,7 +762,7 @@
     "ref_id": 2875
    },
    {
-    "at": "2026-11-18T19:32:33Z",
+    "at": "2026-11-18T19:32:34Z",
     "basis": "quest turn-in",
     "copper": 3500,
     "kind": "quest reward",
@@ -770,7 +770,7 @@
     "ref_id": 992
    },
    {
-    "at": "2026-11-18T19:29:46Z",
+    "at": "2026-11-18T19:29:47Z",
     "basis": "quest turn-in",
     "copper": 7000,
     "kind": "quest reward",
@@ -1126,18 +1126,18 @@
    "all_time": {
     "by_source": [
      {
-      "changes": 1533,
-      "in_copper": 137869,
-      "net_copper": 137869,
-      "net_copper_per_hour": 2269,
+      "changes": 1530,
+      "in_copper": 137644,
+      "net_copper": 137644,
+      "net_copper_per_hour": 2265,
       "out_copper": 0,
       "source": "looted coin"
      },
      {
       "changes": 24,
-      "in_copper": 109800,
-      "net_copper": 109800,
-      "net_copper_per_hour": 1807,
+      "in_copper": 110800,
+      "net_copper": 110800,
+      "net_copper_per_hour": 1824,
       "out_copper": 0,
       "source": "quest rewards"
      },
@@ -1175,7 +1175,7 @@
      }
     ],
     "from_t": 1792262444.1,
-    "moved_copper": 244533,
+    "moved_copper": 245308,
     "online_s": 218737,
     "to_t": 1795035014.9,
     "unseen_copper": -67230
@@ -1226,17 +1226,17 @@
     "by_source": [
      {
       "changes": 8,
-      "in_copper": 66000,
-      "net_copper": 66000,
-      "net_copper_per_hour": 11521,
+      "in_copper": 67000,
+      "net_copper": 67000,
+      "net_copper_per_hour": 11696,
       "out_copper": 0,
       "source": "quest rewards"
      },
      {
-      "changes": 165,
-      "in_copper": 14946,
-      "net_copper": 14946,
-      "net_copper_per_hour": 2609,
+      "changes": 162,
+      "in_copper": 14721,
+      "net_copper": 14721,
+      "net_copper_per_hour": 2570,
       "out_copper": 0,
       "source": "looted coin"
      },
@@ -1274,7 +1274,7 @@
      }
     ],
     "from_t": 1794776862.0,
-    "moved_copper": 36224,
+    "moved_copper": 36999,
     "online_s": 20623,
     "to_t": 1795035014.9,
     "unseen_copper": -50000
@@ -1295,13 +1295,13 @@
      "to_level": 45
     },
     "current_level": {
-     "kills": 105,
+     "kills": 106,
      "level": 46,
-     "quests": 6
+     "quests": 7
     },
     "including_current_level": {
-     "kills": 2410,
-     "quests": 143
+     "kills": 2411,
+     "quests": 144
     }
    },
    "eta_s": 5913,
@@ -1310,8 +1310,8 @@
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 38147,
-    "net_copper": 38047,
+    "income_copper": 38922,
+    "net_copper": 38822,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -1320,7 +1320,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 273247,
+   "money_copper": 274022,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
@@ -1336,7 +1336,7 @@
    "race": "Gnome",
    "rested_seen_level": null,
    "rested_state": "read",
-   "rested_xp": 6366,
+   "rested_xp": 6436,
    "resting": true,
    "seen": "2026-11-18T20:50:14.900Z",
    "sex": null,
@@ -1713,7 +1713,7 @@
     "level": 41,
     "partial": false,
     "quests": 5,
-    "route_s": 5878,
+    "route_s": 5836,
     "seconds": 4930,
     "xp": 95800,
     "xp_per_hour": 69955
@@ -1731,7 +1731,7 @@
     "level": 42,
     "partial": false,
     "quests": 4,
-    "route_s": 4365,
+    "route_s": 4369,
     "seconds": 4550,
     "xp": 101000,
     "xp_per_hour": 79912
@@ -1785,7 +1785,7 @@
     "level": 45,
     "partial": false,
     "quests": 6,
-    "route_s": 11802,
+    "route_s": 11801,
     "seconds": 12100,
     "xp": 117500,
     "xp_per_hour": 34959
@@ -2311,12 +2311,12 @@
     45
    ],
    "route_ratio": 0.92,
-   "route_s": 40059,
+   "route_s": 40020,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
-  "route_source": "Polestar 0.5.0.3 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
    "archive_after_days": 89
@@ -3564,7 +3564,7 @@
     "zone": "Duskwood"
    },
    {
-    "secs": 16073,
+    "secs": 16072,
     "visits": 16,
     "zone": "Tanaris"
    },
@@ -3713,7 +3713,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-18T20:50:14Z",
-    "gold_delta_copper": 38047,
+    "gold_delta_copper": 38822,
     "level_end": 46,
     "level_start": 46,
     "levels_gained": 0,
@@ -3735,7 +3735,7 @@
       "level": 47,
       "name": "Noxious Lair Investigation",
       "quest_id": 82,
-      "t": "2026-11-18T18:57:44.200Z",
+      "t": "2026-11-18T18:57:44.500Z",
       "zone": "Tanaris"
      },
      {
@@ -3746,28 +3746,39 @@
        2
       ],
       "quest_id": 113,
-      "t": "2026-11-18T19:29:46.500Z",
+      "t": "2026-11-18T19:29:47.100Z",
       "zone": "Tanaris"
      },
      {
       "level": 46,
       "name": "Gadgetzan Water Survey",
       "quest_id": 992,
-      "t": "2026-11-18T19:32:33.400Z",
+      "t": "2026-11-18T19:32:34.100Z",
       "zone": "Tanaris"
      },
      {
       "level": 45,
       "name": "WANTED: Andre Firebeard",
       "quest_id": 2875,
-      "t": "2026-11-18T19:36:40.100Z",
+      "t": "2026-11-18T19:36:40.800Z",
       "zone": "Tanaris"
      },
      {
-      "level": 45,
-      "name": "Stoley's Shipment",
-      "quest_id": 2873,
-      "t": "2026-11-18T19:43:27.600Z",
+      "level": 43,
+      "name": "Wastewander Justice",
+      "quest_id": 1690,
+      "t": "2026-11-18T20:06:19.100Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 48,
+      "name": "Insect Part Analysis",
+      "part": [
+       1,
+       2
+      ],
+      "quest_id": 110,
+      "t": "2026-11-18T20:12:35.000Z",
       "zone": "Tanaris"
      }
     ],
@@ -6864,7 +6875,7 @@
   ],
   "current_route": {
    "anchor_step": 29,
-   "anchor_title": "Tooga",
+   "anchor_title": "Tooga's escort",
    "guide": "forever/alliance/40-50/04-tanaris",
    "guide_title": "Tanaris & South-west Azshara"
   },
@@ -6878,7 +6889,7 @@
   "deaths_detail": [
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 34,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -6891,7 +6902,7 @@
     },
     "level": 46,
     "level_gap": 1,
-    "t": "2026-11-18T19:36:40.100Z",
+    "t": "2026-11-18T19:55:07.900Z",
     "zone": "Tanaris"
    },
    {
@@ -7248,13 +7259,13 @@
      "to_level": 45
     },
     "current_level": {
-     "kills": 105,
+     "kills": 106,
      "level": 46,
-     "quests": 6
+     "quests": 7
     },
     "including_current_level": {
-     "kills": 2410,
-     "quests": 143
+     "kills": 2411,
+     "quests": 144
     }
    },
    "eta_s": 5913,
@@ -7263,8 +7274,8 @@
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 38147,
-    "net_copper": 38047,
+    "income_copper": 38922,
+    "net_copper": 38822,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -7273,7 +7284,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 273247,
+   "money_copper": 274022,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
@@ -7289,7 +7300,7 @@
    "race": "Gnome",
    "rested_seen_level": null,
    "rested_state": "read",
-   "rested_xp": 6366,
+   "rested_xp": 6436,
    "resting": true,
    "seen": "2026-11-18T20:50:14.900Z",
    "sex": null,
@@ -7334,7 +7345,7 @@
     {
      "cite": "wow-level splits vs data/route-reference.json",
      "link": "#levels",
-     "text": "The last 5 levels (levels 41-45) took 10h 12m; Polestar's route plans 11h 08m for them (0.9×)."
+     "text": "The last 5 levels (levels 41-45) took 10h 12m; Polestar's route plans 11h 07m for them (0.9×)."
     },
     {
      "cite": "wow-level splits",
@@ -7406,7 +7417,7 @@
     {
      "level": 41,
      "ratio": 0.84,
-     "route_s": 5878,
+     "route_s": 5836,
      "seconds": 4930,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7414,7 +7425,7 @@
     {
      "level": 42,
      "ratio": 1.04,
-     "route_s": 4365,
+     "route_s": 4369,
      "seconds": 4550,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7438,7 +7449,7 @@
     {
      "level": 45,
      "ratio": 1.03,
-     "route_s": 11802,
+     "route_s": 11801,
      "seconds": 12100,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7453,13 +7464,13 @@
     45
    ],
    "route_ratio": 0.92,
-   "route_s": 40059,
+   "route_s": 40020,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
   "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` null when the journal doesn't give both guilds.",
-  "route_source": "Polestar 0.5.0.3 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
     "bosses": 7,
@@ -9704,7 +9715,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5878,
+  "route_s": 5836,
   "seconds": 4930,
   "to": "2026-11-13T15:59:15Z",
   "zones": [
@@ -9774,7 +9785,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4365,
+  "route_s": 4369,
   "seconds": 4550,
   "to": "2026-11-13T17:15:06Z",
   "zones": [
@@ -9984,7 +9995,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 11802,
+  "route_s": 11801,
   "seconds": 12100,
   "to": "2026-11-17T18:46:11Z",
   "zones": [
@@ -10018,9 +10029,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 105,
-   "loot": 69,
-   "turnin": 6
+   "kill": 106,
+   "loot": 66,
+   "turnin": 7
   },
   "deaths": [
    {
@@ -10043,7 +10054,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 34,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -10056,7 +10067,7 @@
     },
     "level": 46,
     "level_gap": 1,
-    "t": "2026-11-18T19:36:40.100Z",
+    "t": "2026-11-18T19:55:07.900Z",
     "zone": "Tanaris"
    }
   ],
@@ -10116,7 +10127,7 @@
   "events": [
    {
     "link": "#deaths",
-    "t": "2026-11-18T19:36:40.100Z",
+    "t": "2026-11-18T19:55:07.900Z",
     "text": "Died in Tanaris, likely to Dunemaul Enforcer",
     "type": "death"
    },
@@ -11287,13 +11298,13 @@
    {
     "level": 41,
     "partial": false,
-    "route_s": 5878,
+    "route_s": 5836,
     "seconds": 4930
    },
    {
     "level": 42,
     "partial": false,
-    "route_s": 4365,
+    "route_s": 4369,
     "seconds": 4550
    },
    {
@@ -11311,11 +11322,11 @@
    {
     "level": 45,
     "partial": false,
-    "route_s": 11802,
+    "route_s": 11801,
     "seconds": 12100
    }
   ],
-  "route_source": "Polestar 0.5.0.3 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
    "name": "Shadow",
    "points": [

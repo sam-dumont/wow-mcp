@@ -12,8 +12,8 @@
    "note": "Game data (c) Blizzard Entertainment, used as facts"
   },
   "polestar_codex": {
-   "tag": "v0.5.0.3",
-   "file": "Polestar-0.5.0.3.zip",
+   "tag": "v0.5.1",
+   "file": "Polestar-0.5.1.zip",
    "licence": "GPL-3.0",
    "notice": "Polestar_Codex/LICENSE-DATA.txt",
    "files": [
@@ -17923,10 +17923,10 @@
   },
   "9544": {
    "name": "Yuka Screwspigot",
-   "map": 1418,
-   "zone": "Badlands",
-   "x": 4.9,
-   "y": 94.7
+   "map": 1428,
+   "zone": "Burning Steppes",
+   "x": 66.06,
+   "y": 21.95
   },
   "9636": {
    "name": "Kireena",
