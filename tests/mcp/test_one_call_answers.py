@@ -11,6 +11,7 @@ from tests.mcp import fakes
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from tests.test_talent_sources import call
 from wowstats.mcp import tools
+from wowstats.stores import whole_secs
 
 CHAR = fakes.CHAR
 
@@ -20,7 +21,7 @@ def test_zones_for_a_level_range_take_one_call(lab):  # noqa: F811
     outside it: Duskwood (levels 25-26 only) stays out of 23."""
     ctx, _ = lab
     out = tools.call(ctx, "zones", {"char": CHAR, "from_level": 23, "to_level": 23})
-    want = {r["zone"]: int(r["zone_level_s"]) for r in tools.metrics(ctx, CHAR).ask(
+    want = {r["zone"]: whole_secs(r["zone_level_s"]) for r in tools.metrics(ctx, CHAR).ask(
         metrics=["zone_level_s"], group_by=["zone"], where=[{"dimension": "level", "op": "=", "value": 23}])}
     assert {z["zone"]: z["secs"] for z in out["zones"]} == want and "Duskwood" not in want
     assert out["levels"] == {"from": 23, "to": 23} and all(z["visits"] is None for z in out["zones"])

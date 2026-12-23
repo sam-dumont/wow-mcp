@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from wowstats.coverage import attach
-from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t, split_sessions, write_order, zone_time
+from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t, split_sessions, whole_secs, write_order, zone_time
 
 GAP_S = SESSION_GAP_S
 
@@ -129,7 +129,7 @@ def from_spans(spans: list[tuple[float, float]], xp: list[dict], events: list[di
             "levels_gained": len(s["levels"]),
             "dings": s["levels"],
             "xp": s["xp"],
-            "zones": [{"zone": z, "secs": int(v)} for z, v in sorted(s["zones"].items(), key=lambda kv: -kv[1])],
+            "zones": [{"zone": z, "secs": whole_secs(v)} for z, v in sorted(s["zones"].items(), key=lambda kv: -kv[1])],
             "quests": s["quests"],
             "deaths": {"total": sum(s["deaths"].values()),
                        "by_zone": [{"zone": z, "n": n} for z, n in sorted(s["deaths"].items(), key=lambda kv: -kv[1])]},
