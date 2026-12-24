@@ -404,22 +404,41 @@ def test_summoned_loot_only_counts_when_the_character_can_start_the_encounter():
     assert "Divination Scryer" in loot["2057"][0]["drops"][0]["summon"]
 
 
-def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names():
-    """forever-db 2026.11.2 has Krol'dok Stronghold's bosses with no spawn
-    and no level, and ForeverDB.net names the boss "NPC 258972": the drops
-    read as a creature nobody places, a long shot (Shadecaster's Leggings,
-    which the owner looted there on 2026-12-01). The client's DungeonEncounter
-    list for the dungeon names the boss, so the drop is the dungeon's."""
+def _in_krol(ref, who, raw, info):
+    assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
+    out = gearsources._source(ref, raw, who, info)
+    assert out["instance"] == "dungeon" and not out.get("unplaced")
+    assert out["levels"] == forever.area(forever.area_id("Krol'dok Stronghold"))["levels"]
+    assert gearsources.source_effort(out) != geartables.LONG_SHOT
+    assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gearbis.source_text(out)
+
+
+def test_krol_dok_drops_are_the_dungeons():
+    """Shadecaster's Leggings, which the owner looted there on 2026-12-01, and
+    Shadowlight Athame are the dungeon boss's drops, whichever way ForeverDB.net
+    names him: an unnamed creature up to 2026-12-21, the dungeon's boss with
+    his kills since 2026-12-24."""
     ref = gearrefdata.reference()
     who = gearsources.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
-    for item in (274999, 274998):  # Shadecaster's Leggings, Shadowlight Athame
-        raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == 258972)
-        assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
-        out = gearsources._source(ref, raw, who, ref.item(item))
-        assert out["instance"] == "dungeon" and not out.get("unplaced")
-        assert out["levels"] == forever.area(forever.area_id("Krol'dok Stronghold"))["levels"]
-        assert gearsources.source_effort(out) != geartables.LONG_SHOT
-        assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gearbis.source_text(out)
+    for item in (274999, 274998):
+        raws = [s for s in ref.data["sources"][str(item)] if s["kind"] == "drop"]
+        assert raws, item
+        for raw in raws:
+            _in_krol(ref, who, raw, ref.item(item))
+
+
+def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names(monkeypatch):
+    """A creature ForeverDB.net calls "NPC 258972" and nothing places (Krol'dok
+    Stronghold's boss, up to its data of 2026-12-21) read as a long shot. The
+    client's DungeonEncounter list names the boss, so the drop is the dungeon's."""
+    monkeypatch.setattr(questwork, "creature", lambda npc: {"name": "Twilight Commander Zarmok"})
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
+    data = {"items": {"1": {"sources": [{"kind": "creature", "npc": 258972, "name": "NPC 258972", "label": "s"}]}}}
+    out, _ = gearrefdata.foreverdb_sources({"1": {}}, {}, {}, data)
+    (raw,) = out["1"]
+    assert raw["npc"] == 258972
+    _in_krol(ref, who, raw, ref.item(274999))
 
 
 def test_encounter_area_is_one_instance_or_none():
