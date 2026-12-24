@@ -170,8 +170,21 @@ def test_every_foreverdb_key_has_a_mapping():
             assert "no item" in m.why or m.note, k
 
 
+def scored_specs() -> dict[str, list[str]]:
+    """{class: [spec]} the gear advice scores (data/level-weights.json), which is what an export is made of.
+    ForeverDB's archive can weigh more: it split Feral Cat from its Feral tank on 2026-12-24, and our Feral
+    already is the cat."""
+    out: dict[str, list[str]] = {}
+    for name in levelweights.data()["specs"]:
+        cls, spec = name.split("/")
+        out.setdefault(cls, []).append(spec)
+    return out
+
+
 def test_every_spec_and_mode_exports():
-    for cls, specs in gearrefdata.weights_data()["specs"].items():
+    specs_by_class = scored_specs()
+    assert set(specs_by_class) == set(ADDON_SPECS)
+    for cls, specs in specs_by_class.items():
         for spec in specs:
             for mode in geartables.MODES:
                 e = gx.export(cls, spec, mode)
@@ -290,7 +303,7 @@ PCT_KEYS = {"critPct": ("critRating", 14), "hitPct": ("hitRating", 10), "rhitPct
 
 
 def every_export():
-    for cls, specs in gearrefdata.weights_data()["specs"].items():
+    for cls, specs in scored_specs().items():
         for spec in specs:
             for mode in geartables.MODES:
                 yield cls, spec, mode, gx.export(cls, spec, mode)

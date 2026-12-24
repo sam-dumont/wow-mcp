@@ -375,9 +375,13 @@ def test_affordable_headband_beats_a_quest_reward_requiring_a_dungeon_weapon():
                           market=market({10033: sale(8574)}), every=True)
     head = next(u for u in a["upgrades_all"] if u["item_id"] == 10033)
     orb = next(u for u in a["upgrades_all"] if u["item_id"] == 7515)
-    assert orb["with"]["item_id"] == 274647 and orb["gain"] > head["gain"]
+    # The orb's gain is a pair's: it needs a main hand this mage doesn't have, from a dungeon. Which dagger that
+    # is follows the drop data (Farraki Kris, then Shadowlight Athame once its boss had a rate, 2026-12-24).
+    dagger = orb["with"]
+    assert dagger["kind"] == "get" and dagger["slot"] == 16 and orb["gain"] > head["gain"]
+    assert dagger["sources"] and all(s["kind"] == "drop" and s["dungeon"] for s in dagger["sources"])
     assert orb["acquisition"] == {"kind": "pair", "immediate": False,
-                                  "requires_item": "Farraki Kris", "requires_item_id": 274647}
+                                  "requires_item": dagger["name"], "requires_item_id": dagger["item_id"]}
     assert head["acquisition"] == {"kind": "ah", "immediate": True, "cost_copper": 8574}
     assert insights.in_reach(a, 45)[0][0]["item_id"] == 10033
     got = _gear_item(head)
@@ -386,7 +390,7 @@ def test_affordable_headband_beats_a_quest_reward_requiring_a_dungeon_weapon():
     targets = {"upgrades": [orb, head], "level": 45}
     assert [u["item"] for u in E.gear_now(targets)] == ["Red Mageweave Headband"]
     options = [r for s in E.gear_options(targets, {}, [], {}) for r in s["options"]]
-    assert all(not r["now"] and "Farraki Kris" in r["available"] for r in options if r["item_id"] == 7515)
+    assert all(not r["now"] and dagger["name"] in r["available"] for r in options if r["item_id"] == 7515)
 
 
 def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_weapon():
