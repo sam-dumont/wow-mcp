@@ -72,7 +72,9 @@ FIELDS = {"line", "source", "wowhead", "may_need_rep", "untrusted", "untrusted_r
           # writs in one call, trainers with their reach (#708): professions
           "held_writs", "cheapest_set", "order", "travel", "one_continent_set", "extra_gold", "rep_range",
           "quest_chain", "status", "writs_done", "may_be_again",
-          "train_next", "say", "hard", "why", "reach", "continent", "x", "y"}
+          "train_next", "say", "hard", "why", "reach", "continent", "x", "y",
+          # class_guide's twink part (wowstats.twink)
+          "twink", "xp_lock"}
 
 
 def frontmatter(path) -> dict:

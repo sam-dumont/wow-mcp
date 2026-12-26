@@ -352,6 +352,25 @@ def _main(ctx: C.Ctx, args: dict) -> prealt.Main | None:
                        gearsheets.newest_bags(gearsheets.held_rows(read, C.cf(char))), profs, sheet)
 
 
+def _others(ctx: C.Ctx, name: str) -> list[prealt.Main]:
+    """The account's other characters on the main's realm (mail reaches them), each as a Main: what they hold and
+    craft, for a twink (wowstats.twink)."""
+    from . import reads as R
+
+    realm = name.rsplit("-", 1)[1] if "-" in name else None
+    out = []
+    for c in R.other_characters(ctx, name, note=False):
+        if not realm or not c.endswith("-" + realm):
+            continue
+        try:
+            m = _main(ctx, {"char": c})
+        except C.ToolError:
+            continue
+        if m:
+            out.append(m)
+    return out
+
+
 def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
     """class_guide with `alt`: the pre-alt plan (wowstats.prealt) for a class not made yet, next to the main: its
     summary, or with `section` one part in full, paged by `offset`. The whole plan is built on the first ask and
@@ -360,6 +379,8 @@ def prealt_answer(ctx: C.Ctx, args: dict) -> dict:
 
     if args.get("section") and args["section"] not in prealt.SECTIONS:
         raise C.ToolError("section is one of " + ", ".join(prealt.SECTIONS))
+    if args.get("section") == "twink" and not prealt.twink_asked(args.get("alt")):
+        raise C.ToolError("section twink is the twink part: send alt.twink true")
     plan = plan_of(ctx, args)
     cap = T.KB_CHARS - T._size({T.KB_TEXT_FIELD: T.KB_TEXT_NOTE})
     if args.get("section"):
@@ -380,15 +401,18 @@ def plan_of(ctx: C.Ctx, args: dict) -> dict:
         cls, race, faction, profs = prealt.parse(args.get("alt"), main.faction if main else None)
     except prealt.AskError as e:
         raise C.ToolError(str(e)) from None
-    key = (*R._store_key(ctx), "prealt", main.name if main else None, cls, race, faction, tuple(profs))
+    twink = prealt.twink_asked(args.get("alt"))
+    key = (*R._store_key(ctx), "prealt", main.name if main else None, cls, race, faction, tuple(profs), twink)
 
     def build() -> dict:
         ah = house(ctx, faction)
         m = main or prealt.Main(None)
-        body = prealt.plan(cls, race, faction, m, ah, profs)
+        body = prealt.plan(cls, race, faction, m, ah, profs, twink=twink,
+                           others=_others(ctx, m.name) if twink and m.name else None)
         rules = lane_rules(balance.block(cls, None, classguide.MAX_LEVEL, ("pve", "pvp")))
         out = {T.KB_TEXT_FIELD: T.KB_TEXT_NOTE,
                "alt": {"class": cls.title(), "race": race, "faction": faction, "professions": profs or None,
+                       **({"twink": True} if twink else {}),
                        "level": 1, "alt": True},
                "main": ({"char": m.name, "class": m.cls, "race": m.race, "faction": m.faction, "level": m.level,
                          "gold": price_text(m.gold_copper) if m.gold_copper is not None else None,
@@ -416,7 +440,7 @@ def plan_of(ctx: C.Ctx, args: dict) -> dict:
 # the rules_in_force tool and section rules_in_force have them all), then the other short lists, each a section.
 NEVER_CUT = ("alt", "main", "race", "levelling.talent_order", "speed.route_hours_by_class", "send", "gold.riding",
              "gold.when", "gold.parts_copper", "gear.by_bracket", "professions.main_has", "professions.planned",
-             "professions.class_meta_pair", "professions.chosen", "route", "sections")
+             "professions.class_meta_pair", "professions.chosen", "route", "sections", "twink")
 
 
 def fit_summary(out: dict, cap: int) -> dict:
