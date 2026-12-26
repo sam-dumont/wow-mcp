@@ -343,6 +343,11 @@ def client(build: str) -> dict:
         if e and e["TriggerType"] == LEARN_TRIGGER and e["SpellID"] in recipes:
             s = sparse.get(x["ItemID"]) or {}
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
+    # A pattern's own name in the client (ItemSparse Display_lang): forever-db keeps the names of items Forever
+    # renamed from Classic's (16221 teaches Enchant Chest - Major Stamina, "Formula: Enchant Chest - Major Stamina"
+    # in the client, "... Major Health" in forever-db). A pattern only in the hotfix cache has none here.
+    pattern_names = {k: sparse[k]["Display_lang"] for k in sorted(teaches, key=int)
+                     if (sparse.get(k) or {}).get("Display_lang")}
     # The reputation a pattern asks before its quartermaster sells it (ItemSparse MinFactionID, MinReputation
     # 0 Hated .. 7 Exalted): Plans: Blackfury is Thorium Brotherhood Revered, [59, 6].
     gates = {k: [i(sparse[k].get("MinFactionID")), i(sparse[k]["MinReputation"])] for k in teaches
@@ -379,7 +384,7 @@ def client(build: str) -> dict:
     buy = {i(k): round(i(r["BuyPrice"]) / max(1, i(r.get("VendorStackCount")))) for k, r in sparse.items()
            if i(r.get("BuyPrice")) > 0}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
-            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))),
+            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "pattern_names": pattern_names,
             "pattern_gates": dict(sorted(gates.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
             "tools": tools, "buffs": buffs, "enchants": ench_spells, "enchant_stats": ench_stats,
             "_stack": stack, "_buy": buy}
@@ -587,6 +592,8 @@ def check(path: Path) -> list[str]:
         bad.append("Pattern: Filigreed Shadow Circlet (253982) teaches 1257416 at Tailoring 125")
     if 253981 not in doc.get("bop", []):
         bad.append("Filigreed Shadow Circlet (253981) binds when picked up")
+    if doc.get("pattern_names", {}).get("16221") != "Formula: Enchant Chest - Major Stamina":
+        bad.append("pattern 16221 is the client's Formula: Enchant Chest - Major Stamina (pattern_names)")
     return bad[:20]
 
 

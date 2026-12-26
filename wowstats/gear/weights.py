@@ -223,28 +223,45 @@ def stat_weight(w: dict, k: str) -> float:
 
 
 # "+X Weapon Damage" (item stat 83, `wpndmg`): every physical hit does X
-# more, 1/speed more DPS, so a point is worth a weapon's DPS weight over a
-# usual speed. ForeverDB has no weight for it; this is the Forever Leveling
-# BiS addon's rule (v1.9.0 Weights.lua WeaponDamageWeight) on the weights
-# this server exports to it (wowstats.gearexport): each hand's DPS weight,
-# the main hand's and the off hand's (half of it, OFFHAND_DPS), over 2.4 s,
-# plus the ranged DPS weight over 2.8 s, never a wand's (magic damage).
+# more, 1/speed more DPS, so a point is worth a weapon's DPS weight over its
+# speed. On a known weapon (an enchant on it: `weapon`, its item info) that is
+# the weapon's own hand and speed, the conversion a weapon's DPS gets in
+# score_with: a two-hander's +9 at 3.6 s is 2.5 DPS, the main hand's weight.
+# Not knowing the weapon (an item's own stat), ForeverDB has no weight for it
+# and this is the Forever Leveling BiS addon's rule (v1.9.0 Weights.lua
+# WeaponDamageWeight) on the weights this server exports to it
+# (wowstats.gearexport): each hand's DPS weight, the main hand's and the off
+# hand's (half of it, OFFHAND_DPS), over 2.4 s, plus the ranged DPS weight
+# over 2.8 s, never a wand's (magic damage). That rule assumes two weapons:
+# on a two-hander it counts about twice what the hits add.
 WEAPON_DAMAGE_SPEED, WEAPON_DAMAGE_RANGED_SPEED = 2.4, 2.8
 
 
-def weapon_damage_weight(w: dict) -> float:
-    """The weight of +1 Weapon Damage with these weights (see above)."""
+def weapon_damage_weight(w: dict, weapon: dict | None = None, as_offhand: bool = False) -> float:
+    """The weight of +1 Weapon Damage with these weights: on `weapon` (an item info with its speed in ms) its
+    hand's DPS weight over its speed, a wand's 0; without one the addon's rule (see above)."""
+    if weapon and weapon.get("speed"):
+        sec = weapon["speed"] / 1000
+        if weapon.get("class") == 2 and weapon.get("subclass") == WAND_SUBCLASS:
+            return 0.0
+        if weapon.get("inv") in RANGED_INV:
+            return (w.get("rdps") or 0) / sec
+        if weapon.get("inv") in MELEE_INV:
+            hand = w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS) if as_offhand else (w.get("dps") or 0)
+            return hand / sec
     return (((w.get("dps") or 0) + w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS)) / WEAPON_DAMAGE_SPEED
             + (w.get("rdps") or 0) / WEAPON_DAMAGE_RANGED_SPEED)
 
 
-def score_with(info: dict, w: dict, as_offhand: bool = False, *, standalone: bool = True) -> float:
+def score_with(info: dict, w: dict, as_offhand: bool = False, *, standalone: bool = True,
+               weapon: dict | None = None) -> float:
     """Score each stat with the selected profile. Weapon DPS on the
     weapons the weights say (ranged for hunters, `rdps`; melee for the
     rest, `dps`), an off-hand weapon's at half; a wand's DPS times the wand
     weight. "+X damage and healing" (spell power equal to healing in the
     item table) is one stat, `dmgheal`; school damage counts on top, never
-    capped. "+X Weapon Damage" by weapon_damage_weight. An equip effect
+    capped. "+X Weapon Damage" by weapon_damage_weight (on `weapon`, the
+    item an enchant goes on, when known). An equip effect
     that works only in some areas or against one creature type counts as
     the Forever Leveling BiS addon counts it, already in the item's stats
     (tools/game_items/export.py condition_share; the item names the
@@ -270,7 +287,7 @@ def score_with(info: dict, w: dict, as_offhand: bool = False, *, standalone: boo
         elif k in ("sp", "heal") and sp == heal:
             continue
         elif k == "wpndmg":
-            s += weapon_damage_weight(w) * v
+            s += weapon_damage_weight(w, weapon, as_offhand) * v
         else:
             s += stat_weight(w, k) * v
     if sp and sp == heal:

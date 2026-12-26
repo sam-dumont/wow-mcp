@@ -62,6 +62,29 @@ def test_the_bundled_tables_carry_food_buffs_and_enchants():
     assert ref["patterns"]["16214"][0] == 20008
 
 
+def test_a_pattern_is_named_as_the_client_names_it():
+    """Formula 16221 teaches Enchant Chest - Major Stamina (ItemXItemEffect): the client's ItemSparse calls it
+    "Formula: Enchant Chest - Major Stamina", forever-db keeps Classic's "... Major Health". Every Enchanting
+    formula the client names takes the client's name."""
+    ref = craftdata.reference()
+    assert ref["patterns"]["16221"][0] == 20026 and craftdata.recipe(20026)["name"] == "Enchant Chest - Major Stamina"
+    assert craftdata.name(16221) == "Formula: Enchant Chest - Major Stamina"
+    assert craftdata.name(16242) == "Formula: Enchant Chest - Major Intellect"
+    for item, (spell, _skill) in ref["patterns"].items():
+        if (craftdata.recipe(spell) or {}).get("p") == 333 and item in ref["pattern_names"]:
+            assert craftdata.name(item) == ref["pattern_names"][item]
+
+
+def test_an_enchanters_own_main_hand_scores_weapon_damage_at_its_speed():
+    who = craftdata.Who(ranks={333: 300}, caps={333: 300}, known={333: {20030}}, side="Alliance",
+                        held={"bags": {}, "bank": {}})
+    sheet = {"items": [{"slot": 16, "item_id": 12784, "name": "Arcanite Reaper", "enchant_id": 0}]}
+    reaper = {"inv": 17, "class": 2, "subclass": 1, "speed": 3800}
+    out = craftbuffs.own_enchants(sheet, {16: reaper}, {"dps": 10.0}, who)
+    best = {c["enchant"]: c for c in out["slots"][0]["better"]}
+    assert best["Enchant 2H Weapon - Superior Impact"]["gain"] == round(9 * 10 / 3.8, 2)
+
+
 def cook(known: set, prices: dict | None = None) -> craftdata.Who:
     return craftdata.Who(ranks={185: 300}, caps={185: 300}, known={185: known}, side="Alliance",
                          held={"bags": {}, "bank": {}}, prices=prices)

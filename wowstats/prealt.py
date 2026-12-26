@@ -1078,10 +1078,11 @@ def twink_base(key: str, free: dict, sure: dict, style: str) -> dict | None:
 
     f = free.get(key)
     if f and _sure(f[0]):
-        return {"score": f[1], "item": f[2], "at": f[5], "inv": inv(f[4])}
+        return {"score": f[1], "item": f[2], "item_id": f[6], "at": f[5], "inv": inv(f[4])}
     keys = (key, TWO_HAND) if key == "Main hand" and style in ("2h", "any") else (key,)
     got = max(((sure[k], k) for k in keys if k in sure), key=lambda x: x[0][1], default=None)
-    return {"score": got[0][1], "item": got[0][2], "at": got[0][3], "inv": inv(got[1])} if got else None
+    return {"score": got[0][1], "item": got[0][2], "item_id": got[0][4], "at": got[0][3], "inv": inv(got[1])} \
+        if got else None
 
 
 def _twink_hands(tw: dict, style: str) -> dict:
@@ -1164,9 +1165,10 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                    else _free_source(u, info, faction, off_race, on_route if hi < 10 and race else None, hi))
             # The alt's own bound craft takes the slot unless a free piece is strictly better.
             if got and (key not in free or (score, bool(made)) > (free[key][1], free[key][3])):
-                free[key] = (f"{slot}: {u['name']} ({got}) {round(score)}", score, u["name"], bool(made), key, at)
+                free[key] = (f"{slot}: {u['name']} ({got}) {round(score)}", score, u["name"], bool(made), key, at,
+                             u["item_id"])
             if got and _sure(got) and (key not in sure or score > sure[key][1]):
-                sure[key] = (f"{u['name']} ({got}) {round(score)}", score, u["name"], at)
+                sure[key] = (f"{u['name']} ({got}) {round(score)}", score, u["name"], at, u["item_id"])
             if twink is not None and info.get("bind") != "pickup" and \
                     (opt := twink_option(u, info, key, at, twink, craft_memo)):
                 tw.setdefault(key, []).append(opt)

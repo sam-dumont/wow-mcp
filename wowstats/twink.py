@@ -30,7 +30,8 @@ INV_ROBE, INV_CHEST = 20, 5
 OFF_HAND_INV = {"shield": prealt.INV_SHIELD, "any": prealt.INV_HELD}
 
 F = ("value = gain x levels_kept / gold (gold = copper / 10000); gain = the piece's score - the slot's reliable "
-     "free piece's (an enchant's: its stats' score), with the class's levelling weights at the bracket's top (59 "
+     "free piece's (an enchant's: its stats' score, weapon damage as DPS of the main hand it goes on: points / "
+     "its speed x the DPS weight), with the class's levelling weights at the bracket's top (59 "
      "for 50-60); levels_kept = from_level (the bracket's first, or the level it is worn from) to the level a "
      "later bracket's free piece or pick for the slot scores higher (an enchant: while its piece is worn), else "
      "60; counted when value >= bag_bar or held (no gold) and kept a level; per slot the counted option with the "
@@ -105,7 +106,8 @@ def gear_picks(brackets: list[dict], bar: float | None) -> list[dict]:
                              "from_level": pick["from_level"], "kept_until": pick["kept_until"]}
             elif base:
                 start = max(base["at"] or lo, lo)
-                worn[key] = {"item": base["item"], "inv": base.get("inv"), "from_level": start,
+                worn[key] = {"item": base["item"], "item_id": base.get("item_id"), "inv": base.get("inv"),
+                             "from_level": start,
                              "kept_until": _until(later.get(key, []), start, base["score"])}
             if runner:
                 runners.append(runner)
@@ -121,11 +123,12 @@ def gear_picks(brackets: list[dict], bar: float | None) -> list[dict]:
 
 
 def enchant_options(slot: str, inv: int | None, w: dict | None, who: craftdata.Who | None,
-                    memo: dict | None = None) -> list[dict]:
+                    memo: dict | None = None, weapon: dict | None = None) -> list[dict]:
     """Every Enchanting enchant for a slot and its piece's InventoryType (a two-hander's own enchants only on a
     two-hander; an off hand only a shield or held item's), its gain with the weights `w`, its reagents at the
     house's prices and the recipe's price when the enchanter doesn't know it (learn_copper). Only those with a
-    gain, priced reagents and a way to learn them in the data."""
+    gain, priced reagents and a way to learn them in the data. `weapon`: the main hand's item info, so weapon damage
+    counts at its own speed and hand (wowstats.gear.weights.weapon_damage_weight)."""
     sid = ENCHANT_SLOTS.get(slot)
     if sid is None or w is None or (sid == 17 and inv not in (prealt.INV_SHIELD, prealt.INV_HELD)):
         return []
@@ -140,7 +143,7 @@ def enchant_options(slot: str, inv: int | None, w: dict | None, who: craftdata.W
         if e.get("inv") and inv is not None and inv not in e["inv"] and not (inv == INV_ROBE and INV_CHEST in e["inv"]):
             continue
         st = (stats_of.get(str(e["e"])) or {}).get("stats")
-        gain = craftbuffs.score(st, w) or 0
+        gain = craftbuffs.score(st, w, weapon if sid == 16 else None) or 0
         if not st or gain <= 0:
             continue
         if sp not in memo:
@@ -180,8 +183,9 @@ def enchant_picks(gear: list[dict], cls: str, spec_key: str | None, who: craftda
     buy rule; the levels kept are its piece's. The gold is the reagents, plus the recipe's price in the first
     bracket that picks it (learnt once). `weights(level)`: the class's levelling weights (default
     gear.weights.weights_for in the Leveling mode)."""
+    from wowstats.gear import refdata as gearrefdata
+
     if weights is None:
-        from wowstats.gear import refdata as gearrefdata
         from wowstats.gear import weights as gearweights
 
         def weights(level):
@@ -199,7 +203,9 @@ def enchant_picks(gear: list[dict], cls: str, spec_key: str | None, who: craftda
             start, until = piece["from_level"], piece["kept_until"]
             kept = max(0, until - start)
             rows = []
-            for o in enchant_options(slot, piece.get("inv"), w, who, memo):
+            weapon = gearrefdata.reference().item(piece["item_id"]) if slot == "Main hand" and piece.get("item_id") \
+                else None
+            for o in enchant_options(slot, piece.get("inv"), w, who, memo, weapon):
                 o = dict(o)
                 learn_c = o.pop("learn_copper")
                 if o["spell_id"] in learnt:
