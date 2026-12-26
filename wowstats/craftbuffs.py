@@ -43,12 +43,13 @@ def words(stats: dict | None) -> str | None:
     return ", ".join(parts + list(stats.get("other") or [])) or None
 
 
-def score(stats: dict | None, w: dict | None) -> float | None:
-    """The stats' worth with the gear weights (wowstats.gear.weights.score_with); None without weights."""
+def score(stats: dict | None, w: dict | None, weapon: dict | None = None) -> float | None:
+    """The stats' worth with the gear weights (wowstats.gear.weights.score_with); None without weights. `weapon`:
+    the item info of the weapon an enchant goes on, so its weapon damage counts at that weapon's speed."""
     if w is None or not stats:
         return None
     st = {k: v for k, v in stats.items() if k != "other"}
-    return round(gearweights.score_with({"stats": st, "inv": 0}, w, standalone=False), 2)
+    return round(gearweights.score_with({"stats": st, "inv": 0}, w, standalone=False, weapon=weapon), 2)
 
 
 def buff(item_id) -> dict | None:
@@ -168,7 +169,8 @@ def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: craftdata.W
             continue  # an off-hand weapon: Enchanting's off-hand rules are a shield's or a held item's
         cur_id = it.get("enchant_id")
         cur = stats_of.get(str(cur_id)) if cur_id else None
-        cur_score = score(cur["stats"], w) if cur else 0.0
+        weapon = worn_infos.get(slot) if slot == 16 else None  # the main hand's own speed for weapon damage
+        cur_score = score(cur["stats"], w, weapon) if cur else 0.0
         cands = []
         for sp, e in (ref.get("enchants") or {}).items():
             if slot not in e["slots"] or (e.get("two_hand") and inv != TWO_HAND_INV):
@@ -176,7 +178,7 @@ def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: craftdata.W
             if e.get("inv") and inv is not None and inv not in e["inv"] and not (inv == 20 and 5 in e["inv"]):
                 continue
             st = (stats_of.get(str(e["e"])) or {}).get("stats")
-            gain = (score(st, w) or 0) - (cur_score or 0)
+            gain = (score(st, w, weapon) or 0) - (cur_score or 0)
             if not st or gain <= 0:
                 continue
             r = craftdata.recipe(sp)

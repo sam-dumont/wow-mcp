@@ -75,6 +75,34 @@ def test_two_hand_enchants_go_on_two_handers_only():
         assert r["reagents_copper"] == twink.craftbuffs._mats(craftdata.recipe(r["spell_id"]), who, where=False)[1]
 
 
+def test_weapon_damage_enchants_count_at_the_picked_weapons_speed():
+    """Enchant 2H Weapon - Superior Impact (+9 weapon damage) on Arcanite Reaper (3.8 s two-hander): 9 / 3.8 DPS
+    at the main hand's DPS weight, not the two-weapon 2.4 s rule (9 x 1.8 / 2.4 = 6.75 with W, 2.4x more)."""
+    from wowstats.gear import refdata as gearrefdata
+
+    who = _enchanter()
+    reaper = gearrefdata.reference().item(12784)
+    assert reaper["speed"] == 3800 and reaper["inv"] == prealt.INV_TWO_HAND
+    rows = {r["enchant"]: r for r in twink.enchant_options("Main hand", prealt.INV_TWO_HAND, W, who, weapon=reaper)}
+    assert rows["Enchant 2H Weapon - Superior Impact"]["gain"] == round(9 * 1.2 / 3.8, 2)
+    # enchant_picks looks the worn piece's weapon up by its item id, a free piece's too.
+    gear = [{"levels": [10, 19], "worn": {"Main hand": {"item": "Arcanite Reaper", "item_id": 12784,
+                                                        "inv": prealt.INV_TWO_HAND, "from_level": 10,
+                                                        "kept_until": 20}}}]
+    got = twink.enchant_picks(gear, "WARRIOR", "arms", who, None, weights=lambda lv: W)[0]
+    for r in got["enchants"] + got["runner_up"]:
+        assert r["gain"] == rows[r["enchant"]]["gain"]
+
+
+def test_a_free_base_piece_carries_its_item_id_to_the_enchant():
+    b = [{"levels": [1, 9], "cands": {}, "base": {"Main hand": {"score": 10, "item": "Arcanite Reaper",
+                                                               "item_id": 12784, "at": 1,
+                                                               "inv": prealt.INV_TWO_HAND}}}]
+    assert twink.gear_picks(b, BAR)[0]["worn"]["Main hand"]["item_id"] == 12784
+    free = {"Main hand": ("x", 10, "Arcanite Reaper", False, prealt.TWO_HAND, 1, 12784)}
+    assert prealt.twink_base("Main hand", free, {}, "2h")["item_id"] == 12784
+
+
 def test_the_enchant_pick_follows_its_piece_and_the_bar():
     who = _enchanter()
     wrist = twink.enchant_options("Wrist", 9, W, who)

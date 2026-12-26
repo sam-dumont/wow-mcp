@@ -26,6 +26,25 @@ def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
     assert gearweights.score_with(ring, {"dps": 12.0, "sta": 0.5}) == pytest.approx(2 * 7.5 + 7 * 0.5)
 
 
+def test_weapon_damage_on_a_known_weapon_is_its_own_hand_over_its_speed():
+    """An enchant on a weapon: +1 damage per hit is 1/speed DPS on that weapon alone, at the DPS weight its hand
+    gets in score_with. The addon's rule above assumes two weapons at 2.4 s: on a 3.6 s two-hander it counts
+    (12 + 6) / 2.4 = 7.5 where the hits add 12 / 3.6 = 3.33."""
+    w = {"dps": 12.0, "rdps": 0}
+    two = {"inv": 17, "class": 2, "subclass": 1, "speed": 3600}
+    assert gearweights.weapon_damage_weight(w, two) == pytest.approx(12 / 3.6)
+    one = {"inv": 13, "class": 2, "subclass": 7, "speed": 2600}
+    assert gearweights.weapon_damage_weight(w, one) == pytest.approx(12 / 2.6)
+    assert gearweights.weapon_damage_weight({"dps": 12.0, "ohdps": 5.0}, one, as_offhand=True) == pytest.approx(5 / 2.6)
+    assert gearweights.weapon_damage_weight({"rdps": 14.0}, {"inv": 15, "class": 2, "subclass": 2, "speed": 2800}) \
+        == pytest.approx(5.0)
+    assert gearweights.weapon_damage_weight({"dps": 12.0, "wand": 2.0},
+                                            {"inv": 26, "class": 2, "subclass": 19, "speed": 1500}) == 0
+    enchant = {"inv": 0, "stats": {"wpndmg": 9}}
+    assert gearweights.score_with(enchant, w, standalone=False, weapon=two) == pytest.approx(9 * 12 / 3.6)
+    assert gearweights.score_with(enchant, w, standalone=False) == pytest.approx(9 * 7.5)  # unknown weapon
+
+
 def test_edgemasters_handguards_score_their_weapon_damage():
     ref = gearrefdata.reference()
     w, _ = gearweights.weights_for(ref, "WARRIOR", "fury", "lvl", None)

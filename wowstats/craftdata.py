@@ -83,7 +83,10 @@ def recipe(spell) -> dict | None:
 
 
 def name(item_id) -> str:
-    return forever.item_name(item_id) or f"item {item_id}"
+    """A pattern's name as the client gives it (craft-reference pattern_names), else forever-db's: forever-db
+    keeps Classic's names for the patterns Forever renamed."""
+    return ((reference().get("pattern_names") or {}).get(str(item_id)) or forever.item_name(item_id)
+            or f"item {item_id}")
 
 
 @dataclass
