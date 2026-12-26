@@ -1544,15 +1544,19 @@ class Prebuilt:
         from wowstats import warmup
 
         try:
+            loc = self.app.views.settings.ah_shared
+            # Prepared before its first read: the price reads that come meanwhile wait for it
+            # (ahshared.prepared), never reading the whole house beside it.
+            ahshared.prepare(self.app.store, loc, ph)
             # Never beside a warm-up step (warmup.TURNS): both are CPU-bound Python in this process.
-            with warmup.TURNS.refresh():
-                fresh = ph.refresh(self.app.store, self.app.views.settings.ah_shared)
+            with ph.reading(), warmup.TURNS.refresh():
+                fresh = ph.refresh(self.app.store, loc)
             if fresh:
                 sz = ph.size()
                 log(f"price history: {sz['items']} items, {sz['points']} item-days, "
                     f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s{pricehistory.phases_text(sz)}")
             if ph.mark is not None:
-                ahshared.prepare(self.app.store, self.app.views.settings.ah_shared, ph)
+                ahshared.prepare(self.app.store, loc, ph)
         except Exception as e:  # noqa: BLE001 - kept as it was; the next pass reads again
             log(f"price history: {e!r}")
 

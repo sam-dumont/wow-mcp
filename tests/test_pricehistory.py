@@ -247,6 +247,57 @@ def test_a_cold_prices_answer_reads_nothing_once_the_store_has_read(tmp_path, mo
     assert reads == []
 
 
+def test_a_price_read_waits_for_the_stores_first_read_instead_of_reading_the_house_beside_it():
+    """0.16.40's first `dungeons` after a start read the whole house while the store's first read, queued
+    behind the warm-up, read it too: 81.8 s, 59 of them in no stage. A reader now waits for a first read
+    under way or waiting for its turn (stage wait:price_history), never in the refresh's own thread or a
+    warm-up step's (the refresh waits for that one)."""
+    from types import SimpleNamespace
+
+    from wowstats import ahshared, calltrace, warmup
+
+    own = SimpleNamespace(vl_url="sqlite:x", account_id=7, stream="")
+    ph = pricehistory.Store()
+    ahshared.prepare(own, "", ph)
+    assert ahshared.prepared(own, "") is None  # no read under way: the caller reads the house itself
+
+    in_read, release, got = threading.Event(), threading.Event(), {}
+
+    def refresh():
+        with ph.reading():
+            assert ahshared.prepared(own, "") is None  # the refresh itself never waits for itself
+            in_read.set()
+            release.wait(5)
+            ph.mark = "scan-1"
+
+    def reader():
+        with calltrace.tracing() as stages:
+            got["src"] = ahshared.prepared(own, "")
+        got["stages"] = stages
+
+    r = threading.Thread(target=refresh)
+    r.start()
+    assert in_read.wait(5)
+    w = threading.Thread(target=reader)
+    w.start()
+    w.join(0.2)
+    assert w.is_alive()  # waiting for the store
+    release.set()
+    w.join(5)
+    r.join(5)
+    assert got["src"] is ph and got["stages"]["wait:price_history"][1] == 1
+
+    ph2 = pricehistory.Store()
+    ahshared.prepare(own, "", ph2)
+    turns = warmup.Turns()
+    with ph2.reading(), turns.step():  # a refresh waiting for its turn behind this step
+        real, warmup.TURNS = warmup.TURNS, turns
+        try:
+            assert ahshared.prepared(own, "") is None  # the step reads the house itself, never waits
+        finally:
+            warmup.TURNS = real
+
+
 def test_a_store_finishes_the_shared_houses_once_and_its_own_scans_as_the_whole_read_would():
     """The houses' finished groups are shared (HousePart) and each person's own scans combined after: the
     same points, in the same order for each item, as ahshared.finish over the own and the houses' rows. Own

@@ -46,7 +46,8 @@ Never in the way of a player:
   price history (51 to 54 s each) while the warm-up built the KB: 64 s for
   a 2 to 6 s build, and no time left for the copies (2026-12-20; locally
   2.6 s alone, 11.1 s beside three refreshes). A step waits for the
-  refreshes under way, a refresh for the step under way;
+  refreshes under way or waiting, a refresh for the step under way only: a
+  first call's prices wait for the store a refresh fills (ahshared.prepared);
 * BUDGET_S of the warm-up's own work per process: no step starts past it,
   the time spent waiting for the refreshes not counted. A step under way
   finishes (a copy half built is thrown away). One log line says what
@@ -106,18 +107,26 @@ class Budget:
 class Turns:
     """A process' heavy start-up work one kind at a time: the price-history
     refreshes (together: they share their houses' reads,
-    pricehistory.HouseDays) or one warm-up step, never both. Whoever comes
-    first goes first."""
+    pricehistory.HouseDays) or one warm-up step, never both. A refresh
+    waits for the step under way only: the next step waits for the
+    refreshes waiting. A first call reads its prices from the store a
+    refresh fills and waits for it (ahshared.prepared), while the warm-up
+    only gets ahead of a call that may never come."""
 
     def __init__(self):
         self._cv = threading.Condition()
         self._refreshing = 0
-        self._step = False
+        self._queued = 0
+        self._step: int | None = None  # the thread running a step
 
     @contextlib.contextmanager
     def refresh(self):
         with self._cv:
-            self._cv.wait_for(lambda: not self._step)
+            self._queued += 1
+            try:
+                self._cv.wait_for(lambda: self._step is None)
+            finally:
+                self._queued -= 1
             self._refreshing += 1
         try:
             yield
@@ -128,17 +137,21 @@ class Turns:
 
     @contextlib.contextmanager
     def step(self, clock: Callable[[], float] = time.monotonic):
-        """Yields the seconds it waited for the refreshes under way."""
+        """Yields the seconds it waited for the refreshes under way or waiting."""
         t0 = clock()
         with self._cv:
-            self._cv.wait_for(lambda: not self._refreshing and not self._step)
-            self._step = True
+            self._cv.wait_for(lambda: not self._refreshing and not self._queued and self._step is None)
+            self._step = threading.get_ident()
         try:
             yield clock() - t0
         finally:
             with self._cv:
-                self._step = False
+                self._step = None
                 self._cv.notify_all()
+
+    def stepping(self) -> bool:
+        """This thread runs a warm-up step: a refresh waits for it, so it never waits for a refresh."""
+        return self._step == threading.get_ident()
 
 
 TURNS = Turns()

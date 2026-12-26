@@ -3,6 +3,7 @@ joins the same work, the budget stops it."""
 
 import io
 import threading
+import time
 import types
 from datetime import UTC, datetime, timedelta
 
@@ -218,3 +219,35 @@ def test_a_refresh_waits_for_the_step_under_way():
     r.join(5)
     w.join(5)
     assert order == ["step", "refresh"]
+
+
+def test_the_next_step_waits_for_a_refresh_waiting_for_its_turn():
+    # A first call reads its prices from the store a refresh fills (ahshared.prepared): a refresh that
+    # waited for the step under way goes before the warm-up's next step.
+    turns, order = warmup.Turns(), []
+    in_step, release = threading.Event(), threading.Event()
+
+    def first(b):
+        in_step.set()
+        release.wait(5)
+        order.append("copy 1")
+
+    def second(b):
+        order.append("copy 2")
+
+    w = threading.Thread(target=lambda: warmup.run([("one", first), ("two", second)], warmup.Budget(30), turns))
+    w.start()
+    assert in_step.wait(5)
+
+    def refresh():
+        with turns.refresh():
+            time.sleep(0.1)
+            order.append("refresh")
+
+    r = threading.Thread(target=refresh)
+    r.start()
+    time.sleep(0.1)
+    release.set()
+    r.join(5)
+    w.join(5)
+    assert order == ["copy 1", "refresh", "copy 2"]
