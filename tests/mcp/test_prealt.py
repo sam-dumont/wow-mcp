@@ -103,7 +103,7 @@ def test_each_plan_has_every_section_under_the_cap(plans, cls):
     # full (class quests, bag sizes); never the gear, gold, race or route.
     cut = (out.get("trimmed") or {}).get("cut", {})
     assert not [k for k in cut if not k.startswith(("rules_in_force", "class_quests.", "bags."))], cut
-    assert out["sections"]["names"] == list(prealt.SECTIONS)
+    assert out["sections"]["names"] == [n for n in prealt.SECTIONS if n != "twink"]  # twink: with alt.twink
     race = out["race"]
     assert race["races_on_side"] == sorted(race["can_make"] + race["cannot_make"])
     assert [x["race"] for x in race["by_race"]] == race["can_make"] and all(x["racials"] for x in race["by_race"])
@@ -775,3 +775,32 @@ def test_the_alts_own_bound_craft_takes_its_slot(full):
     # The Warlock keeps Tailoring for Robe of the Void (binds on pickup, Warlock only): its 50-60 chest.
     chest = next(x for x in full["Warlock"]["gear"]["by_bracket"][5]["free"] if x.startswith("Chest: "))
     assert chest.startswith("Chest: Robe of the Void (made: Tailoring 295, binds on pickup)")
+
+
+def test_a_twink_gets_its_part_in_the_summary_and_a_section(ctx):
+    # alt.twink: per bracket the gear and enchant picks, their gold, the XP lock line; the summary stays under the
+    # cap, every pick pages in section twink, and the plan without the flag has no such part.
+    ask = {"char": fakes.CHAR, "alt": {"class": "Warrior", "twink": True}}
+    out = tools.call(ctx, "class_guide", ask)
+    assert len(json.dumps(out, ensure_ascii=False)) <= tools.KB_CHARS
+    tw = out["twink"]
+    assert [b["levels"] for b in tw["by_bracket"]] == [list(b) for b in classguide.BRACKETS]
+    assert tw["xp_lock"] and "twink" in out["sections"]["names"] and out["alt"]["twink"] is True
+    whole = alttools.plan_of(ctx, ask)["twink"]
+    assert whole["total_copper"] == sum(b["copper"] for b in whole["by_bracket"])
+    assert all("_twink" not in b for b in alttools.plan_of(ctx, ask)["gear"]["by_bracket"])
+    for b in whole["by_bracket"]:
+        assert b["copper"] == sum(r["copper"] for r in b["gear"] + b["enchants"])
+        for r in b["gear"] + b["enchants"]:
+            assert r["counted"] and r["levels_kept"] > 0
+            assert r["value"] is None if not r["copper"] else r["value"] == round(
+                r["gain"] * r["levels_kept"] / (r["copper"] / 10000), 2)
+    rows, offset = [], 0
+    while offset is not None:
+        page = tools.call(ctx, "class_guide", {**ask, "section": "twink", "offset": offset})
+        rows += page["rows"]
+        offset = page["next_offset"]
+    assert len(rows) == sum(len(b["gear"]) + len(b["enchants"]) + len(b["runner_up"]) for b in whole["by_bracket"])
+    assert "twink" not in tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": {"class": "Warrior"}})
+    with pytest.raises(tools.ToolError, match="alt.twink"):
+        tools.call(ctx, "class_guide", {"char": fakes.CHAR, "alt": {"class": "Warrior"}, "section": "twink"})

@@ -32,6 +32,10 @@ prices what it is asked. The choice is yours to make and to argue.
    say the gain, the levels kept and the price. A rare drop row names the slot's reliable piece: give both,
    with the runs the drop takes. Riding for a Warlock or Paladin comes from the class mount quests
    (class_quest, with its source); say the trainer price as the other way when the quest cost is unknown.
+   A twink (an alt the 60 main gears out to level fast): add `twink: true` to `alt`. Part `twink` gives per
+   bracket the gear picks (held: mail it; craft: who makes it; house: the price) and the enchants for them,
+   each with its gain, levels kept and gold, the bracket's gold and `xp_lock` (one line: say it as is);
+   section `twink` has every pick and its runner-up. Lead with the brackets the player names.
    If the server refuses `alt` (for instance "alt is an object"), the connector's tool list is stale:
    tell the player to reconnect it. Never answer a pre-alt question with `class=` instead: that is the
    main's class guide for another class, with no race, send list, gold or professions beside the main.

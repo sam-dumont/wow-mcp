@@ -461,7 +461,7 @@ CLASS_TOOLS = (
            "levelled next to the main (`char`): race and racials, spec and talent order, what makes it fast or "
            "slow, what the main sends and the gold to set aside at the account's house, professions, route by "
            "bracket and hours to 60: a summary that names its sections; `section` gives one in full, paged by "
-           "`offset`.",
+           "`offset`. `alt.twink`: an alt the main gears out, with its gear and enchants per bracket.",
            C.schema({"char": CHAR, "alt": prealt.SCHEMA,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},

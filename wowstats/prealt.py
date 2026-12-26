@@ -1035,13 +1035,80 @@ def _with_sure(f: tuple, sure: dict) -> str:
     return f[0] + (f"; reliable: {s[0]}" if s else "; reliable: none in the data for this slot")
 
 
+def twink_option(u: dict, info: dict, key: str, at: int, twink: list[tuple[str, craftdata.Who, dict | None]],
+                 memo: dict) -> dict | None:
+    """One BoE piece as a twink gets it, the cheapest way: held by one of the account's characters (no gold, sent
+    by mail), made by one of them (craft_way: its materials from its own bags first, the rest at the house, its
+    recipe's price when it isn't known), or the house's lowest buyout. None when none of them is open."""
+    iid = int(u["item_id"])
+    row = {"slot": u.get("slot_name"), "item": u["name"], "item_id": iid, "score": round(u.get("score") or 0, 1),
+           "wear_at": at, "inv": info.get("inv")}
+    for name, _who, held in twink:
+        if where := _where(held, iid):
+            return {**row, "how": "held", "by": name, "where": where, "copper": 0}
+    ah = next((s for s in u.get("sources") or [] if s.get("kind") == "ah" and s.get("price_copper")), None)
+    best = None
+    if any(s.get("kind") == "craft" for s in u.get("sources") or []):
+        for name, who, _held in twink:
+            if not who.ranks:
+                continue
+            if (name, iid) not in memo:
+                memo[(name, iid)] = craft_way(iid, 1, who)
+            way = memo[(name, iid)]
+            if way and way.get("copper") is not None and (best is None or way["copper"] < best["copper"]):
+                best = {**row, "how": "craft", "by": name, "copper": way["copper"], "recipe": way["recipe"],
+                        "profession": way["profession"], "mats_copper": way["mats_copper"],
+                        **({"learn": way["learn"]} if way.get("learn") else {})}
+    if ah and (best is None or ah["price_copper"] < best["copper"]):
+        return {**row, "how": "house", "copper": ah["price_copper"],
+                **({"day": ah["seen_day"]} if ah.get("seen_day") else {}),
+                **({"craft_copper": best["copper"], "craft_by": best["by"]} if best else {})}
+    if best and ah:
+        best["house_copper"] = ah["price_copper"]
+    return best
+
+
+def twink_base(key: str, free: dict, sure: dict, style: str) -> dict | None:
+    """The slot's free piece a twink measures a buy against: the bracket's free pick when the alt gets it by doing
+    it (_sure), else the slot's best quest reward, own craft or drop at RARE_PCT or more; a twink doesn't farm a
+    0.03% drop. A two-hander spec's main hand is its two-hander's."""
+    def inv(k: str) -> int | None:  # what an enchant needs to know of the piece (wowstats.twink)
+        return INV_TWO_HAND if k == TWO_HAND else {"shield": INV_SHIELD, "any": INV_HELD}.get(style) \
+            if k == "Off hand" else None
+
+    f = free.get(key)
+    if f and _sure(f[0]):
+        return {"score": f[1], "item": f[2], "at": f[5], "inv": inv(f[4])}
+    keys = (key, TWO_HAND) if key == "Main hand" and style in ("2h", "any") else (key,)
+    got = max(((sure[k], k) for k in keys if k in sure), key=lambda x: x[0][1], default=None)
+    return {"score": got[0][1], "item": got[0][2], "at": got[0][3], "inv": inv(got[1])} if got else None
+
+
+def _twink_hands(tw: dict, style: str) -> dict:
+    """The twink's weapon options as the spec holds them (weapon_style): a two-hander spec its two-handers in the
+    main hand (one-handers only when no two-hander is open) and no off hand; a dual-wielder or a shield tank no
+    two-hander; anyone else a two-hander against a one-hander on score."""
+    out = {k: list(v) for k, v in tw.items()}
+    two = out.pop(TWO_HAND, [])
+    if style == "2h":
+        out.pop("Off hand", None)
+        if two:
+            out["Main hand"] = two
+    elif style == "any" and two:
+        out["Main hand"] = out.get("Main hand", []) + two
+    return out
+
+
 def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: dict | None,
                  scan: dict | None, who: craftdata.Who | None = None,
-                 bound: dict[int, dict] | None = None) -> tuple[dict, list[dict]]:
+                 bound: dict[int, dict] | None = None,
+                 twink: list[tuple[str, craftdata.Who, dict | None]] | None = None) -> tuple[dict, list[dict]]:
     """(per bracket and slot: the best quest reward or dungeon drop for the class's levelling weights, and the
     house's BoE items that score above it, each with its gain over it and that gain per gold; the BoE items the
     main holds that the alt can wear): gear.advice with the main's bags and bank as held. A slot quests or dungeons
-    fill as well as the house is never bought."""
+    fill as well as the house is never bought. `twink`: the account's characters that gear a twink, (name, as a
+    crafter, bags and bank): each bracket also keeps `_twink`, every BoE piece over the slot's reliable free one
+    by its cheapest way (held, made by one of them, the house), for wowstats.twink."""
     from wowstats.gear import advice as gearadvice
     from wowstats.gear import refdata as gearrefdata
     from wowstats.gear import sheets as gearsheets
@@ -1058,6 +1125,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
     off_race, on_route = race_quests(faction, race)
     hands = weapon_style(cls)
     brackets, send, scoring, ladder = [], {}, None, []
+    craft_memo: dict = {}
     market = {"items": sale, "latest": prices or {}, "money_copper": main.gold_copper}
     try:
         # One memo of the items' sources for the six brackets, and each bracket's rows from its own floor: the
@@ -1075,6 +1143,7 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
         free: dict = {}
         sure: dict = {}  # per slot, the best free piece got by doing it (_sure): beside a rare drop's row
         mine: dict = {}
+        tw: dict = {}  # per slot key, the twink's options (twink_option)
         for u in a.get("upgrades_all") or []:
             at = int(u.get("level") or 0)
             if not lo <= at <= hi:
@@ -1097,7 +1166,10 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
             if got and (key not in free or (score, bool(made)) > (free[key][1], free[key][3])):
                 free[key] = (f"{slot}: {u['name']} ({got}) {round(score)}", score, u["name"], bool(made), key, at)
             if got and _sure(got) and (key not in sure or score > sure[key][1]):
-                sure[key] = (f"{u['name']} ({got}) {round(score)}", score)
+                sure[key] = (f"{u['name']} ({got}) {round(score)}", score, u["name"], at)
+            if twink is not None and info.get("bind") != "pickup" and \
+                    (opt := twink_option(u, info, key, at, twink, craft_memo)):
+                tw.setdefault(key, []).append(opt)
             ah = next((s for s in u.get("sources") or [] if s.get("kind") == "ah" and s.get("price_copper")), None)
             if not ah or info.get("bind") == "pickup":
                 continue
@@ -1107,6 +1179,11 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                               **({"day": ah["seen_day"]} if ah.get("seen_day") != (scan or {}).get("day") else {})},
                              score)
         weapons = _weapon_set(free, per, hands["style"])
+        if twink is not None:
+            tw_base = {k: twink_base(k, free, sure, hands["style"]) for k in {*free, *tw, *sure}}
+            tw_by = _twink_hands(tw, hands["style"])
+            tw_out = {"cands": tw_by, "base": {k: v for k, v in tw_base.items() if v and k in {*tw_by, *free}},
+                      "spec_key": (a.get("spec") or {}).get("key")}
         if not weapons and "Main hand" not in free and _melee_dps_counts(cls, a, hi) is False:
             # A caster's start zone hands out staves and daggers with melee DPS only (Gnarled Short Staff, Camping
             # Knife in Dun Morogh): they score 0, the wand is its weapon.
@@ -1135,7 +1212,8 @@ def gear_section(cls: str, race: str | None, faction: str, main: Main, prices: d
                        + [(r["slot"], max(r["wear_at"], lo), r["score"]) for r in buys]))
         brackets.append({"levels": [lo, hi], "free_slots": len(free), "buy": buys, **({"weapons": weapons} if weapons
                                                                                       else {}),
-                         "free": sorted(_with_sure(f, sure) for f in free.values())})
+                         "free": sorted(_with_sure(f, sure) for f in free.values()),
+                         **({"_twink": tw_out} if twink is not None else {})})
     for i, b in enumerate(brackets):
         for r in b["buy"]:
             start = max(r["wear_at"], b["levels"][0])
@@ -1554,9 +1632,16 @@ def _fastest_why(rows: list[dict]) -> str:
     return f"not asked: the fastest Polestar route, {a['route_h_1_60']} h{nxt}; levels 1-9 gear from its start zone"
 
 
-def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, professions: list[str]) -> dict:
+def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, professions: list[str],
+         twink: bool = False, others: list[Main] | None = None) -> dict:
+    """The whole plan. `twink`: an alt the main gears out (wowstats.twink), with the account's `others` on the
+    side as crafters and holders beside the main."""
     prices, scan = house.get("prices"), house.get("scan")
     who = crafter(main, prices, scan, faction) if main.name else None
+    gearers = None
+    if twink:
+        gearers = [(m.name, who if m is main else crafter(m, prices, scan, faction), m.held)
+                   for m in [main, *(others or [])] if m.name and (m is main or m.faction in (None, faction))]
     races = race_section(cls, faction, race)
     # The race the levelling follows (its start zones' quests): the one asked, else the fastest Polestar route's.
     asked_ok = race and any(x.get("asked") for x in races.get("by_race") or [])
@@ -1566,7 +1651,8 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
     prof = profession_section(cls, faction, main, professions, prices, scan)
     bound = {g["item_id"]: {"profession": p, "skill": g["skill"]} for p in prof["planned"] if p in CRAFTS
              for g in bound_gear(p, cls)}
-    gear, gear_send = gear_section(cls, race_field(start, faction), faction, main, prices, scan, who, bound)
+    gear, gear_send = gear_section(cls, race_field(start, faction), faction, main, prices, scan, who, bound,
+                                   twink=gearers)
     if start and "by_bracket" in gear:
         gear["levels_1_9_as"] = f"{start} ({races['levelling_as']['why'].split(':')[0]})"
     bags = bags_section(main, prices, who, cls, prof["planned"])
@@ -1585,6 +1671,16 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
     # The house's gear: every buy ranked by value (gain x levels kept, per gold); the set-aside total counts those
     # at least as good as the plan's bag upgrade by the same rule.
     bar, bar_f = bag_bar(bags)
+    tw = None
+    if gearers is not None:
+        from wowstats import twink as twinkmod
+
+        if not gearers:
+            tw = {"unknown": "no character on the account to gear the twink", "xp_lock": twinkmod.xp_lock()}
+        ench = max(gearers, key=lambda g: g[1].ranks.get(twinkmod.craftbuffs.ENCHANTING) or 0, default=None)
+        tw = tw or twinkmod.plan(gear, cls, ench[1], ench[0], bar, bar_f,
+                           [{"char": n, "professions": sorted(craftdata.NAMES.get(ln, str(ln)) for ln in w.ranks),
+                             "bags_read": bool(h)} for n, w, h in gearers])
     buys = gear_buys(gear, bar) if gear.get("by_bracket") else None
     if buys is not None:
         buys.update(bag_bar=bar, bag_bar_f=bar_f)
@@ -1651,7 +1747,8 @@ def plan(cls: str, race: str | None, faction: str, main: Main, house: dict, prof
         send["unknown"] = "no bags or bank read for the main: what it can send isn't known"
     return {"race": races, "levelling": levelling_section(cls),
             "speed": speed_section(cls, faction), "class_quests": class_quests(cls, faction), "send": send,
-            "gold": gold, "bags": bags, "gear": gear, "professions": prof, "route": route_section(cls, faction)}
+            "gold": gold, "bags": bags, "gear": gear, "professions": prof, "route": route_section(cls, faction),
+            **({"twink": tw} if tw is not None else {})}
 
 
 # ---------------------------------------------------------------- the ask
@@ -1671,6 +1768,11 @@ SCHEMA = {
                     "description": "Default: the main's side (alts share the realm)."},
         "professions": {"type": "array", "maxItems": 2, "items": {"type": "string", "maxLength": 40},
                         "description": "Optional: the alt's two professions. Default: the class meta's pair."},
+        "twink": {"type": "boolean",
+                  "description": "Optional: an alt the main gears out to level fast. Adds part `twink`: per level "
+                                 "bracket the BoE gear the account can send (held, crafted by its characters, or "
+                                 "bought at the house) and the enchants worth putting on it, each by gain x levels "
+                                 "kept per gold, and whether an XP lock exists."},
     },
     "required": ["class"],
 }
@@ -1678,6 +1780,13 @@ SCHEMA = {
 
 class AskError(ValueError):
     """The pre-alt's description doesn't hold (the message says what to send)."""
+
+
+def twink_asked(spec) -> bool:
+    """class_guide's `alt.twink`: true, "true", 1."""
+    spec = altmod.as_object(spec)
+    v = spec.get("twink") if isinstance(spec, dict) else None
+    return v is True or str(v).strip().lower() in ("true", "1", "yes")
 
 
 def parse(spec, main_faction: str | None) -> tuple[str, str | None, str, list[str]]:
@@ -1721,7 +1830,7 @@ def parse(spec, main_faction: str | None) -> tuple[str, str | None, str, list[st
 
 # class_guide's `section` with `alt`: one part of the plan in full, paged by `offset` (alttools.prealt_answer).
 SECTIONS = ("race", "levelling", "speed", "class_quests", "send", "gold", "bags", "gear", "professions", "route",
-            "rules_in_force")
+            "rules_in_force", "twink")
 SECTION_HOW = ("The plan's summary. A part in full (its sources, ids, every row): class_guide with the same `alt` "
                "and `section`, paged by `offset` (next_offset).")
 
@@ -1824,7 +1933,17 @@ def summary(out: dict) -> dict:
         race = {k: v for k, v in race.items() if k not in ("src", "route_h_note")}
     s.update(race=race, levelling=lev, speed=speed, gold=gold, bags=bags, gear=gear, professions=prof,
              class_quests=cq)
-    s["sections"] = {"names": list(SECTIONS), "how": SECTION_HOW}
+    if isinstance(s.get("twink"), dict):
+        from wowstats import twink as twinkmod
+
+        s["twink"] = twinkmod.summary(s["twink"])
+        if isinstance(gear.get("by_bracket"), list):
+            # A twink's summary carries its picks: the free rows they beat go to section gear, so the summary fits.
+            for b in gear["by_bracket"]:
+                b["free"] = f"{len(b.get('free') or [])} rows: section gear"
+            gear["how"] = "free: per slot the best quest reward or dungeon drop, in section gear (a twink's picks " \
+                          "beat the reliable ones: twink)"
+    s["sections"] = {"names": [n for n in SECTIONS if n != "twink" or "twink" in s], "how": SECTION_HOW}
     return s
 
 
@@ -1843,6 +1962,12 @@ def section_rows(name: str, body) -> tuple[dict, list[dict]]:
                 + _tag(x.get("buy") or [], levels=x["levels"], kind="buy")]
         b["by_bracket"] = [{"levels": x["levels"], "free_slots": x.get("free_slots"), "free": len(x.get("free") or []),
                             "buy": len(x.get("buy") or []), **_pick_keys(x, ("weapons",))} for x in b["by_bracket"]]
+        return b, rows
+    if name == "twink" and isinstance(b.get("by_bracket"), list):
+        rows = [r for x in b["by_bracket"] for k in ("gear", "enchants", "runner_up")
+                for r in _tag(x.get(k) or [], levels=x["levels"], kind=k)]
+        b["by_bracket"] = [{k: x[k] for k in ("levels", "gold", "copper", "f")}
+                           | {"gear": len(x["gear"]), "enchants": len(x["enchants"])} for x in b["by_bracket"]]
         return b, rows
     if name == "professions" and isinstance(b.get("routes"), dict):
         rows = []
