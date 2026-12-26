@@ -65,7 +65,7 @@ from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from wowstats import ahsource, eventstore
+from wowstats import ahsource, calltrace, eventstore
 from wowstats.eventcache import norm_char, spellings
 from wowstats.stores import SourceError, hour_pages, lq, merge_rows, parse_t
 
@@ -286,8 +286,8 @@ def character_house(own, char: str, live: bool = False) -> tuple[str, str | None
     From the person's price history store when it read the character
     (prepare), unless `live`."""
     hit = None if live else _PREPARED.get(store_key(own))
-    src = hit[1]() if hit else None
-    if src is not None and src.mark is not None:
+    src = _read_source(hit[1]() if hit else None)
+    if src is not None:
         found, home = src.house_of(char)
         if found:
             from wowstats import answerdeps
@@ -606,10 +606,24 @@ def prepare(own, loc: str, source) -> None:
 
 
 def prepared(own, loc: str):
-    """The source prepare set for `own` and `loc`, once it has read; else None."""
+    """The source prepare set for `own` and `loc`, once it has read; else None. A source whose first
+    read is under way or waiting for its turn is waited for (its wait_first): reading the house beside
+    it doubled both reads at a start (prebuilt.Prebuilt.price_history prepares it before that read)."""
     hit = _PREPARED.get(store_key(own))
-    src = hit[1]() if hit is not None and hit[0] == loc else None
-    return src if src is not None and src.mark is not None else None
+    return _read_source(hit[1]() if hit is not None and hit[0] == loc else None)
+
+
+def _read_source(src):
+    if src is None:
+        return None
+    if src.mark is None:
+        from wowstats import warmup
+
+        wait = getattr(src, "wait_first", None)
+        if wait is None or warmup.TURNS.stepping():  # a warm-up step: the refresh waits for it
+            return None
+        wait()
+    return src if src.mark is not None else None
 
 
 def scan_mark(own, loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
@@ -793,7 +807,8 @@ def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[d
 
     def read(where: str = "") -> list[dict]:
         if src is None:
-            return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
+            with calltrace.stage("price_house_read"):  # what a store that has read answers from memory
+                return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
         from wowstats import answerdeps
 
         answerdeps.replay(src.deps)

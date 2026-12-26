@@ -22,6 +22,7 @@ them (deps): an upload after it makes the answers built from it stale.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import re
 import threading
@@ -93,6 +94,37 @@ class Store:
         self.homes: dict[str, tuple | None] = {}
         self.deps: dict = {}  # what the reads behind the store read (answerdeps), replayed by its readers
         self._gen: int | None = None  # the person's events' write generation at the last houses read
+        self._first = threading.Condition()
+        self._readers: list[int] = []  # the threads of the refreshes waiting for their turn or reading (reading)
+
+    @contextlib.contextmanager
+    def reading(self):
+        """Around a refresh, its wait for its turn (warmup.TURNS) included: a reader of a store that hasn't
+        read yet waits for it (wait_first) instead of reading the whole house itself beside it."""
+        me = threading.get_ident()
+        with self._first:
+            self._readers.append(me)
+        try:
+            yield
+        finally:
+            with self._first:
+                self._readers.remove(me)
+                self._first.notify_all()
+
+    def wait_first(self) -> bool:
+        """True once the store has read; before that, waits for the refresh under way or waiting for its
+        turn (calltrace stage wait:price_history) and says whether it read. A request that read the house
+        beside the store's first read doubled both: 0.16.40's first `dungeons` after a start took 81.8 s,
+        59 s of it in no stage; locally 49.5 s against 9.9 s once the store had read."""
+        if self.mark is not None:
+            return True
+        from wowstats import calltrace
+
+        with self._first:
+            if self._readers and threading.get_ident() not in self._readers:  # never the refresh itself
+                with calltrace.stage("wait:price_history"):
+                    self._first.wait_for(lambda: not self._readers or self.mark is not None)
+        return self.mark is not None
 
     def refresh(self, own, loc: str) -> bool:
         """Read the scan days the store doesn't have yet; False when no new scan arrived. Each person's
