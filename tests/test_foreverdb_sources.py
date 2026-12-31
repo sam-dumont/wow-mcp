@@ -58,6 +58,50 @@ def test_the_reader_wants_the_header():
         lua.read('ns.a = 1\n', "noheader.lua")
 
 
+# The wrapper ForeverDB's addon puts around Loot.lua and Recipes.lua (0.97.1, recorded 2026-12-31).
+LAZY = (HEAD.splitlines()[0] + """
+-- FDB lazy data: this file's own text, built on first use (Lazy.lua; tools/addon_lazy.py).
+local FDB_addon, FDB_ns = ...
+local FDB_text = [=====[
+""" + HEAD + """-- the format
+ns.a = { "x", [5] = 2 }
+ns.t = [==[
+one]==]
+]=====]
+local FDB_lazy = rawget(FDB_ns, "lazyData")
+if FDB_lazy then FDB_lazy("Loot", "a,t", FDB_text) else (loadstring or load)(FDB_text, "=Loot")(FDB_addon, FDB_ns) end
+""")
+
+
+def test_the_reader_takes_a_lazy_file_as_its_text():
+    plain = LAZY.split("[=====[\n")[1].split("]=====]")[0]
+    assert lua.read(LAZY, "Data/Loot.lua") == lua.read(plain, "Data/Loot.lua")
+    assert lua.read(LAZY, "Data/Loot.lua")[0] == {"a": {1: "x", 5: 2}, "t": "one"}
+
+
+@pytest.mark.parametrize("old, new", [
+    ('ns.a = { "x", [5] = 2 }', "ns.a = os.execute('id')"),  # code in the text
+    (HEAD + "-- the format", HEAD.splitlines()[0] + "\nlocal FDB_addon, FDB_ns = ...\nlocal FDB_text = [[x]]"),  # nested
+    ('"a,t"', '"a"'),  # a field the loader doesn't name
+    ('"a,t"', '"a,t,u"'),  # one the text doesn't set
+    ('FDB_lazy("Loot"', 'FDB_lazy("Recipes"'),  # another file's
+    ('"=Loot"', '"=Other"'),
+    ("(FDB_addon, FDB_ns) end\n", "(FDB_addon, FDB_ns) end\nprint(1)\n"),  # something after it
+    ("]=====]\n", "]=====]\nprint(1)\n"),  # something before it
+    ("]=====]\n", "]=====] .. x\n"),
+    ('rawget(FDB_ns, "lazyData")', "os.execute('id')"),
+    ("local FDB_text = [=====[", "local FDB_text = f[=====["),
+    ("-- FDB lazy data: this", "-- FDB other data: this"),  # a comment nobody read
+    ("-- FDB lazy data", "-- one more\n-- FDB lazy data"),
+    (HEAD + "-- the format", HEAD.replace("71037", "71038") + "-- the format"),  # another build's text
+])
+def test_the_reader_refuses_a_lazy_file_that_differs(old, new):
+    bad = LAZY.replace(old, new)
+    assert bad != LAZY
+    with pytest.raises(lua.LuaRefused):
+        lua.read(bad, "Data/Loot.lua")
+
+
 # --- the mapping, on lines recorded from the 2026-11-24 data
 
 
