@@ -1,8 +1,7 @@
 """A strict reader for ForeverDB's addon data files, as text: never run.
 
 The files are Lua, and a Lua file can do anything when it runs. These are
-read, not run, and only one shape is accepted, the shape every data file
-has today:
+read, not run, and only two shapes are accepted. The plain one:
 
     -- comment lines
     local _, ns = ...
@@ -14,6 +13,24 @@ number (a leading minus allowed), true, false, nil, or a table of literals
 `,` or `;`). Anything else is refused with the line it is on: a function, a
 call, a parenthesis, an operator (`..`, `+`, `#`...), a variable, a second
 `local`. A refused file stops the export; nothing in it is used.
+
+And the lazy one (Loot.lua and Recipes.lua as of ForeverDB's addon 0.97.1,
+2026-12-31): a whole plain file inside one long string, which the addon
+builds on first use:
+
+    -- the notice line
+    -- FDB lazy data: ...
+    local FDB_addon, FDB_ns = ...
+    local FDB_text = [=====[
+    <the plain file, notice line first>
+    ]=====]
+    local FDB_lazy = rawget(FDB_ns, "lazyData")
+    if FDB_lazy then FDB_lazy("<file>", "<name>,...", FDB_text) else ... end
+
+Everything around the text must be ForeverDB's wrapper to the letter, with
+this file's name and exactly the fields the text sets. The text itself is
+read by the plain rules above, so nothing more gets through than before,
+and a wrapper inside a wrapper is refused.
 
 Stdlib only. tests/test_foreverdb_sources.py feeds it code it must refuse.
 """
@@ -30,6 +47,12 @@ _ESC = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'", "a": "\
         "v": "\v", "\n": "\n"}
 KEYWORDS = {"true": True, "false": False, "nil": None}
 HEADER = "local _, ns = ..."
+# The lazy wrapper, word for word (the module's doc).
+LAZY_COMMENT = "-- FDB lazy data: this file's own text, built on first use (Lazy.lua; tools/addon_lazy.py)."
+LAZY_HEADER = "local FDB_addon, FDB_ns = ...\nlocal FDB_text = "
+LAZY_TAIL = ('\nlocal FDB_lazy = rawget(FDB_ns, "lazyData")\n'
+             'if FDB_lazy then FDB_lazy("{file}", "{fields}", FDB_text) '
+             'else (loadstring or load)(FDB_text, "={file}")(FDB_addon, FDB_ns) end')
 
 
 class LuaRefused(ValueError):
@@ -197,11 +220,39 @@ class Reader:
 
 def read(text: str, name: str = "<lua>") -> tuple[dict, list[str]]:
     """({ns field: value}, the top-level comment lines) of a data file, or
-    LuaRefused."""
+    LuaRefused. A lazy file gives its text's own fields and comments."""
     if text.startswith("﻿"):
         text = text[1:]
     r = Reader(text, name)
     r.skip(top=True)
+    if r.peek(LAZY_HEADER):
+        return _read_lazy(r)
+    return _read_plain(r)
+
+
+def _read_lazy(r: Reader) -> tuple[dict, list[str]]:
+    """The plain file inside ForeverDB's lazy wrapper, or LuaRefused."""
+    if len(r.comments) != 2 or r.comments[1] != LAZY_COMMENT:
+        r.refuse("a lazy file without its two comment lines")
+    r.i += len(LAZY_HEADER)
+    m = _LONG_OPEN.match(r.s, r.i)
+    if not m:
+        r.refuse("a lazy file whose text isn't a long string")
+    # Its first line break is dropped; the plain reader below never takes a second wrapper.
+    inner = Reader(r.long_string(m), f"{r.name} (its lazy text)")
+    inner.skip(top=True)
+    out, comments = _read_plain(inner)
+    if comments[:1] != r.comments[:1]:
+        r.refuse("the lazy text's notice isn't the file's")
+    stem = r.name.rsplit("/", 1)[-1].removesuffix(".lua")
+    tail = LAZY_TAIL.format(file=stem, fields=",".join(out))
+    if r.s[r.i:].rstrip("\n") != tail:
+        r.refuse(f"after its text, a lazy file ends with its own loader for {stem}: {','.join(out)}")
+    return out, comments
+
+
+def _read_plain(r: Reader) -> tuple[dict, list[str]]:
+    """The header, then one `ns.<name> = <literal>` a line."""
     if not r.peek(HEADER):
         r.refuse(f"the file doesn't start with {HEADER!r}")
     r.i += len(HEADER)
