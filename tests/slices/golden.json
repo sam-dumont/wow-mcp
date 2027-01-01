@@ -33,7 +33,7 @@
   ],
   "moves": [
    "dungeon|Blackrock Depths",
-   "dungeon|Dire Maul: East",
+   "dungeon|The Shaper's Terrace",
    "riding|Riding at level # if not trained yet",
    "upgrade|2529",
    "upgrade|4788",
@@ -76,7 +76,6 @@
   "effects": [],
   "moves": [
    "deaths_level_gap|# deaths to creatures #+ levels above you",
-   "dungeon|Razorfen Downs",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
