@@ -121993,13 +121993,6 @@
    0,
    "Stranglethorn Vale"
   ],
-  "589": [
-   "Defias Pillager",
-   14,
-   15,
-   0,
-   "Westfall"
-  ],
   "590": [
    "Defias Looter",
    13,
@@ -123197,6 +123190,13 @@
    0,
    "Wetlands"
   ],
+  "1418": [
+   "Bluegill Raider",
+   28,
+   29,
+   0,
+   "Wetlands"
+  ],
   "1424": [
    "Master Digger",
    15,
@@ -123364,13 +123364,6 @@
    45,
    4,
    "Stranglethorn Vale"
-  ],
-  "1553": [
-   "Greater Duskbat",
-   6,
-   7,
-   0,
-   "Tirisfal Glades"
   ],
   "1555": [
    "Vicious Night Web Spider",
@@ -123699,6 +123692,13 @@
    55,
    56,
    1,
+   "Western Plaguelands"
+  ],
+  "1831": [
+   "Scarlet Hunter",
+   52,
+   53,
+   0,
    "Western Plaguelands"
   ],
   "1839": [
@@ -124078,13 +124078,6 @@
    35,
    0,
    "Alterac Mountains"
-  ],
-  "2254": [
-   "Crushridge Mauler",
-   35,
-   37,
-   1,
-   null
   ],
   "2256": [
    "Crushridge Enforcer",
@@ -124580,13 +124573,6 @@
    "Target Dummy",
    1,
    1,
-   0,
-   null
-  ],
-  "2680": [
-   "Vilebranch Wolf Pup",
-   46,
-   47,
    0,
    null
   ],
@@ -125878,6 +125864,13 @@
    1,
    null
   ],
+  "4290": [
+   "Scarlet Guardsman",
+   36,
+   37,
+   1,
+   null
+  ],
   "4291": [
    "Scarlet Diviner",
    34,
@@ -126508,6 +126501,13 @@
    1,
    null
   ],
+  "4860": [
+   "Stone Steward",
+   43,
+   44,
+   1,
+   null
+  ],
   "4863": [
    "Jadespine Basilisk",
    39,
@@ -126689,13 +126689,6 @@
    51,
    1,
    null
-  ],
-  "5274": [
-   "Ironfur Patriarch",
-   48,
-   49,
-   0,
-   "Feralas"
   ],
   "5277": [
    "Nightmare Scalebane",
@@ -126939,6 +126932,13 @@
    "Thistleshrub Rootshaper",
    49,
    50,
+   0,
+   "Tanaris"
+  ],
+  "5490": [
+   "Gnarled Thistleshrub",
+   48,
+   49,
    0,
    "Tanaris"
   ],
@@ -127586,13 +127586,6 @@
    0,
    "Azshara"
   ],
-  "6391": [
-   "Holdout Warrior",
-   29,
-   30,
-   1,
-   "Dun Morogh"
-  ],
   "6487": [
    "Arcanist Doan",
    37,
@@ -128010,13 +128003,6 @@
    "Deadwood Pathfinder",
    49,
    50,
-   0,
-   null
-  ],
-  "7156": [
-   "Deadwood Den Watcher",
-   53,
-   54,
    0,
    null
   ],
@@ -129700,13 +129686,6 @@
    1,
    null
   ],
-  "10420": [
-   "Crimson Initiate",
-   57,
-   58,
-   1,
-   null
-  ],
   "10422": [
    "Crimson Sorcerer",
    58,
@@ -130220,6 +130199,20 @@
   ],
   "11451": [
    "Wildspawn Satyr",
+   55,
+   56,
+   1,
+   null
+  ],
+  "11452": [
+   "Wildspawn Rogue",
+   56,
+   57,
+   1,
+   null
+  ],
+  "11454": [
+   "Wildspawn Betrayer",
    55,
    56,
    1,
@@ -131737,11 +131730,11 @@
    1,
    null
   ],
-  "248041": [
-   "Hyjal Stag",
-   56,
-   57,
+  "247248": [
+   "Legashi Summoner",
    0,
+   0,
+   1,
    null
   ],
   "248709": [
@@ -132806,13 +132799,6 @@
    10,
    11,
    0,
-   null
-  ],
-  "272561": [
-   "Vitrix",
-   0,
-   0,
-   1,
    null
   ],
   "274258": [
